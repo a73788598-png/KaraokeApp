@@ -27,7 +27,8 @@
         </Border>
 
         <!-- Главная: один прокручиваемый список (чарты), сверху — загрузка и скачанные -->
-        <CollectionView Grid.Row="2" x:Name="HomeList" SelectionMode="None">
+        <RefreshView Grid.Row="2" x:Name="ChartRefresh" Refreshing="OnChartRefresh" RefreshColor="{StaticResource AccentColor}">
+        <CollectionView x:Name="HomeList" SelectionMode="None">
             <CollectionView.Header>
                 <VerticalStackLayout Spacing="14" Padding="0,0,0,4">
                     <Border Stroke="{StaticResource AccentColor}" StrokeThickness="1.5" StrokeDashArray="4,3"
@@ -114,6 +115,7 @@
                 <BoxView HeightRequest="12" Color="Transparent" />
             </CollectionView.Footer>
         </CollectionView>
+        </RefreshView>
 
         <!-- Результаты поиска -->
         <Grid Grid.Row="2" x:Name="ResultsPanel" IsVisible="False">

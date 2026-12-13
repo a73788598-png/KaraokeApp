@@ -236,6 +236,14 @@ public partial class SearchPage : ContentPage
     void OnApple(object sender, EventArgs e) => _ = LoadChart(Charts.Apple, false);
     void OnSpotify(object sender, EventArgs e) => _ = LoadChart(Charts.Spotify, false);
 
+    async void OnChartRefresh(object sender, EventArgs e)
+    {
+        Haptic.Tap();
+        try { await LoadChart(Charts.Source, true); }
+        catch { }
+        finally { ChartRefresh.IsRefreshing = false; }
+    }
+
     string shownChart;
     DateTime shownAt;
     CancellationTokenSource chartCts;
@@ -277,6 +285,7 @@ public partial class SearchPage : ContentPage
         catch
         {
             if (cts.IsCancellationRequested || Charts.Source != src) return;
+            if (hasCache && force) ChartUpdated.Text = "не удалось обновить";
             if (!hasCache)
             {
                 ChartError.Text = $"Не удалось загрузить чарт {Charts.NameOf(src)}. Проверьте интернет или выберите другой.";
@@ -294,7 +303,7 @@ public partial class SearchPage : ContentPage
         shownChart = src;
         shownAt = updated;
         HomeList.ItemsSource = items;
-        ChartUpdated.Text = "обновлено " + updated.ToString("HH:mm");
+        ChartUpdated.Text = (DateTime.Now - updated).TotalSeconds < 90 ? "обновлено только что" : "обновлено " + updated.ToString("HH:mm");
         // у Spotify нет обложек — догружаем в фоне
         if (items.Any(i => !i.HasCover))
             _ = Task.Run(() => CoverCache.FillAsync(items, ct));

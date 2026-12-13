@@ -37,6 +37,7 @@ public partial class PlayerPage : ContentPage
         ApplyView();
         Lyrics.GetPos = () => player?.Position ?? 0;
         Lyrics.IsPlaying = () => player?.IsPlaying ?? false;
+        Lyrics.OnLongPress = (b, a) => _ = FixLinesAsync(b, a);
         Lyrics.OnSeek = t =>
         {
             Haptic.Tap();
@@ -539,13 +540,56 @@ public partial class PlayerPage : ContentPage
             }
             words = w;
             Lyrics.SetWords(w);
-            // подпевки по скобкам в тексте отключены: скобки ставят не всегда, а время слов — лишь оценка
-            Playback.SetBackSegments(t.Id, null);
+            // подпевки: всё, что в скобках, звучит как бэк-вокал
+            Playback.SetBackSegments(t.Id, VocalTiming.BackSegments(LyricLine.ParseLrc(t.SyncedLyrics), w));
         }
         catch
         {
             // без анализа просто подсвечиваем строки целиком
         }
+    }
+
+    /// <summary>
+    /// Долгое нажатие на строку, которая поётся прямо сейчас: весь текст после неё встаёт на место
+    /// (исправляет «убегает/отстаёт на строчку»). Запоминается для этого трека.
+    /// </summary>
+    async Task FixLinesAsync(int b, int a)
+    {
+        var t = track;
+        if (t == null || b == a || a < 0 || b < 0) return;
+        var ls = LyricLine.ParseLrc(t.SyncedLyrics);
+        int n = ls.Count;
+        if (b >= n || a >= n || Math.Abs(a - b) > 8) return;
+        Haptic.Press();
+        var old = ls.Select(l => l.Time).ToArray();
+        var nt = (double[])old.Clone();
+        if (a > b)
+        {
+            // текст спешит: строка b должна стать активной сейчас, остальные — позже
+            for (int j = b; j < n; j++) { int k = j + (a - b); nt[j] = k < n ? old[k] : old[n - 1] + (k - n + 1) * 3.0; }
+        }
+        else
+        {
+            // текст отстаёт: строки между a и b сжимаем, дальше сдвигаем раньше
+            for (int j = a + 1; j < b; j++) nt[j] = old[a] + 0.05 * (j - a);
+            for (int j = b; j < n; j++) nt[j] = old[j - (b - a)];
+        }
+        for (int j = 1; j < n; j++) if (nt[j] < nt[j - 1] + 0.05) nt[j] = nt[j - 1] + 0.05;
+        for (int j = 0; j < n; j++) ls[j] = new LyricLine { Time = nt[j], Text = ls[j].Text };
+        t.SyncedLyrics = Lrc.Build(ls);
+        t.Refined = true;
+        t.RefineVersion = VocalTiming.RefineVersion;
+        Library.Save();
+        BuildLyrics();
+        try
+        {
+            var w = await Task.Run(() => VocalTiming.Words(ls, VocalTiming.Load(t.Id)));
+            if (t != track) return;
+            words = w;
+            Lyrics.SetWords(w);
+            Playback.SetBackSegments(t.Id, VocalTiming.BackSegments(ls, w));
+        }
+        catch { }
     }
 
     void UpdatePlayIcon()

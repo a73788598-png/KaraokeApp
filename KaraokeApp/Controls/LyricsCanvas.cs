@@ -28,6 +28,12 @@ public sealed class LyricsCanvas : GraphicsView, IDrawable
     public Func<double> GetPos;
     public Func<bool> IsPlaying;
     public Action<double> OnSeek;
+    /// <summary>Долгое нажатие: (нажатая строка, активная сейчас строка).</summary>
+    public Action<int, int> OnLongPress;
+    public int ActiveIndex => activeIdx;
+    bool longFired;
+    IDispatcherTimer holdTimer;
+    int holdIdx = -1;
 
     float scrollY;
     bool scrollInit;
@@ -93,8 +99,25 @@ public sealed class LyricsCanvas : GraphicsView, IDrawable
     void OnStart(object s, TouchEventArgs e)
     {
         var p = e.Touches.FirstOrDefault();
-        touching = true; dragging = false;
+        touching = true; dragging = false; longFired = false;
         touchStartY = touchLastY = p.Y; touchStartScroll = scrollY;
+        holdIdx = -1;
+        float y0 = p.Y + scrollY;
+        for (int i = 0; i < items.Count; i++)
+            if (y0 >= items[i].Y && y0 < items[i].Y + items[i].H) { holdIdx = i; break; }
+        holdTimer?.Stop();
+        if (holdIdx >= 0 && OnLongPress != null)
+        {
+            holdTimer = Dispatcher.CreateTimer();
+            holdTimer.Interval = TimeSpan.FromMilliseconds(650);
+            holdTimer.IsRepeating = false;
+            holdTimer.Tick += (_, _) =>
+            {
+                holdTimer.Stop();
+                if (touching && !dragging && holdIdx >= 0) { longFired = true; OnLongPress?.Invoke(holdIdx, activeIdx); }
+            };
+            holdTimer.Start();
+        }
     }
 
     void OnDrag(object s, TouchEventArgs e)
@@ -113,6 +136,8 @@ public sealed class LyricsCanvas : GraphicsView, IDrawable
     void OnEnd(object s, TouchEventArgs e)
     {
         touching = false;
+        holdTimer?.Stop();
+        if (longFired) { longFired = false; return; }
         if (dragging) { dragging = false; return; }
         float y = touchStartY + scrollY;
         for (int i = 0; i < items.Count; i++)

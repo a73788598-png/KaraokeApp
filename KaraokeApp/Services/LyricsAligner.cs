@@ -13,7 +13,7 @@ public static class LyricsAligner
     const int Win = 2205;              // 50 мс
     const double FrameSec = Win / (double)Rate;
 
-    public static List<LyricLine> Align(string trackId, IList<string> lines, CancellationToken ct = default)
+    public static List<LyricLine> Align(string trackId, IList<string> lines, ISet<int> sectionStarts, CancellationToken ct = default)
     {
         var env = Envelope(Library.LeadPath(trackId), Library.BackPath(trackId), ct);
         double duration = env.Length * FrameSec;
@@ -118,7 +118,9 @@ public static class LyricsAligner
                         double cost = r * r;
                         // начало строки на настоящей паузе — хорошо
                         double g = Math.Min(units[j].gap, 0.8) / 0.8;
-                        cost -= 0.7 * g;
+                        bool isSec = sectionStarts != null && sectionStarts.Contains(i - 1);
+                        cost -= (isSec ? 1.6 : 0.7) * g;
+                        if (isSec) cost += 0.6 * (1 - g);
                         double v = f[i - 1, j] + cost;
                         if (v < f[i, k]) { f[i, k] = v; from[i, k] = j; }
                     }

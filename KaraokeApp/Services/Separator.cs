@@ -140,7 +140,7 @@ public static class Separator
                 try
                 {
                     var plainLines = plain.Replace("\r", "").Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0).ToList();
-                    synced = Lrc.Build(LyricsAligner.Align(id, plainLines, ct));
+                    synced = Lrc.Build(LyricsAligner.Align(id, plainLines, null, ct));
                     lyricsSource = "auto";
                 }
                 catch (OperationCanceledException) { throw; }

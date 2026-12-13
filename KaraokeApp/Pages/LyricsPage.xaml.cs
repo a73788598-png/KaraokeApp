@@ -41,6 +41,20 @@ public partial class LyricsPage : ContentPage
         .Replace("\r", "").Split('\n')
         .Select(l => l.Trim()).Where(l => l.Length > 0).ToList();
 
+    // номера строк (без пустых), с которых в тексте начинается новый блок после пустой строки
+    HashSet<int> SectionStarts()
+    {
+        var set = new HashSet<int>();
+        int n = 0; bool blank = false;
+        foreach (var raw in (TextEditor.Text ?? "").Replace("\r", "").Split('\n'))
+        {
+            if (raw.Trim().Length == 0) { blank = true; continue; }
+            if (blank && n > 0) set.Add(n);
+            blank = false; n++;
+        }
+        return set;
+    }
+
     string source = "user";
 
     async Task SaveAndClose(List<LyricLine> synced, bool exact = false)
@@ -49,8 +63,9 @@ public partial class LyricsPage : ContentPage
         track.OriginalLyrics = track.SyncedLyrics;
         track.ManualSync = exact;   // ручную разметку не трогаем
         track.LyricsSource = source;
-        track.Refined = exact;
-        track.RefineVersion = exact ? VocalTiming.RefineVersion : 0; // остальное плеер подстроит по голосу
+        bool voiceAligned = exact || source == "user";   // уже подстроено по голосу — повторно не двигаем
+        track.Refined = voiceAligned;
+        track.RefineVersion = voiceAligned ? VocalTiming.RefineVersion : 0; // остальное плеер подстроит по голосу
         track.PlainLyrics = string.Join("\n", synced.Select(l => l.Text));
         Library.Save();
         await Shell.Current.GoToAsync("..");
@@ -76,7 +91,8 @@ public partial class LyricsPage : ContentPage
 
             // 2) оригинала нет — подстраиваем ваш текст под голос
             var id = track.Id;
-            var auto = await Task.Run(() => LyricsAligner.Align(id, lines));
+            var sections = SectionStarts();
+            var auto = await Task.Run(() => LyricsAligner.Align(id, lines, sections));
             for (int i = 1; i < auto.Count; i++)
                 if (auto[i].Time <= auto[i - 1].Time) auto[i].Time = auto[i - 1].Time + 0.3;
             source = "user";
