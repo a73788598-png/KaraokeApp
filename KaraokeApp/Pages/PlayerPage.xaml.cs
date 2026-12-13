@@ -541,7 +541,7 @@ public partial class PlayerPage : ContentPage
             words = w;
             Lyrics.SetWords(w);
             // подпевки: всё, что в скобках, звучит как бэк-вокал
-            Playback.SetBackSegments(t.Id, VocalTiming.BackSegments(LyricLine.ParseLrc(t.SyncedLyrics), w));
+            await ApplyBackAsync(t, LyricLine.ParseLrc(t.SyncedLyrics), w);
         }
         catch
         {
@@ -556,7 +556,9 @@ public partial class PlayerPage : ContentPage
     async Task FixLinesAsync(int b, int a)
     {
         var t = track;
-        if (t == null || b == a || a < 0 || b < 0) return;
+        if (t == null || b < 0) return;
+        if (b == a) { await ToggleBackAsync(b); return; }
+        if (a < 0) return;
         var ls = LyricLine.ParseLrc(t.SyncedLyrics);
         int n = ls.Count;
         if (b >= n || a >= n || Math.Abs(a - b) > 8) return;
@@ -579,17 +581,51 @@ public partial class PlayerPage : ContentPage
         t.SyncedLyrics = Lrc.Build(ls);
         t.Refined = true;
         t.RefineVersion = VocalTiming.RefineVersion;
-        Library.Save();
-        BuildLyrics();
+        _ = Task.Run(Library.Save);
+        Lyrics.SetLines(ls);
+        lines = ls;
         try
         {
             var w = await Task.Run(() => VocalTiming.Words(ls, VocalTiming.Load(t.Id)));
             if (t != track) return;
             words = w;
             Lyrics.SetWords(w);
-            Playback.SetBackSegments(t.Id, VocalTiming.BackSegments(ls, w));
+            await ApplyBackAsync(t, ls, w);
         }
         catch { }
+    }
+
+    bool[] backState;
+
+    /// <summary>Подпевки: скобки в тексте + строки, где бэк-дорожка громче основной + ручные отметки.</summary>
+    async Task ApplyBackAsync(TrackItem t, List<LyricLine> ls, List<VocalTiming.LineWords> w)
+    {
+        var marks = VocalTiming.ParseMarks(t.BackMarks);
+        var (segs, state) = await Task.Run(() =>
+        {
+            bool[] auto = null;
+            try { var (l, b) = VocalTiming.LoadStemEnv(t.Id); auto = VocalTiming.AutoBackLines(ls, w, l, b); } catch { }
+            var sg = VocalTiming.AllBackSegments(ls, w, marks, auto, out var st);
+            return (sg, st);
+        });
+        if (t != track) return;
+        backState = state;
+        Lyrics.SetBackLines(state);
+        Playback.SetBackSegments(t.Id, segs);
+    }
+
+    /// <summary>Долгое нажатие на строку, которая и так подсвечена, — отметить/снять отметку «подпевка».</summary>
+    async Task ToggleBackAsync(int i)
+    {
+        var t = track;
+        if (t == null || words == null || i >= words.Count) return;
+        var marks = VocalTiming.ParseMarks(t.BackMarks);
+        bool now = backState != null && i < backState.Length && backState[i];
+        marks[i] = !now;
+        t.BackMarks = VocalTiming.FormatMarks(marks);
+        _ = Task.Run(Library.Save);
+        Haptic.Press();
+        await ApplyBackAsync(t, LyricLine.ParseLrc(t.SyncedLyrics), words);
     }
 
     void UpdatePlayIcon()

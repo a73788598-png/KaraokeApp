@@ -53,6 +53,8 @@ public class TrackItem
     public double Duration { get; set; }
     public string SyncedLyrics { get; set; }
     public string PlainLyrics { get; set; }
+    /// <summary>Ручные отметки подпевок по номерам строк: "3:1;7:0" (1 — подпевка, 0 — не подпевка).</summary>
+    public string BackMarks { get; set; }
     /// <summary>"fast" или "neural"</summary>
     public string Mode { get; set; }
     public DateTime Created { get; set; }

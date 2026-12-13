@@ -30,7 +30,11 @@ public sealed class LyricsCanvas : GraphicsView, IDrawable
     public Action<double> OnSeek;
     /// <summary>Долгое нажатие: (нажатая строка, активная сейчас строка).</summary>
     public Action<int, int> OnLongPress;
+    int activeAtStart = -1;
+    double touchBegan;
     public int ActiveIndex => activeIdx;
+    bool[] backFlags;
+    public void SetBackLines(bool[] f) { backFlags = f; Invalidate(); }
     bool longFired;
     IDispatcherTimer holdTimer;
     int holdIdx = -1;
@@ -53,6 +57,7 @@ public sealed class LyricsCanvas : GraphicsView, IDrawable
         StartInteraction += OnStart;
         DragInteraction += OnDrag;
         EndInteraction += OnEnd;
+        CancelInteraction += OnCancel;
         Loaded += (_, _) => StartLoop();
         Unloaded += (_, _) => { timer?.Stop(); };
     }
@@ -100,8 +105,8 @@ public sealed class LyricsCanvas : GraphicsView, IDrawable
     {
         var p = e.Touches.FirstOrDefault();
         touching = true; dragging = false; longFired = false;
-        touchStartY = touchLastY = p.Y; touchStartScroll = scrollY;
-        holdIdx = -1;
+        touchStartY = touchLastY = p.Y; touchStartScroll = scrollY; touchBegan = sw.Elapsed.TotalSeconds;
+        holdIdx = -1; activeAtStart = activeIdx;
         float y0 = p.Y + scrollY;
         for (int i = 0; i < items.Count; i++)
             if (y0 >= items[i].Y && y0 < items[i].Y + items[i].H) { holdIdx = i; break; }
@@ -109,12 +114,12 @@ public sealed class LyricsCanvas : GraphicsView, IDrawable
         if (holdIdx >= 0 && OnLongPress != null)
         {
             holdTimer = Dispatcher.CreateTimer();
-            holdTimer.Interval = TimeSpan.FromMilliseconds(650);
+            holdTimer.Interval = TimeSpan.FromMilliseconds(450);
             holdTimer.IsRepeating = false;
             holdTimer.Tick += (_, _) =>
             {
                 holdTimer.Stop();
-                if (touching && !dragging && holdIdx >= 0) { longFired = true; OnLongPress?.Invoke(holdIdx, activeIdx); }
+                if (touching && !dragging && holdIdx >= 0) { longFired = true; touching = false; OnLongPress?.Invoke(holdIdx, activeAtStart); }
             };
             holdTimer.Start();
         }
@@ -131,6 +136,13 @@ public sealed class LyricsCanvas : GraphicsView, IDrawable
             manualUntil = sw.Elapsed.TotalSeconds + 3;
             settled = false;
         }
+    }
+
+    // Android может оборвать касание без EndInteraction — тогда «палец прижат» зависал навсегда и прокрутка за текстом замирала
+    void OnCancel(object s, EventArgs e)
+    {
+        touching = false; dragging = false; longFired = false;
+        holdTimer?.Stop();
     }
 
     void OnEnd(object s, TouchEventArgs e)
@@ -219,6 +231,7 @@ public sealed class LyricsCanvas : GraphicsView, IDrawable
         int ti = Math.Max(0, idx);
         float target = Clamp(items[ti].Y + items[ti].H / 2 - H / 2);
         if (!scrollInit) { scrollY = target; scrollInit = true; }
+        if (touching && now - touchBegan > 8) touching = false;   // страховка от «залипшего» касания
         if (now >= manualUntil && !touching)
         {
             float k = 1 - (float)Math.Exp(-dt * 8);
@@ -246,6 +259,8 @@ public sealed class LyricsCanvas : GraphicsView, IDrawable
             int dist = idx < 0 ? i + 1 : Math.Abs(i - idx);
             float alpha = i == idx ? 1f : Math.Max(0.35f, 0.9f - dist * 0.12f);
             var baseCol = Lerp(Dim, White, it.Act).WithAlpha(alpha);
+            if (backFlags != null && i < backFlags.Length && backFlags[i])
+                baseCol = Lerp(Dim, new Color(0.74f, 0.70f, 1f), it.Act).WithAlpha(alpha * 0.9f);   // подпевка — чуть фиолетовее
             float s = 1f + 0.08f * it.Act;
 
             canvas.SaveState();
