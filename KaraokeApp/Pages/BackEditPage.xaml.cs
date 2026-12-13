@@ -25,6 +25,11 @@ public partial class BackEditPage : ContentPage
     List<LyricLine> fitOld;
     string prevMode;
     double[] prevVol;
+    // правки живут только здесь, пока не нажата «Готово»
+    List<LyricLine> origLines;
+    List<(double s, double e)> origSegs = new();
+    string origLyricsStr;
+    bool dirty, segsEdited, resetFlag, linesChanged, allowExit, committed, asking;
 
     public BackEditPage()
     {
@@ -65,6 +70,10 @@ public partial class BackEditPage : ContentPage
         BuildLines();
         RefreshAll();
         UndoFitBtn.IsEnabled = track.SyncedBackup != null;
+        origLines = lines.ToList();
+        origSegs = segs.ToList();
+        origLyricsStr = track.SyncedLyrics;
+        Shell.Current.Navigating += OnNavigating;
 
         timer = Dispatcher.CreateTimer();
         timer.Interval = TimeSpan.FromMilliseconds(80);
@@ -77,6 +86,7 @@ public partial class BackEditPage : ContentPage
         base.OnDisappearing();
         timer?.Stop();
         fitCts?.Cancel();
+        if (Shell.Current != null) Shell.Current.Navigating -= OnNavigating;
         Playback.HoldQueue = false;
         if (!ready) return;
         ready = false;
@@ -86,7 +96,7 @@ public partial class BackEditPage : ContentPage
             for (int i = 0; i < 3; i++) Playback.Volumes[i] = prevVol[i];
             Playback.Reapply();
         }
-        Playback.SetBackSegments(track.Id, VocalTiming.MergeSegs(segs));
+        Playback.SetBackSegments(track.Id, VocalTiming.MergeSegs(committed ? segs : origSegs));
     }
 
     /// <summary>Подпевки по умолчанию (нейросеть + отметки) либо уже сохранённый ручной список.</summary>
@@ -213,8 +223,8 @@ public partial class BackEditPage : ContentPage
     void SaveAll()
     {
         segs = VocalTiming.MergeSegs(segs);
-        track.BackTimes = VocalTiming.FormatTimes(segs);   // непустое значение = ручной список вместо автоматики
-        _ = Task.Run(Library.Save);
+        segsEdited = true;
+        dirty = true;
         RefreshAll();
     }
 
@@ -251,7 +261,7 @@ public partial class BackEditPage : ContentPage
         }
     }
 
-    /// <summary>Сдвигает строки с номера from на delta секунд и сохраняет текст.</summary>
+    /// <summary>Сдвигает строки с номера from на delta секунд (сохранится по «Готово»).</summary>
     void ShiftLines(int from, double delta)
     {
         if (lines.Count == 0 || from < 0 || from >= lines.Count) return;
@@ -259,10 +269,8 @@ public partial class BackEditPage : ContentPage
             lines[j] = new LyricLine { Time = Math.Max(0, lines[j].Time + delta), Text = lines[j].Text };
         for (int j = 1; j < lines.Count; j++)
             if (lines[j].Time < lines[j - 1].Time + 0.05) lines[j] = new LyricLine { Time = lines[j - 1].Time + 0.05, Text = lines[j].Text };
-        track.SyncedLyrics = Lrc.Build(lines);
-        track.Refined = true;
-        track.RefineVersion = VocalTiming.RefineVersion;
-        _ = Task.Run(Library.Save);
+        linesChanged = dirty = true;
+        UndoFitBtn.IsEnabled = true;
         Haptic.Tap();
         BuildLines();
         RefreshAll();
@@ -306,17 +314,13 @@ public partial class BackEditPage : ContentPage
         }
         catch (Exception ex) { await DisplayAlert("Не получилось", ex.Message, "OK"); PendingLabel.Text = ""; return; }
         if (fitted == null) { PendingLabel.Text = "Не хватает строк основного голоса для подгонки."; return; }
-        track.SyncedBackup = track.SyncedLyrics;
         lines = fitted;
-        track.SyncedLyrics = Lrc.Build(lines);
-        track.Refined = true;
-        track.RefineVersion = VocalTiming.RefineVersion;
-        _ = Task.Run(Library.Save);
+        linesChanged = dirty = true;
         UndoFitBtn.IsEnabled = true;
         Haptic.Press();
         BuildLines();
         RefreshAll();
-        PendingLabel.Text = "Текст подогнан. Послушайте; если стало хуже — «Вернуть как было».";
+        PendingLabel.Text = "Текст подогнан. Послушайте; если стало хуже — «Вернуть как было». Сохранится по «Готово».";
     }
 
     /// <summary>Gemini слушает трек и называет время каждой строки; результат сначала показывается, сохранить — по кнопке.</summary>
@@ -351,15 +355,11 @@ public partial class BackEditPage : ContentPage
     void OnSaveFit(object s, EventArgs e)
     {
         if (fitOld == null) return;
-        track.SyncedBackup = Lrc.Build(fitOld);
-        track.SyncedLyrics = Lrc.Build(lines);
-        track.Refined = true;
-        track.RefineVersion = VocalTiming.RefineVersion;
         fitOld = null;
-        _ = Task.Run(Library.Save);
+        linesChanged = dirty = true;
         UndoFitBtn.IsEnabled = true;
         FitBar.IsVisible = false;
-        PendingLabel.Text = "Сохранено. Если стало хуже — «Вернуть как было».";
+        PendingLabel.Text = "Принято. Чтобы сохранить, нажмите «Готово».";
         Haptic.Press();
     }
 
@@ -375,15 +375,22 @@ public partial class BackEditPage : ContentPage
 
     void OnUndoFit(object s, EventArgs e)
     {
-        if (track.SyncedBackup == null) return;
-        track.SyncedLyrics = track.SyncedBackup;
-        track.SyncedBackup = null;
-        lines = LyricLine.ParseLrc(track.SyncedLyrics);
-        _ = Task.Run(Library.Save);
-        UndoFitBtn.IsEnabled = false;
+        if (linesChanged)
+        {
+            lines = origLines.ToList();
+            linesChanged = false;
+            PendingLabel.Text = "Вернул текст, как он был при входе.";
+        }
+        else if (track.SyncedBackup != null)
+        {
+            lines = LyricLine.ParseLrc(track.SyncedBackup);
+            linesChanged = dirty = true;
+            PendingLabel.Text = "Вернул текст, как он был до прошлой подгонки. Сохранится по «Готово».";
+        }
+        else return;
+        FitBar.IsVisible = false; fitOld = null;
         BuildLines();
         RefreshAll();
-        PendingLabel.Text = "Вернул прежний текст.";
     }
 
     void OnSyncLine(object s, EventArgs e)
@@ -432,14 +439,69 @@ public partial class BackEditPage : ContentPage
     async void OnReset(object s, EventArgs e)
     {
         if (!await DisplayAlert("Сбросить подпевки?", "Список вернётся к тому, что нашла нейросеть. Ваши правки пропадут.", "Сбросить", "Отмена")) return;
-        track.BackTimes = null;
-        track.BackMarks = null;
-        _ = Task.Run(Library.Save);
+        resetFlag = true; segsEdited = false; dirty = true;
         segs = await LoadSegsAsync(true);
         pending = null;
-        PendingLabel.Text = "Сброшено до значений по умолчанию.";
+        PendingLabel.Text = "Сброшено до значений по умолчанию. Сохранится по «Готово».";
         RefreshAll();
     }
 
-    async void OnBack(object s, EventArgs e) => await Shell.Current.GoToAsync("..");
+    /// <summary>Записывает все правки в трек.</summary>
+    void ApplySave()
+    {
+        if (linesChanged)
+        {
+            track.SyncedBackup = origLyricsStr;
+            track.SyncedLyrics = Lrc.Build(lines);
+            track.Refined = true;
+            track.RefineVersion = VocalTiming.RefineVersion;
+        }
+        if (segsEdited) track.BackTimes = VocalTiming.FormatTimes(segs);   // непустое значение = ручной список вместо автоматики
+        else if (resetFlag) { track.BackTimes = null; track.BackMarks = null; }
+        _ = Task.Run(Library.Save);
+        committed = true;
+        dirty = false;
+    }
+
+    async Task Leave()
+    {
+        allowExit = true;
+        await Shell.Current.GoToAsync("..");
+    }
+
+    /// <summary>Выход любым способом: если есть несохранённые правки — спрашиваем.</summary>
+    async Task TryExit()
+    {
+        if (asking) return;
+        if (!dirty) { await Leave(); return; }
+        asking = true;
+        var ch = await DisplayActionSheet("Выйти из редактора?", "Продолжить править", null, "Сохранить и выйти", "Выйти без сохранения");
+        asking = false;
+        if (ch == "Сохранить и выйти") { ApplySave(); await Leave(); }
+        else if (ch == "Выйти без сохранения") await Leave();
+    }
+
+    void OnNavigating(object sender, ShellNavigatingEventArgs e)
+    {
+        if (allowExit || !dirty || !ready) return;
+        if ((e.Source is ShellNavigationSource.Pop or ShellNavigationSource.PopToRoot or ShellNavigationSource.Remove) && e.CanCancel)
+        {
+            e.Cancel();
+            _ = TryExit();
+        }
+    }
+
+    protected override bool OnBackButtonPressed()
+    {
+        _ = TryExit();
+        return true;
+    }
+
+    async void OnDone(object s, EventArgs e)
+    {
+        if (dirty) ApplySave();
+        await Leave();
+    }
+
+    async void OnBack(object s, EventArgs e) => await TryExit();
 }

@@ -9,7 +9,7 @@
             <ImageButton Source="chevron_left.png" WidthRequest="44" HeightRequest="44" Padding="10"
                          BackgroundColor="Transparent" Clicked="OnBack" SemanticProperties.Description="Назад" />
             <Label Grid.Column="1" Text="ПОДПЕВКИ" Style="{StaticResource Caps}" HorizontalOptions="Center" VerticalOptions="Center" />
-            <Button Grid.Column="3" Text="Готово" Clicked="OnBack" FontSize="13" HeightRequest="38" Padding="14,0" />
+            <Button Grid.Column="3" Text="Готово" Clicked="OnDone" FontSize="13" HeightRequest="38" Padding="14,0" />
             <Button Grid.Column="2" Text="Сбросить" Clicked="OnReset" FontSize="13" HeightRequest="38" Padding="14,0"
                     BackgroundColor="{StaticResource Surface2Color}" TextColor="{StaticResource TextColor}" />
         </Grid>
@@ -48,9 +48,9 @@
                 <Border x:Name="FitBar" IsVisible="False" BackgroundColor="#2A2350" StrokeThickness="0" Padding="10,8">
                     <Border.StrokeShape><RoundRectangle CornerRadius="12" /></Border.StrokeShape>
                     <VerticalStackLayout Spacing="6">
-                        <Label Text="Новое время строк готово: послушайте, текст уже идёт по нему. Сохранить?" FontSize="12" TextColor="#E4DEFF" />
+                        <Label Text="Новое время строк готово: послушайте, текст уже идёт по нему. Принять?" FontSize="12" TextColor="#E4DEFF" />
                         <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
-                            <Button Text="Сохранить" Clicked="OnSaveFit" FontSize="13" HeightRequest="40" />
+                            <Button Text="Принять" Clicked="OnSaveFit" FontSize="13" HeightRequest="40" />
                             <Button Grid.Column="1" Text="Отмена" Clicked="OnCancelFit" FontSize="13" HeightRequest="40"
                                     BackgroundColor="{StaticResource Surface2Color}" TextColor="{StaticResource TextColor}" />
                         </Grid>
@@ -65,7 +65,7 @@
                             BackgroundColor="{StaticResource Surface2Color}" TextColor="{StaticResource TextColor}" />
                 </Grid>
                 <Label x:Name="PendingLabel" FontSize="12" TextColor="{StaticResource MutedColor}" HorizontalOptions="Center"
-                       Text="Всё сохраняется само. Текст спешит? Нажмите на строку (она обведётся), найдите ползунком или кнопками момент, когда её поют, и нажмите «поётся сейчас». Нажмите на время слева от строки — перемотать к ней." />
+                       Text="Правки сохранятся только по кнопке «Готово»; при выходе без неё приложение спросит. Текст спешит? Нажмите на строку (она обведётся), найдите ползунком или кнопками момент, когда её поют, и нажмите «поётся сейчас». Нажмите на время слева от строки — перемотать к ней." />
                 <Label x:Name="SegHeader" Text="СПИСОК ПОДПЕВОК" Style="{StaticResource Caps}" />
                 <ScrollView HeightRequest="120">
                     <VerticalStackLayout x:Name="SegStack" Spacing="4" />
