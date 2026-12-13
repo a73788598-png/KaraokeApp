@@ -5,10 +5,11 @@
              Shell.TabBarIsVisible="False"
              Shell.PresentationMode="ModalAnimated">
     <Grid RowDefinitions="Auto,*,Auto" Padding="14,8,14,12" RowSpacing="8">
-        <Grid ColumnDefinitions="44,*,Auto">
+        <Grid ColumnDefinitions="44,*,Auto,Auto" ColumnSpacing="6">
             <ImageButton Source="chevron_left.png" WidthRequest="44" HeightRequest="44" Padding="10"
                          BackgroundColor="Transparent" Clicked="OnBack" SemanticProperties.Description="Назад" />
             <Label Grid.Column="1" Text="ПОДПЕВКИ" Style="{StaticResource Caps}" HorizontalOptions="Center" VerticalOptions="Center" />
+            <Button Grid.Column="3" Text="Готово" Clicked="OnBack" FontSize="13" HeightRequest="38" Padding="14,0" />
             <Button Grid.Column="2" Text="Сбросить" Clicked="OnReset" FontSize="13" HeightRequest="38" Padding="14,0"
                     BackgroundColor="{StaticResource Surface2Color}" TextColor="{StaticResource TextColor}" />
         </Grid>
@@ -44,14 +45,27 @@
                     <Button Grid.Column="2" Text="Текст +0,1с" Clicked="OnShiftFwd" FontSize="12" Padding="0"
                             BackgroundColor="{StaticResource Surface2Color}" TextColor="{StaticResource TextColor}" />
                 </Grid>
-                <Grid ColumnDefinitions="*,*" ColumnSpacing="6">
-                    <Button Text="Подогнать текст по голосу" Clicked="OnFit" FontSize="12" Padding="4,0"
+                <Border x:Name="FitBar" IsVisible="False" BackgroundColor="#2A2350" StrokeThickness="0" Padding="10,8">
+                    <Border.StrokeShape><RoundRectangle CornerRadius="12" /></Border.StrokeShape>
+                    <VerticalStackLayout Spacing="6">
+                        <Label Text="Новое время строк готово: послушайте, текст уже идёт по нему. Сохранить?" FontSize="12" TextColor="#E4DEFF" />
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                            <Button Text="Сохранить" Clicked="OnSaveFit" FontSize="13" HeightRequest="40" />
+                            <Button Grid.Column="1" Text="Отмена" Clicked="OnCancelFit" FontSize="13" HeightRequest="40"
+                                    BackgroundColor="{StaticResource Surface2Color}" TextColor="{StaticResource TextColor}" />
+                        </Grid>
+                    </VerticalStackLayout>
+                </Border>
+                <Grid ColumnDefinitions="2*,*,*" ColumnSpacing="6">
+                    <Button x:Name="FitBtn" Text="Подогнать по голосу (Gemini, ~2 мин)" Clicked="OnFit" FontSize="12" Padding="4,0"
                             BackgroundColor="{StaticResource Surface2Color}" TextColor="{StaticResource TextColor}" />
-                    <Button Grid.Column="1" x:Name="UndoFitBtn" Text="Вернуть как было" Clicked="OnUndoFit" FontSize="12" Padding="4,0"
+                    <Button Grid.Column="1" Text="Быстро, без Gemini" Clicked="OnFitLocal" FontSize="11" Padding="2,0"
+                            BackgroundColor="{StaticResource Surface2Color}" TextColor="{StaticResource TextColor}" />
+                    <Button Grid.Column="2" x:Name="UndoFitBtn" Text="Вернуть как было" Clicked="OnUndoFit" FontSize="11" Padding="2,0"
                             BackgroundColor="{StaticResource Surface2Color}" TextColor="{StaticResource TextColor}" />
                 </Grid>
                 <Label x:Name="PendingLabel" FontSize="12" TextColor="{StaticResource MutedColor}" HorizontalOptions="Center"
-                       Text="Текст спешит или отстаёт? Нажмите на строку, найдите момент, когда её поют, и нажмите «поётся сейчас»: она и все ниже встанут на место. Подпевки же ставятся по времени и от текста не зависят." />
+                       Text="Всё сохраняется само. Текст спешит? Нажмите на строку (она обведётся), найдите ползунком или кнопками момент, когда её поют, и нажмите «поётся сейчас». Нажмите на время слева от строки — перемотать к ней." />
                 <Label x:Name="SegHeader" Text="СПИСОК ПОДПЕВОК" Style="{StaticResource Caps}" />
                 <ScrollView HeightRequest="120">
                     <VerticalStackLayout x:Name="SegStack" Spacing="4" />

@@ -19,6 +19,10 @@ public partial class BackEditPage : ContentPage
     bool dragging, ready;
     double? pending;
     int curLine = -1, sel = -1;
+    bool fitting;
+    DateTime fitStart;
+    CancellationTokenSource fitCts;
+    List<LyricLine> fitOld;
     string prevMode;
     double[] prevVol;
 
@@ -71,6 +75,7 @@ public partial class BackEditPage : ContentPage
     {
         base.OnDisappearing();
         timer?.Stop();
+        fitCts?.Cancel();
         if (!ready) return;
         ready = false;
         if (prevMode != null)
@@ -122,12 +127,13 @@ public partial class BackEditPage : ContentPage
             };
             var tm = new Label { Text = VocalTiming.FormatTime(lines[i].Time), FontSize = 11, TextColor = Color.FromArgb("#8A8A99"), VerticalOptions = LayoutOptions.Center };
             var g = new Grid { ColumnDefinitions = { new ColumnDefinition(62), new ColumnDefinition(GridLength.Star) } };
+            tm.GestureRecognizers.Add(new TapGestureRecognizer { Command = new Command(() => { Playback.Player?.Seek(Math.Max(0, lines[idx].Time)); }) });
             g.Add(tm, 0); g.Add(lab, 1);
             var b = new Border { Padding = new Thickness(8, 6), StrokeThickness = 0, Content = g };
             b.StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = 10 };
             b.GestureRecognizers.Add(new TapGestureRecognizer
             {
-                Command = new Command(() => { sel = idx; StyleLines(); Playback.Player?.Seek(Math.Max(0, lines[idx].Time)); })
+                Command = new Command(() => { sel = idx; StyleLines(); PendingLabel.Text = $"Выбрана строка {idx + 1}. Найдите момент, когда её поют, и нажмите «поётся сейчас»."; })
             });
             LinesStack.Children.Add(b);
             labels.Add(lab); boxes.Add(b);
@@ -210,6 +216,7 @@ public partial class BackEditPage : ContentPage
         if (p == null) return;
         double pos = p.Position;
         TimeLabel.Text = VocalTiming.FormatTime(pos);
+        if (fitting) { var el = DateTime.Now - fitStart; PendingLabel.Text = $"Gemini слушает трек… {(int)el.TotalMinutes}:{el.Seconds:00}. Обычно около 2 минут, не закрывайте экран."; }
         if (!dragging) PosSlider.Value = Math.Min(PosSlider.Maximum, pos);
         PlayBtn.Text = p.IsPlaying ? "Пауза" : "Играть";
         int c = -1;
@@ -243,9 +250,9 @@ public partial class BackEditPage : ContentPage
     /// Пересчитывает время строк по основному голосу, не считая подпевки: строки-подпевки
     /// (по вашему списку) не участвуют в подгонке и встают между соседними по прежнему отступу.
     /// </summary>
-    async void OnFit(object s, EventArgs e)
+    async void OnFitLocal(object s, EventArgs e)
     {
-        if (lines.Count < 3) return;
+        if (fitting || FitBar.IsVisible || lines.Count < 3) return;
         if (!await DisplayAlert("Подогнать текст?", "Время строк пересчитается по основному голосу, подпевки в расчёт не пойдут. Прежний вариант можно вернуть кнопкой «Вернуть как было».", "Подогнать", "Отмена")) return;
         PendingLabel.Text = "Подгоняю…";
         var snapshot = lines.ToList();
@@ -290,6 +297,60 @@ public partial class BackEditPage : ContentPage
         PendingLabel.Text = "Текст подогнан. Послушайте; если стало хуже — «Вернуть как было».";
     }
 
+    /// <summary>Gemini слушает трек и называет время каждой строки; результат сначала показывается, сохранить — по кнопке.</summary>
+    async void OnFit(object s, EventArgs e)
+    {
+        if (fitting || FitBar.IsVisible || lines.Count < 3) return;
+        if (!GeminiBack.Enabled) { await DisplayAlert("Нужен Gemini", "Включите Gemini в «Настройках» (или вставьте свой ключ).", "OK"); return; }
+        if (!await DisplayAlert("Подогнать по голосу?", "Gemini послушает трек и расставит время строк. Это займёт около 2 минут — оставайтесь на этом экране. Потом можно будет сохранить результат или отменить.", "Начать", "Отмена")) return;
+        fitting = true; fitStart = DateTime.Now; FitBtn.IsEnabled = false;
+        fitCts = new CancellationTokenSource();
+        var snapshot = lines.ToList();
+        try
+        {
+            var res = await GeminiBack.AlignAsync(track, snapshot, fitCts.Token);
+            fitOld = snapshot;
+            lines = res;
+            BuildLines();
+            RefreshAll();
+            FitBar.IsVisible = true;
+            PendingLabel.Text = "Готово. Послушайте начало и пару мест в середине и в конце.";
+            Haptic.Press();
+        }
+        catch (OperationCanceledException) { PendingLabel.Text = "Отменено."; }
+        catch (Exception ex)
+        {
+            PendingLabel.Text = "Не получилось: " + ex.Message;
+            await DisplayAlert("Gemini не справился", ex.Message + "\n\nМожно нажать «Быстро, без Gemini».", "OK");
+        }
+        fitting = false; FitBtn.IsEnabled = true;
+    }
+
+    void OnSaveFit(object s, EventArgs e)
+    {
+        if (fitOld == null) return;
+        track.SyncedBackup = Lrc.Build(fitOld);
+        track.SyncedLyrics = Lrc.Build(lines);
+        track.Refined = true;
+        track.RefineVersion = VocalTiming.RefineVersion;
+        fitOld = null;
+        _ = Task.Run(Library.Save);
+        UndoFitBtn.IsEnabled = true;
+        FitBar.IsVisible = false;
+        PendingLabel.Text = "Сохранено. Если стало хуже — «Вернуть как было».";
+        Haptic.Press();
+    }
+
+    void OnCancelFit(object s, EventArgs e)
+    {
+        if (fitOld != null) lines = fitOld;
+        fitOld = null;
+        FitBar.IsVisible = false;
+        BuildLines();
+        RefreshAll();
+        PendingLabel.Text = "Оставил прежнее время.";
+    }
+
     void OnUndoFit(object s, EventArgs e)
     {
         if (track.SyncedBackup == null) return;
@@ -306,10 +367,11 @@ public partial class BackEditPage : ContentPage
     void OnSyncLine(object s, EventArgs e)
     {
         var p = Playback.Player;
-        if (p == null || sel < 0 || sel >= lines.Count) { PendingLabel.Text = "Сначала нажмите на строку в тексте, чтобы выбрать её."; return; }
+        if (p == null || sel < 0 || sel >= lines.Count) { _ = DisplayAlert("Выберите строку", "Сначала нажмите на строку в тексте — она обведётся. Потом найдите момент, когда её поют, и нажмите эту кнопку.", "OK"); return; }
         double d = p.Position - lines[sel].Time;
+        if (Math.Abs(d) < 0.03) { PendingLabel.Text = "Строка уже стоит ровно здесь — перемотайте туда, где её реально поют."; return; }
         ShiftLines(sel, d);
-        PendingLabel.Text = $"Строка встала на {VocalTiming.FormatTime(p.Position)}, остальные ниже сдвинуты на {d:+0.00;-0.00} с.";
+        PendingLabel.Text = $"Строка {sel + 1} встала на {VocalTiming.FormatTime(p.Position)}, остальные ниже сдвинуты на {d:+0.00;-0.00} с.";
     }
 
     void OnShiftBack(object s, EventArgs e) => ShiftLines(0, -0.1);

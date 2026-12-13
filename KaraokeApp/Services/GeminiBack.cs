@@ -101,9 +101,27 @@ public static class GeminiBack
         };
         string json = JsonSerializer.Serialize(body);
 
+        string text = await GenerateAsync(json, ct);
+
+        var res = new List<int>();
+        using (var d = JsonDocument.Parse(text))
+        {
+            var arr = d.RootElement.ValueKind == JsonValueKind.Array ? d.RootElement : d.RootElement.GetProperty("backing");
+            foreach (var e in arr.EnumerateArray())
+                if (e.TryGetInt32(out int n) && n >= 1 && n <= map.Count) res.Add(map[n - 1]);
+        }
+        t.AiBack = string.Join(";", res.Distinct().OrderBy(x => x));
+        t.AiBackDone = true;
+        t.AiBackLines = lines.Count;
+        Library.Save();
+    }
+
+    /// <summary>Запрос к Gemini (через общий сервер или по ключу пользователя); возвращает текст ответа.</summary>
+    static async Task<string> GenerateAsync(string json, CancellationToken ct)
+    {
         using var http = new HttpClient { Timeout = TimeSpan.FromMinutes(6) };
         if (!UseProxy) http.DefaultRequestHeaders.Add("x-goog-api-key", Key);
-        string text = null; string lastErr = null;
+        string lastErr = null;
         foreach (var model in ModelIds)
         {
             using var content = new StringContent(json, Encoding.UTF8, "application/json");
@@ -117,22 +135,92 @@ public static class GeminiBack
                 throw new Exception($"{(int)resp.StatusCode}: {msg}");
             }
             using var doc = JsonDocument.Parse(raw);
-            text = doc.RootElement.GetProperty("candidates")[0].GetProperty("content").GetProperty("parts")[0].GetProperty("text").GetString();
-            break;
+            return doc.RootElement.GetProperty("candidates")[0].GetProperty("content").GetProperty("parts")[0].GetProperty("text").GetString();
         }
-        if (text == null) throw new Exception(lastErr ?? "нет ответа");
+        throw new Exception(lastErr ?? "нет ответа");
+    }
 
-        var res = new List<int>();
+    /// <summary>
+    /// Gemini слушает вокал и называет секунду начала каждой строки; потом время подтягивается к ближайшему
+    /// настоящему началу голоса (±1 с). Возвращает строки с новым временем.
+    /// </summary>
+    public static async Task<List<LyricLine>> AlignAsync(TrackItem t, List<LyricLine> lines, CancellationToken ct)
+    {
+        var map = new List<int>();
+        var sb = new StringBuilder();
+        for (int i = 0; i < lines.Count; i++)
+        {
+            var tx = (lines[i].Text ?? "").Trim();
+            if (tx.Length == 0 || tx == "• • •") continue;
+            map.Add(i);
+            sb.Append(map.Count).Append(". ").AppendLine(tx);
+        }
+        if (map.Count < 3) throw new Exception("слишком мало строк текста");
+
+        var wav = await Task.Run(() => MakeVocalWav16k(t.Id, ct), ct);
+        double dur = (wav.Length - 44) / 32000.0;
+        string prompt =
+            $"Ты синхронизируешь текст песни со звуком. Дан звук вокала длиной {dur:0} секунд (основной голос и подпевки, без музыки) и текст по пронумерованным строкам.\n" +
+            "Для каждой строки укажи, на какой секунде звука она НАЧИНАЕТСЯ — когда певец произносит её первое слово. Строки идут по порядку песни, время только растёт. " +
+            "Подпевки и повторы тоже указывай, когда они звучат. Точность до 0,1 секунды. Не выдумывай: строку, которую не слышишь, пропусти.\n" +
+            "Ответь только JSON вида {\"lines\":[{\"n\":1,\"start\":12.4}]}, start — число секунд от начала звука.\n\nТекст:\n" + sb;
+        var body = new
+        {
+            contents = new[] { new { parts = new object[] {
+                new { text = prompt },
+                new { inline_data = new { mime_type = "audio/wav", data = Convert.ToBase64String(wav) } } } } },
+            generationConfig = new { responseMimeType = "application/json", temperature = 0 }
+        };
+        string text = await GenerateAsync(JsonSerializer.Serialize(body), ct);
+
+        var got = new double?[map.Count];
         using (var d = JsonDocument.Parse(text))
         {
-            var arr = d.RootElement.ValueKind == JsonValueKind.Array ? d.RootElement : d.RootElement.GetProperty("backing");
+            var arr = d.RootElement.ValueKind == JsonValueKind.Array ? d.RootElement : d.RootElement.GetProperty("lines");
             foreach (var e in arr.EnumerateArray())
-                if (e.TryGetInt32(out int n) && n >= 1 && n <= map.Count) res.Add(map[n - 1]);
+            {
+                if (!e.TryGetProperty("n", out var nn) || !nn.TryGetInt32(out int n) || n < 1 || n > map.Count) continue;
+                if (!e.TryGetProperty("start", out var st)) continue;
+                double v;
+                if (st.ValueKind == JsonValueKind.Number) v = st.GetDouble();
+                else if (!double.TryParse(st.GetString()?.Replace(',', '.'), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out v)) continue;
+                if (v >= 0 && v <= dur + 2) got[n - 1] = v;
+            }
         }
-        t.AiBack = string.Join(";", res.Distinct().OrderBy(x => x));
-        t.AiBackDone = true;
-        t.AiBackLines = lines.Count;
-        Library.Save();
+        if (got.Count(x => x.HasValue) < map.Count * 0.7) throw new Exception("Gemini расставил время слишком немногим строкам");
+
+        // пропущенные строки — между соседними известными (по прежним отступам)
+        var tm = lines.Select(l => l.Time).ToArray();
+        for (int k = 0; k < map.Count; k++) if (got[k].HasValue) tm[map[k]] = got[k].Value;
+        for (int k = 0; k < map.Count; k++)
+        {
+            if (got[k].HasValue) continue;
+            int i = map[k];
+            int pk = k - 1; while (pk >= 0 && !got[pk].HasValue) pk--;
+            if (pk >= 0) tm[i] = got[pk].Value + (lines[i].Time - lines[map[pk]].Time);
+        }
+        for (int i = 0; i < lines.Count; i++)
+        {
+            if (map.Contains(i)) continue;   // пустые строки и «• • •» — рядом с предыдущей
+            tm[i] = i > 0 ? tm[i - 1] + 0.05 : 0;
+        }
+
+        // подтягиваем к ближайшему началу голоса
+        try
+        {
+            var on = VocalTiming.Load(t.Id).Onsets;
+            if (on != null && on.Length > 0)
+                for (int i = 0; i < tm.Length; i++)
+                {
+                    if (!map.Contains(i)) continue;
+                    double best = tm[i], bd = 1.0;
+                    foreach (var o in on) { double dd = Math.Abs(o - tm[i]); if (dd < bd) { bd = dd; best = o; } }
+                    tm[i] = Math.Max(0, best - 0.1);
+                }
+        }
+        catch { }
+        for (int i = 1; i < tm.Length; i++) if (tm[i] < tm[i - 1] + 0.05) tm[i] = tm[i - 1] + 0.05;
+        return lines.Select((l, i) => new LyricLine { Time = tm[i], Text = l.Text }).ToList();
     }
 
     /// <summary>Основной голос + подпевки, моно, 16 кГц: около 6 МБ на трек.</summary>
