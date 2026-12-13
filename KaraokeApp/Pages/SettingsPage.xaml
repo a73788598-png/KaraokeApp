@@ -40,11 +40,22 @@
             <Border BackgroundColor="{StaticResource SurfaceColor}" Stroke="#23232F" StrokeThickness="1" Padding="16">
                 <Border.StrokeShape><RoundRectangle CornerRadius="18" /></Border.StrokeShape>
                 <VerticalStackLayout Spacing="8">
+                    <Label Text="Плавные переходы" FontSize="17" FontAttributes="Bold" />
+                    <Label FontSize="14" TextColor="{StaticResource MutedColor}" LineHeight="1.25"
+                           Text="В конце трека следующий плавно вплывает, пока текущий затихает." />
+                    <Label x:Name="FadeLabel" FontSize="13" TextColor="{StaticResource DimColor}" />
+                    <Slider x:Name="FadeSlider" Minimum="0" Maximum="12" ValueChanged="OnFadeChanged" />
+                </VerticalStackLayout>
+            </Border>
+
+            <Border BackgroundColor="{StaticResource SurfaceColor}" Stroke="#23232F" StrokeThickness="1" Padding="16">
+                <Border.StrokeShape><RoundRectangle CornerRadius="18" /></Border.StrokeShape>
+                <VerticalStackLayout Spacing="8">
                     <Label Text="Улучшение старых треков" FontSize="17" FontAttributes="Bold" />
                     <Label FontSize="14" TextColor="{StaticResource MutedColor}" LineHeight="1.25"
-                           Text="Пересчёт подпевок и текста в уже готовых треках. Идёт, пока приложение открыто, ~5–7 минут на трек." />
+                           Text="Тексты проверяются сами. Пересчёт звука (подпевки и чистая музыка) тяжёлый, около 8 минут на трек, поэтому запускается только по кнопке. Держите приложение открытым: экран не будет гаснуть." />
                     <Label x:Name="MigStatus" FontSize="13" TextColor="{StaticResource DimColor}" />
-                    <Button x:Name="MigButton" Text="Обновить сейчас" Clicked="OnMigrate" />
+                    <Button x:Name="MigButton" Text="Улучшить звук" Clicked="OnMigrate" />
                 </VerticalStackLayout>
             </Border>
 

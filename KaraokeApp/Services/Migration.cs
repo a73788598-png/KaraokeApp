@@ -17,14 +17,21 @@ public static class Migration
     public static string LastError = "";
     public static bool IsRunning => running != null && !running.IsCompleted;
 
-    public static void Start()
+    /// <summary>
+    /// Без аргументов — лёгкая сверка текстов (при запуске). includeSplit — ещё и пересчёт звука нейросетями:
+    /// тяжёлый, поэтому только по кнопке; идёт на всех ядрах, экран не гаснет.
+    /// </summary>
+    public static void Start(bool includeSplit = false)
     {
         lock (Gate)
         {
             if (running != null && !running.IsCompleted) return;
-            running = Task.Run(RunAsync);
+            running = Task.Run(() => RunAsync(includeSplit));
         }
     }
+
+    static bool NeedsLight(TrackItem t) =>
+        NeedsOriginal(t) || (t.HasLyrics && !t.ManualSync && t.RefineVersion < VocalTiming.RefineVersion);
 
     static bool NeedsOriginal(TrackItem t) =>
         !t.OriginalChecked && !t.ManualSync && t.LyricsSource != "lrclib";
@@ -41,12 +48,22 @@ public static class Migration
             return currentId == id && currentDone != null ? currentDone.Task : Task.CompletedTask;
     }
 
-    static async Task RunAsync()
+    static async Task RunAsync(bool includeSplit)
+    {
+        if (includeSplit) MainThread.BeginInvokeOnMainThread(() => DeviceDisplay.Current.KeepScreenOn = true);
+        try { await RunLoop(includeSplit); }
+        finally
+        {
+            if (includeSplit) MainThread.BeginInvokeOnMainThread(() => DeviceDisplay.Current.KeepScreenOn = false);
+        }
+    }
+
+    static async Task RunLoop(bool includeSplit)
     {
         // два прохода: трек, который сейчас играет, обновим, когда его перестанут слушать
         for (int pass = 0; pass < 20; pass++)
         {
-            var todo = Library.Items.Where(Needs).ToList();
+            var todo = Library.Items.Where(t => includeSplit ? Needs(t) : NeedsLight(t)).ToList();
             if (todo.Count == 0) { Status = "Все треки обновлены"; return; }
             bool skipped = false;
             int k = 0;
@@ -57,7 +74,7 @@ public static class Migration
                 Status = $"Обновляю {k} из {todo.Count}: {t.Title}";
                 var done = new TaskCompletionSource();
                 lock (Gate) { currentId = t.Id; currentDone = done; }
-                try { await Task.Run(() => UpdateTrack(t)); }
+                try { await Task.Run(() => UpdateTrack(t, includeSplit)); }
                 catch (Exception ex) { LastError = $"{t.Title}: {ex.GetType().Name}: {ex.Message}"; }
                 finally
                 {
@@ -65,12 +82,12 @@ public static class Migration
                     done.TrySetResult();
                 }
             }
-            if (!skipped) { Status = Library.Items.Any(Needs) ? "Не всё удалось обновить" : "Все треки обновлены"; return; }
+            if (!skipped) { Status = Library.Items.Any(x => includeSplit ? Needs(x) : NeedsLight(x)) ? "Не всё удалось обновить" : "Все треки обновлены"; return; }
             await Task.Delay(TimeSpan.FromSeconds(30));
         }
     }
 
-    static async Task UpdateTrack(TrackItem t)
+    static async Task UpdateTrack(TrackItem t, bool includeSplit)
     {
         // текст: есть ли в интернете оригинал с таймингами — тогда ставим его
         if (NeedsOriginal(t))
@@ -95,9 +112,9 @@ public static class Migration
             catch { } // нет интернета — проверим в следующий раз
         }
 
-        if (VocalSplit.NeedsUpdate(t))
+        if (includeSplit && VocalSplit.NeedsUpdate(t))
         {
-            MdxSeparator.Background = true;
+            MdxSeparator.Background = false; // пользователь сам запустил — используем все ядра
             try { VocalSplit.Update(t); }
             finally { MdxSeparator.Background = false; }
         }

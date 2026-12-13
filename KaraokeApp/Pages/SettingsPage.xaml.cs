@@ -17,29 +17,43 @@ public partial class SettingsPage : ContentPage
     {
         base.OnAppearing();
         VersionLabel.Text = "Версия " + Updater.CurrentVersion;
+        FadeSlider.Value = Playback.CrossfadeSeconds;
+        ShowFade();
         Refresh();
         ShowMig();
         Dispatcher.StartTimer(TimeSpan.FromSeconds(2), () => { ShowMig(); return IsLoaded && Window != null; });
     }
 
+    void ShowFade() => FadeLabel.Text = Playback.CrossfadeSeconds == 0 ? "Выключены" : $"Переход {Playback.CrossfadeSeconds} с";
+
+    void OnFadeChanged(object sender, ValueChangedEventArgs e)
+    {
+        int v = (int)Math.Round(e.NewValue);
+        if (v == Playback.CrossfadeSeconds) return;
+        Playback.CrossfadeSeconds = v;
+        ShowFade();
+        Haptic.Tap();
+    }
+
     void ShowMig()
     {
-        int need = Library.Items.Count(Migration.Needs);
+        int split = Library.Items.Count(VocalSplit.NeedsUpdate);
         bool running = Migration.IsRunning;
         string text;
         if (running) text = "⏳ Обновляется… " + Migration.Status;
-        else if (need > 0) text = $"Ждут обновления: {need}";
+        else if (split > 0) text = $"Звук можно улучшить в треках: {split} (около 8 минут на каждый)";
         else text = "✓ Все треки обновлены";
         if (!string.IsNullOrEmpty(Migration.LastError)) text += "\nОшибка: " + Migration.LastError;
         MigStatus.Text = text;
-        // кнопка нужна только пока есть что обновлять и обновление не идёт
-        MigButton.IsVisible = need > 0 && !running;
+        MigButton.IsVisible = split > 0 && !running;
+        MigButton.Text = $"Улучшить звук ({split})";
     }
 
     void OnMigrate(object sender, EventArgs e)
     {
+        Haptic.Press();
         Migration.LastError = "";
-        Migration.Start();
+        Migration.Start(includeSplit: true);
         MigStatus.Text = "⏳ Обновляется…";
         MigButton.IsVisible = false;
     }

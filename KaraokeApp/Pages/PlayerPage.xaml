@@ -120,20 +120,27 @@
         </Border>
 
         <!-- Очередь -->
-        <Grid x:Name="QueueOverlay" Grid.RowSpan="7" IsVisible="False" BackgroundColor="#B0000000"
-              Margin="-20,-8,-20,-20" RowDefinitions="*,Auto">
-            <BoxView Color="Transparent">
+        <Grid x:Name="QueueOverlay" Grid.RowSpan="7" IsVisible="False" Margin="-20,-8,-20,-20" RowDefinitions="*,Auto">
+            <BoxView x:Name="QueueDim" Color="#B8000000" Opacity="0">
                 <BoxView.GestureRecognizers><TapGestureRecognizer Tapped="OnQueueClose" /></BoxView.GestureRecognizers>
             </BoxView>
-            <Border Grid.Row="1" BackgroundColor="{StaticResource SurfaceColor}" StrokeThickness="0" Padding="20,16,20,24" HeightRequest="460">
-                <Border.StrokeShape><RoundRectangle CornerRadius="24,24,0,0" /></Border.StrokeShape>
-                <Grid RowDefinitions="Auto,*" RowSpacing="8">
-                    <Grid ColumnDefinitions="*,Auto">
-                        <Label Text="Очередь" FontSize="20" FontAttributes="Bold" VerticalOptions="Center" />
-                        <Button Grid.Column="1" Text="Закрыть" Clicked="OnQueueClose" BackgroundColor="Transparent"
-                                TextColor="{StaticResource AccentColor}" />
+            <Border x:Name="QueuePanel" Grid.Row="1" BackgroundColor="#171722" Stroke="#2A2A3A" StrokeThickness="1"
+                    Padding="18,10,18,22" HeightRequest="540" TranslationY="540">
+                <Border.StrokeShape><RoundRectangle CornerRadius="30,30,0,0" /></Border.StrokeShape>
+                <Border.Shadow><Shadow Brush="#000000" Radius="30" Opacity="0.6" Offset="0,-6" /></Border.Shadow>
+                <Grid RowDefinitions="Auto,Auto,*" RowSpacing="12">
+                    <BoxView WidthRequest="44" HeightRequest="5" CornerRadius="3" Color="#3A3A4A" HorizontalOptions="Center" />
+                    <Grid Grid.Row="1" ColumnDefinitions="*,Auto">
+                        <VerticalStackLayout>
+                            <Label Text="Очередь" FontSize="24" FontAttributes="Bold" />
+                            <Label x:Name="QueueCount" FontSize="13" TextColor="{StaticResource MutedColor}" />
+                        </VerticalStackLayout>
+                        <ImageButton Grid.Column="1" Source="close_icon.png" WidthRequest="40" HeightRequest="40" Padding="10"
+                                     BackgroundColor="#23232F" CornerRadius="20" Clicked="OnQueueClose" VerticalOptions="Center" />
                     </Grid>
-                    <ScrollView Grid.Row="1"><VerticalStackLayout x:Name="QueueStack" Spacing="4" /></ScrollView>
+                    <ScrollView Grid.Row="2" VerticalScrollBarVisibility="Never">
+                        <VerticalStackLayout x:Name="QueueStack" Spacing="8" />
+                    </ScrollView>
                 </Grid>
             </Border>
         </Grid>

@@ -108,63 +108,119 @@ public partial class PlayerPage : ContentPage
         RepeatOne.IsVisible = Playback.Repeat == 2;
     }
 
-    void OnShuffle(object sender, EventArgs e) => Playback.ToggleShuffle();
-    void OnRepeat(object sender, EventArgs e) => Playback.CycleRepeat();
-    void OnNext(object sender, EventArgs e) => Playback.Next(auto: false);
-    void OnPrev(object sender, EventArgs e) => Playback.Previous();
+    void OnShuffle(object sender, EventArgs e) { Haptic.Tap(); Playback.ToggleShuffle(); }
+    void OnRepeat(object sender, EventArgs e) { Haptic.Tap(); Playback.CycleRepeat(); }
+    void OnNext(object sender, EventArgs e) { Haptic.Tap(); Playback.Next(auto: false); }
+    void OnPrev(object sender, EventArgs e) { Haptic.Tap(); Playback.Previous(); }
 
-    void OnQueue(object sender, EventArgs e)
+    const double QueueHeight = 540;
+
+    async void OnQueue(object sender, EventArgs e)
     {
+        Haptic.Press();
         BuildQueue();
+        QueuePanel.TranslationY = QueueHeight;
+        QueueDim.Opacity = 0;
         QueueOverlay.IsVisible = true;
+        await Task.WhenAll(
+            QueuePanel.TranslateTo(0, 0, 280, Easing.CubicOut),
+            QueueDim.FadeTo(1, 220));
     }
 
-    void OnQueueClose(object sender, EventArgs e) => QueueOverlay.IsVisible = false;
+    async void OnQueueClose(object sender, EventArgs e)
+    {
+        if (!QueueOverlay.IsVisible) return;
+        Haptic.Tap();
+        await Task.WhenAll(
+            QueuePanel.TranslateTo(0, QueueHeight, 220, Easing.CubicIn),
+            QueueDim.FadeTo(0, 200));
+        QueueOverlay.IsVisible = false;
+    }
 
     void BuildQueue()
     {
         QueueStack.Children.Clear();
         var order = Playback.Order();
         int cur = order.FindIndex(t => t.Id == Playback.Track?.Id);
-        QueueStack.Children.Add(Caption("Сейчас играет"));
-        if (cur >= 0) QueueStack.Children.Add(Row(order[cur], true));
+        int left = cur >= 0 ? order.Count - cur - 1 : order.Count;
+        QueueCount.Text = Playback.Shuffle ? $"{order.Count} треков · перемешано" : $"{order.Count} треков";
+        if (Playback.Repeat == 1) QueueCount.Text += " · повтор плейлиста";
+        if (Playback.Repeat == 2) QueueCount.Text += " · повтор трека";
+
+        if (cur >= 0)
+        {
+            QueueStack.Children.Add(Caption("Сейчас играет"));
+            QueueStack.Children.Add(Row(order[cur], true));
+        }
         QueueStack.Children.Add(Caption("Далее"));
-        int shown = 0;
-        for (int i = cur + 1; i < order.Count; i++, shown++) QueueStack.Children.Add(Row(order[i], false));
-        if (shown == 0)
+        for (int i = cur + 1; i < order.Count; i++) QueueStack.Children.Add(Row(order[i], false));
+        if (left == 0)
             QueueStack.Children.Add(new Label
             {
                 Text = Playback.Repeat == 1 ? "Дальше плейлист начнётся сначала" : "Дальше треков нет",
-                FontSize = 14, TextColor = Dim, Margin = new Thickness(0, 4)
+                FontSize = 14, TextColor = Dim, Margin = new Thickness(2, 6)
             });
 
         static Label Caption(string text) => new()
         {
             Text = text.ToUpperInvariant(), FontSize = 12, FontAttributes = FontAttributes.Bold,
-            TextColor = Dim, Margin = new Thickness(0, 10, 0, 2)
+            TextColor = Dim, Margin = new Thickness(2, 8, 0, 0)
         };
 
         View Row(TrackItem t, bool current)
         {
-            var g = new Grid { ColumnDefinitions = { new ColumnDefinition(GridLength.Star) }, Padding = new Thickness(0, 6) };
-            g.Add(new VerticalStackLayout
+            var cover = new Border
             {
-                Spacing = 2,
+                WidthRequest = 54, HeightRequest = 54, StrokeThickness = 0,
+                BackgroundColor = t.CoverColor,
+                StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = new CornerRadius(14) },
+                Content = new Grid
+                {
+                    Children =
+                    {
+                        new Label { Text = t.Initial, FontSize = 22, FontAttributes = FontAttributes.Bold, TextColor = Color.FromArgb("#0A0A0F"),
+                                    HorizontalOptions = LayoutOptions.Center, VerticalOptions = LayoutOptions.Center },
+                        new Image { Source = t.CoverFile, Aspect = Aspect.AspectFill }
+                    }
+                }
+            };
+            var texts = new VerticalStackLayout
+            {
+                Spacing = 2, VerticalOptions = LayoutOptions.Center,
                 Children =
                 {
                     new Label { Text = t.Title, FontSize = 16, FontAttributes = FontAttributes.Bold, LineBreakMode = LineBreakMode.TailTruncation, TextColor = current ? Accent : White },
                     new Label { Text = t.Artist, FontSize = 13, TextColor = Dim, LineBreakMode = LineBreakMode.TailTruncation }
                 }
-            });
-            var tap = new TapGestureRecognizer();
-            tap.Tapped += (_, _) =>
+            };
+            var right = new Label
             {
-                QueueOverlay.IsVisible = false;
+                Text = current ? "♫" : CoverPalette.Time(t.Duration), FontSize = current ? 20 : 13,
+                TextColor = current ? Accent : Dim, VerticalOptions = LayoutOptions.Center
+            };
+            var grid = new Grid { ColumnDefinitions = { new ColumnDefinition(54), new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Auto) }, ColumnSpacing = 14 };
+            grid.Add(cover, 0); grid.Add(texts, 1); grid.Add(right, 2);
+
+            var card = new Border
+            {
+                Padding = new Thickness(10),
+                BackgroundColor = current ? Color.FromArgb("#26FF3EA5") : Color.FromArgb("#1E1E2B"),
+                Stroke = current ? Accent : Colors.Transparent, StrokeThickness = current ? 1.2 : 0,
+                StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = new CornerRadius(20) },
+                Content = grid
+            };
+            var tap = new TapGestureRecognizer();
+            tap.Tapped += async (_, _) =>
+            {
+                Haptic.Press();
+                await card.ScaleTo(0.97, 70);
+                await card.ScaleTo(1, 70);
+                OnQueueClose(null, EventArgs.Empty);
                 try { Playback.Open(t); }
                 catch (Exception ex) { _ = DisplayAlert("Не удалось открыть трек", ex.Message, "OK"); }
             };
-            g.GestureRecognizers.Add(tap);
-            return g;
+            card.GestureRecognizers.Add(tap);
+            return card;
         }
     }
 
@@ -397,10 +453,10 @@ public partial class PlayerPage : ContentPage
         PlayButton.Source = player != null && player.IsPlaying ? "pause_icon.png" : "play_icon.png";
     }
 
-    void OnPlayPause(object sender, EventArgs e) => Playback.Toggle();
+    void OnPlayPause(object sender, EventArgs e) { Haptic.Press(); Playback.Toggle(); }
 
-    void OnBack10(object sender, EventArgs e) => player?.Seek(player.Position - 10);
-    void OnFwd10(object sender, EventArgs e) => player?.Seek(player.Position + 10);
+    void OnBack10(object sender, EventArgs e) { Haptic.Tap(); player?.Seek(player.Position - 10); }
+    void OnFwd10(object sender, EventArgs e) { Haptic.Tap(); player?.Seek(player.Position + 10); }
 
     void OnDragStarted(object sender, EventArgs e) => dragging = true;
 
@@ -416,6 +472,7 @@ public partial class PlayerPage : ContentPage
 
     void SetMode(string m)
     {
+        Haptic.Tap();
         mode = m;
         Playback.Mode = m;
         settingMode = true;
