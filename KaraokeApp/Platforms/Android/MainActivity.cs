@@ -9,4 +9,19 @@ namespace KaraokeApp;
                            ConfigChanges.ScreenLayout | ConfigChanges.SmallestScreenSize | ConfigChanges.Density)]
 public class MainActivity : MauiAppCompatActivity
 {
+    protected override void OnCreate(Android.OS.Bundle savedInstanceState)
+    {
+        base.OnCreate(savedInstanceState);
+        try
+        {
+            // уведомление плеера (Android 13+) и имена Bluetooth-наушников (Android 12+)
+            var need = new List<string>();
+            if (Android.OS.Build.VERSION.SdkInt >= Android.OS.BuildVersionCodes.Tiramisu
+                && CheckSelfPermission("android.permission.POST_NOTIFICATIONS") != Permission.Granted) need.Add("android.permission.POST_NOTIFICATIONS");
+            if (Android.OS.Build.VERSION.SdkInt >= Android.OS.BuildVersionCodes.S
+                && CheckSelfPermission("android.permission.BLUETOOTH_CONNECT") != Permission.Granted) need.Add("android.permission.BLUETOOTH_CONNECT");
+            if (need.Count > 0) RequestPermissions(need.ToArray(), 77);
+        }
+        catch { }
+    }
 }

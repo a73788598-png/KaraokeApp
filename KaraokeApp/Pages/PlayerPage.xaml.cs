@@ -28,6 +28,13 @@ public partial class PlayerPage : ContentPage
     public PlayerPage()
     {
         InitializeComponent();
+        SizeChanged += (_, _) =>
+        {
+            double side = Math.Max(120, Math.Min(Width - 40, Height * 0.44));
+            BigCover.WidthRequest = side; BigCover.HeightRequest = side;
+            BigCover.HorizontalOptions = LayoutOptions.Center;
+        };
+        ApplyView();
         Lyrics.GetPos = () => player?.Position ?? 0;
         Lyrics.IsPlaying = () => player?.IsPlaying ?? false;
         Lyrics.OnSeek = t =>
@@ -61,6 +68,9 @@ public partial class PlayerPage : ContentPage
             CoverLetter.Text = t.Initial;
             Cover.BackgroundColor = t.CoverColor;
             CoverImage.Source = t.CoverFile;
+            BigCoverImage.Source = t.CoverFile;
+            BigCoverLetter.Text = t.Initial;
+            BigCover.BackgroundColor = t.CoverColor;
             try
             {
                 // экран уже виден, тяжёлое открытие трека идёт в фоне
@@ -101,6 +111,9 @@ public partial class PlayerPage : ContentPage
         CoverLetter.Text = t.Initial;
         Cover.BackgroundColor = t.CoverColor;
         CoverImage.Source = t.CoverFile;
+        BigCoverImage.Source = t.CoverFile;
+        BigCoverLetter.Text = t.Initial;
+        BigCover.BackgroundColor = t.CoverColor;
         UpdateBackLabel();
         BuildLyrics();
         _ = PrepareTimingAsync();
@@ -125,6 +138,120 @@ public partial class PlayerPage : ContentPage
         ShuffleButton.Source = Playback.Shuffle ? "shuffle_on.png" : "shuffle_off.png";
         RepeatButton.Source = Playback.Repeat > 0 ? "repeat_on.png" : "repeat_off.png";
         RepeatOne.IsVisible = Playback.Repeat == 2;
+        Glow(ShuffleButton, Playback.Shuffle);
+        Glow(RepeatButton, Playback.Repeat > 0);
+        Glow(TextToggle, !showCover);
+        Glow(DevicesButton, OutputRoute.PreferredId != 0);
+    }
+
+    /// <summary>Включённая кнопка подсвечивается мягкой розовой заливкой, выключенная — прозрачная.</summary>
+    static void Glow(ImageButton b, bool on)
+    {
+        b.CornerRadius = 22;
+        b.BackgroundColor = on ? Accent.WithAlpha(0.24f) : Colors.Transparent;
+    }
+
+    // ---------- обложка / текст ----------
+
+    bool showCover = Preferences.Get("player_cover", false);
+
+    void ApplyView()
+    {
+        LyricsHost.IsVisible = !showCover;
+        BigCover.IsVisible = showCover;
+        UpdateOptions();
+    }
+
+    async void OnToggleView(object sender, EventArgs e)
+    {
+        Haptic.Tap();
+        showCover = !showCover;
+        Preferences.Set("player_cover", showCover);
+        var hide = showCover ? (VisualElement)LyricsHost : BigCover;
+        var show = showCover ? (VisualElement)BigCover : LyricsHost;
+        await hide.FadeTo(0, 120);
+        ApplyView();
+        show.Opacity = 0;
+        await show.FadeTo(1, 180);
+        hide.Opacity = 1;
+    }
+
+    // нажатие на маленькую обложку сверху — открыть её на весь экран (или вернуть текст)
+    void OnCoverTap(object sender, EventArgs e) => OnToggleView(sender, e);
+
+    // ---------- устройства вывода ----------
+
+    const double DevicesHeight = 520;
+
+    async void OnDevices(object sender, EventArgs e)
+    {
+        Haptic.Press();
+        BuildDevices();
+        DevicesPanel.TranslationY = DevicesHeight;
+        DevicesDim.Opacity = 0;
+        DevicesOverlay.IsVisible = true;
+        await Task.WhenAll(DevicesPanel.TranslateTo(0, 0, 280, Easing.CubicOut), DevicesDim.FadeTo(1, 220));
+    }
+
+    async void OnDevicesClose(object sender, EventArgs e)
+    {
+        if (!DevicesOverlay.IsVisible) return;
+        Haptic.Tap();
+        await Task.WhenAll(DevicesPanel.TranslateTo(0, DevicesHeight, 220, Easing.CubicIn), DevicesDim.FadeTo(0, 200));
+        DevicesOverlay.IsVisible = false;
+    }
+
+    void OnBluetoothSettings(object sender, EventArgs e) { Haptic.Tap(); OutputRoute.OpenBluetoothSettings(); }
+
+    void BuildDevices()
+    {
+        DevicesStack.Children.Clear();
+        int routed = Playback.Player?.RoutedId ?? 0;
+        foreach (var d in OutputRoute.List(routed))
+        {
+            var dev = d;
+            bool active = dev.Active;
+            var row = new Border
+            {
+                BackgroundColor = active ? Accent.WithAlpha(0.16f) : Color.FromArgb("#1F1F2C"),
+                Stroke = active ? Accent : Colors.Transparent, StrokeThickness = active ? 1.2 : 0,
+                StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = new CornerRadius(16) },
+                Padding = new Thickness(16, 12),
+                Content = new Grid
+                {
+                    ColumnDefinitions = new ColumnDefinitionCollection(new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Auto)),
+                    Children =
+                    {
+                        new VerticalStackLayout
+                        {
+                            Spacing = 2,
+                            Children =
+                            {
+                                new Label { Text = dev.Name, FontSize = 17, FontAttributes = FontAttributes.Bold, TextColor = active ? Accent : White, LineBreakMode = LineBreakMode.TailTruncation },
+                                new Label { Text = dev.Phone ? $"Телефон · {dev.Kind}" : dev.Kind, FontSize = 13, TextColor = Dim }
+                            }
+                        }
+                    }
+                }
+            };
+            if (active)
+            {
+                var check = new Label { Text = "✓", FontSize = 22, FontAttributes = FontAttributes.Bold, TextColor = Accent, VerticalOptions = LayoutOptions.Center };
+                ((Grid)row.Content).Add(check, 1);
+            }
+            var tap = new TapGestureRecognizer();
+            tap.Tapped += async (_, _) =>
+            {
+                Haptic.Press();
+                OutputRoute.PreferredId = dev.Id;
+                Playback.Player?.ReapplyOutput();
+                await Task.Delay(350);
+                BuildDevices();
+                UpdateOptions();
+            };
+            row.GestureRecognizers.Add(tap);
+            DevicesStack.Children.Add(row);
+        }
     }
 
     void OnShuffle(object sender, EventArgs e) { Haptic.Tap(); Playback.ToggleShuffle(); }

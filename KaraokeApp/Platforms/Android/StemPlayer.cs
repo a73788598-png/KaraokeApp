@@ -111,9 +111,16 @@ public sealed class StemPlayer : IDisposable
             .SetTransferMode(AudioTrackMode.Stream)
             .Build();
 
+        KaraokeApp.OutputRoute.Apply(track);
         thread = new Thread(Loop) { IsBackground = true, Name = "StemPlayer" };
         thread.Start();
     }
+
+    /// <summary>Применить выбранное устройство вывода (наушники/динамик) к уже играющему треку.</summary>
+    public void ReapplyOutput() => KaraokeApp.OutputRoute.Apply(track);
+
+    /// <summary>Куда сейчас реально идёт звук (id устройства), 0 — неизвестно.</summary>
+    public int RoutedId { get { try { return track.RoutedDevice?.Id ?? 0; } catch { return 0; } } }
 
     public void Play()
     {

@@ -8,21 +8,25 @@
     <Grid RowDefinitions="Auto,Auto,*,Auto,Auto,Auto,Auto" Padding="20,8,20,20" RowSpacing="14">
 
         <!-- Верхняя панель -->
-        <Grid ColumnDefinitions="44,*,44,44">
+        <Grid ColumnDefinitions="44,*,44,44,44,44">
             <ImageButton Source="chevron_left.png" WidthRequest="44" HeightRequest="44" Padding="10"
                          BackgroundColor="Transparent" Clicked="OnBack" SemanticProperties.Description="Назад" />
             <Label Grid.Column="1" x:Name="ModeTitle" Text="КАРАОКЕ" Style="{StaticResource Caps}"
                    HorizontalOptions="Center" VerticalOptions="Center" />
-            <ImageButton Grid.Column="2" Source="lyrics_icon.png" WidthRequest="44" HeightRequest="44" Padding="10"
-                         BackgroundColor="Transparent" Clicked="OnEditLyrics" SemanticProperties.Description="Текст песни" />
-            <ImageButton Grid.Column="3" Source="trash_icon.png" WidthRequest="44" HeightRequest="44" Padding="11"
+            <ImageButton Grid.Column="2" x:Name="DevicesButton" Source="devices_icon.png" WidthRequest="44" HeightRequest="44" Padding="10"
+                         CornerRadius="22" BackgroundColor="Transparent" Clicked="OnDevices" SemanticProperties.Description="Устройства вывода звука" />
+            <ImageButton Grid.Column="3" x:Name="TextToggle" Source="textview_icon.png" WidthRequest="44" HeightRequest="44" Padding="11"
+                         CornerRadius="22" BackgroundColor="Transparent" Clicked="OnToggleView" SemanticProperties.Description="Показать текст или обложку" />
+            <ImageButton Grid.Column="4" Source="lyrics_icon.png" WidthRequest="44" HeightRequest="44" Padding="10"
+                         BackgroundColor="Transparent" Clicked="OnEditLyrics" SemanticProperties.Description="Редактировать текст песни" />
+            <ImageButton Grid.Column="5" Source="trash_icon.png" WidthRequest="44" HeightRequest="44" Padding="11"
                          BackgroundColor="Transparent" Clicked="OnDelete" SemanticProperties.Description="Удалить трек" />
         </Grid>
 
         <!-- Трек -->
         <Grid Grid.Row="1" ColumnDefinitions="68,*,44" ColumnSpacing="14">
-            <Grid.GestureRecognizers><TapGestureRecognizer Tapped="OnEditTrack" /></Grid.GestureRecognizers>
             <Border x:Name="Cover" WidthRequest="68" HeightRequest="68" StrokeThickness="0">
+                <Border.GestureRecognizers><TapGestureRecognizer Tapped="OnCoverTap" /></Border.GestureRecognizers>
                 <Border.StrokeShape><RoundRectangle CornerRadius="14" /></Border.StrokeShape>
                 <Grid>
                     <Label x:Name="CoverLetter" FontSize="30" FontAttributes="Bold" TextColor="#0A0A0F"
@@ -31,6 +35,7 @@
                 </Grid>
             </Border>
             <VerticalStackLayout Grid.Column="1" VerticalOptions="Center" Spacing="4">
+                <VerticalStackLayout.GestureRecognizers><TapGestureRecognizer Tapped="OnEditTrack" /></VerticalStackLayout.GestureRecognizers>
                 <Label x:Name="TitleLabel" FontSize="19" FontAttributes="Bold" LineBreakMode="TailTruncation" />
                 <Label x:Name="ArtistLabel" FontSize="14" TextColor="{StaticResource MutedColor}" LineBreakMode="TailTruncation" />
             </VerticalStackLayout>
@@ -38,14 +43,15 @@
                          BackgroundColor="Transparent" Clicked="OnEditTrack" SemanticProperties.Description="Изменить название и обложку" />
         </Grid>
 
-        <!-- Текст -->
-        <ScrollView Grid.Row="2" x:Name="LyricsScroll" VerticalScrollBarVisibility="Never">
+        <!-- Текст или большая обложка -->
+        <Grid Grid.Row="2" x:Name="LyricsHost">
+        <ScrollView x:Name="LyricsScroll" VerticalScrollBarVisibility="Never">
             <VerticalStackLayout x:Name="LyricsStack" Spacing="2" />
         </ScrollView>
-        <c:LyricsCanvas Grid.Row="2" x:Name="Lyrics" IsVisible="False" />
+        <c:LyricsCanvas x:Name="Lyrics" IsVisible="False" />
 
         <!-- Предупреждение про подпевки (пока не началась первая строка) -->
-        <Border Grid.Row="2" x:Name="BackNote" IsVisible="False" VerticalOptions="Start" Padding="14,10"
+        <Border x:Name="BackNote" IsVisible="False" VerticalOptions="Start" Padding="14,10"
                 BackgroundColor="#14141C" Stroke="#23232F" StrokeThickness="1">
             <Border.StrokeShape><RoundRectangle CornerRadius="14" /></Border.StrokeShape>
             <VerticalStackLayout Spacing="8">
@@ -58,8 +64,18 @@
         </Border>
 
         <!-- Обратный отсчёт до начала пения -->
-        <Label Grid.Row="2" x:Name="CountLabel" IsVisible="False" InputTransparent="True" FontSize="110" FontAttributes="Bold"
+        <Label x:Name="CountLabel" IsVisible="False" InputTransparent="True" FontSize="110" FontAttributes="Bold"
                TextColor="{StaticResource AccentColor}" HorizontalOptions="Center" VerticalOptions="Center" Opacity="0.9" />
+        </Grid>
+        <Border Grid.Row="2" x:Name="BigCover" IsVisible="False" StrokeThickness="0" HorizontalOptions="Fill" VerticalOptions="Center">
+            <Border.StrokeShape><RoundRectangle CornerRadius="24" /></Border.StrokeShape>
+            <Border.Shadow><Shadow Brush="#000000" Radius="26" Opacity="0.5" Offset="0,8" /></Border.Shadow>
+            <Border.GestureRecognizers><TapGestureRecognizer Tapped="OnToggleView" /></Border.GestureRecognizers>
+            <Grid>
+                <Label x:Name="BigCoverLetter" FontSize="110" FontAttributes="Bold" TextColor="#0A0A0F" HorizontalOptions="Center" VerticalOptions="Center" />
+                <Image x:Name="BigCoverImage" Aspect="AspectFill" />
+            </Grid>
+        </Border>
 
         <!-- Прогресс -->
         <VerticalStackLayout Grid.Row="3" Spacing="0">
@@ -157,6 +173,29 @@
                         <VerticalStackLayout x:Name="QueueStack" Spacing="8" />
                     </ScrollView>
                 </Grid>
+            </Border>
+        </Grid>
+
+        <!-- Устройства вывода -->
+        <Grid x:Name="DevicesOverlay" Grid.RowSpan="7" IsVisible="False" Margin="-20,-8,-20,-20" RowDefinitions="*,Auto">
+            <BoxView x:Name="DevicesDim" Color="#B8000000" Opacity="0">
+                <BoxView.GestureRecognizers><TapGestureRecognizer Tapped="OnDevicesClose" /></BoxView.GestureRecognizers>
+            </BoxView>
+            <Border x:Name="DevicesPanel" Grid.Row="1" BackgroundColor="#171722" Stroke="#2A2A3A" StrokeThickness="1"
+                    Padding="18,10,18,26" TranslationY="520">
+                <Border.StrokeShape><RoundRectangle CornerRadius="30,30,0,0" /></Border.StrokeShape>
+                <Border.Shadow><Shadow Brush="#000000" Radius="30" Opacity="0.6" Offset="0,-6" /></Border.Shadow>
+                <VerticalStackLayout Spacing="14">
+                    <BoxView WidthRequest="44" HeightRequest="5" CornerRadius="3" Color="#3A3A4A" HorizontalOptions="Center" />
+                    <Grid ColumnDefinitions="*,Auto">
+                        <Label Text="Выберите устройство" FontSize="22" FontAttributes="Bold" VerticalOptions="Center" />
+                        <ImageButton Grid.Column="1" Source="close_icon.png" WidthRequest="40" HeightRequest="40" Padding="10"
+                                     BackgroundColor="#23232F" CornerRadius="20" Clicked="OnDevicesClose" />
+                    </Grid>
+                    <VerticalStackLayout x:Name="DevicesStack" Spacing="8" />
+                    <Button Text="Подключить Bluetooth-устройство" Clicked="OnBluetoothSettings" FontSize="15" HeightRequest="52"
+                            CornerRadius="16" BackgroundColor="#23232F" TextColor="#F4F4F8" />
+                </VerticalStackLayout>
             </Border>
         </Grid>
     </Grid>

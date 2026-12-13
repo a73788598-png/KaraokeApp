@@ -7,6 +7,7 @@ public partial class App : Application
         InitializeComponent();
         UserAppTheme = AppTheme.Dark;
         KaraokeApp.Services.Library.Load();
+        KaraokeApp.Services.Playback.Changed += KaraokeApp.PlaybackService.Sync;
     }
 
     protected override Window CreateWindow(IActivationState activationState)
