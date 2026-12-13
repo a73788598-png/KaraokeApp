@@ -121,8 +121,10 @@ public sealed class LyricsCanvas : GraphicsView, IDrawable
 
     // ---------- разметка: перенос по словам ----------
 
-    void Layout(ICanvas c, float width)
+    void Layout(ICanvas c, float widthFull)
     {
+        // запас под увеличение активной строки (до 1,08) — иначе увеличенный текст не влезает и сам переносится ещё раз
+        float width = widthFull / 1.12f;
         items.Clear();
         float y = 0;
         var font = Microsoft.Maui.Graphics.Font.DefaultBold;
@@ -160,7 +162,7 @@ public sealed class LyricsCanvas : GraphicsView, IDrawable
             items.Add(it);
             start++;
         }
-        layoutW = width;
+        layoutW = widthFull;
         dirty = false;
     }
 
@@ -234,32 +236,48 @@ public sealed class LyricsCanvas : GraphicsView, IDrawable
             {
                 var seg = it.Segs[sIdx];
                 float sy = Pad + sIdx * LineH;
-                float boxW = W / s;
-                canvas.FontColor = baseCol;
-                canvas.DrawString(seg.Text, 0, sy, boxW, LineH, HorizontalAlignment.Left, VerticalAlignment.Center);
-
-                if (frac > seg.Start)
+                float boxW = W * 2f;   // широкая рамка: перенос уже сделан в Layout, холст его не повторяет
+                const float Big = 4000f;
+                if (frac <= seg.Start)
                 {
-                    double within = Math.Min(frac - seg.Start, seg.Text.Length);
-                    int k = (int)Math.Floor(within);
-                    float x = seg.Pre[k];
-                    if (k < seg.Text.Length) x += (seg.Pre[k + 1] - x) * (float)(within - k);
-                    // красная заливка спетой части
-                    canvas.SaveState();
-                    canvas.ClipRectangle(0, sy - 2, x, LineH + 4);
+                    canvas.FontColor = baseCol;
+                    canvas.DrawString(seg.Text, 0, sy, boxW, LineH, HorizontalAlignment.Left, VerticalAlignment.Center);
+                    continue;
+                }
+                double within = Math.Min(frac - seg.Start, seg.Text.Length);
+                if (within >= seg.Text.Length)
+                {
+                    // строка (или её часть после переноса) спета целиком
                     canvas.FontColor = Accent;
                     canvas.DrawString(seg.Text, 0, sy, boxW, LineH, HorizontalAlignment.Left, VerticalAlignment.Center);
+                    continue;
+                }
+                int k = (int)Math.Floor(within);
+                float x = seg.Pre[k] + (seg.Pre[k + 1] - seg.Pre[k]) * (float)(within - k);
+
+                // Не спетое и спетое рисуются отдельно, без наложения: иначе у краёв букв остаётся белая кайма,
+                // и «пара пикселей» (например, ножка буквы F) выглядит незакрашенной.
+                canvas.SaveState();
+                canvas.ClipRectangle(x, -Big, Big, 2 * Big);
+                canvas.FontColor = baseCol;
+                canvas.DrawString(seg.Text, 0, sy, boxW, LineH, HorizontalAlignment.Left, VerticalAlignment.Center);
+                canvas.RestoreState();
+
+                canvas.SaveState();
+                canvas.ClipRectangle(-Big, -Big, x + Big, 2 * Big);   // слева запас: выступы букв за нулевую точку тоже красим
+                canvas.FontColor = Accent;
+                canvas.DrawString(seg.Text, 0, sy, boxW, LineH, HorizontalAlignment.Left, VerticalAlignment.Center);
+                canvas.RestoreState();
+
+                // мягкий край: красное плавно «забирает» белые буквы
+                float[] fade = { 0.55f, 0.28f, 0.1f };
+                for (int f = 0; f < fade.Length; f++)
+                {
+                    canvas.SaveState();
+                    canvas.ClipRectangle(x + f * 5, -Big, 5, 2 * Big);
+                    canvas.FontColor = Accent.WithAlpha(fade[f]);
+                    canvas.DrawString(seg.Text, 0, sy, boxW, LineH, HorizontalAlignment.Left, VerticalAlignment.Center);
                     canvas.RestoreState();
-                    // мягкий край: красное плавно «забирает» белые буквы
-                    float[] fade = { 0.55f, 0.28f, 0.1f };
-                    for (int f = 0; f < fade.Length; f++)
-                    {
-                        canvas.SaveState();
-                        canvas.ClipRectangle(x + f * 5, sy - 2, 5, LineH + 4);
-                        canvas.FontColor = Accent.WithAlpha(fade[f]);
-                        canvas.DrawString(seg.Text, 0, sy, boxW, LineH, HorizontalAlignment.Left, VerticalAlignment.Center);
-                        canvas.RestoreState();
-                    }
                 }
             }
             canvas.RestoreState();

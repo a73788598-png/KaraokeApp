@@ -155,7 +155,7 @@ public static class VocalTiming
         return best;
     }
 
-    public const int RefineVersion = 3;
+    public const int RefineVersion = 4;
 
     static double Match(double[] on, IEnumerable<double> times)
     {
@@ -186,14 +186,19 @@ public static class VocalTiming
         {
             double z0 = Match(on, idx.Select(i => lines[i].Time));
             double zb = z0, zo = 0;
+            var scores = new double[241];
             for (int oi = -120; oi <= 120; oi++)
             {
                 double off = oi * 0.1;
                 double sc = Match(on, idx.Select(i => lines[i].Time + off)) - 0.12 * Math.Abs(off);
+                scores[oi + 120] = sc;
                 if (sc > zb) { zb = sc; zo = off; }
             }
-            // двигаем только при явном преимуществе — иначе песни с повторами «перескакивали» бы
-            if (Math.Abs(zo) > 0.6 && zb > z0 * 1.35 + 2.0)
+            // второй по силе пик вдали от лучшего: если он почти такой же, песня с повторами — сдвиг ненадёжен
+            double second = 0;
+            for (int q = 0; q < scores.Length; q++)
+                if (Math.Abs((q - 120) * 0.1 - zo) > 1.0 && scores[q] > second) second = scores[q];
+            if (Math.Abs(zo) > 0.6 && zb > z0 * 1.8 + 4.0 && zb > second * 1.3)
                 lines = lines.Select(l => new LyricLine { Time = Math.Max(0, l.Time + zo), Text = l.Text }).ToList();
         }
 
