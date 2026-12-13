@@ -238,22 +238,71 @@ public static class TrackInfo
     }
 }
 
-/// <summary>Обложки альбомов: iTunes Search API, запасной вариант — Deezer. Оба бесплатные и без ключа.</summary>
+/// <summary>
+/// Обложки: сначала Spotify (через наш сервер, там почти все треки), потом iTunes и Deezer.
+/// Обложка берётся только если название и исполнитель найденного трека совпали с вашими — случайных картинок нет.
+/// </summary>
 public static class CoverArt
 {
     static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(15) };
 
+    static string Norm(string s)
+    {
+        if (string.IsNullOrWhiteSpace(s)) return "";
+        s = System.Text.RegularExpressions.Regex.Replace(s.ToLowerInvariant(), @"\(.*?\)|\[.*?\]", " ");
+        s = System.Text.RegularExpressions.Regex.Replace(s, @"\b(feat|ft|prod)\.?\s.*$", " ");
+        s = s.Replace('ё', 'е');
+        s = System.Text.RegularExpressions.Regex.Replace(s, @"[^a-z0-9а-я]+", " ");
+        return s.Trim();
+    }
+
+    static bool SameTitle(string a, string b)
+    {
+        a = Norm(a); b = Norm(b);
+        return a.Length > 0 && (a == b || a.StartsWith(b + " ") || b.StartsWith(a + " "));
+    }
+
+    static bool SameArtist(string want, string got)
+    {
+        var w = Norm(want); var g = Norm(got);
+        if (w.Length == 0) return true;
+        return g.Length > 0 && (g == w || g.Contains(w) || w.Contains(g));
+    }
+
+    /// <summary>Ссылка на поиск обложки в Google Картинках.</summary>
+    public static string GoogleUrl(string title, string artist)
+        => "https://www.google.com/search?tbm=isch&q=" + Uri.EscapeDataString($"{artist} {title} обложка".Trim());
+
     public static async Task<byte[]> FindAsync(string title, string artist, CancellationToken ct = default)
     {
+        title = (title ?? "").Trim(); artist = (artist ?? "").Trim();
+        if (title.Length == 0) return null;
         var term = Uri.EscapeDataString($"{artist} {title}".Trim());
-        if (term.Length == 0) return null;
 
+        // 1. Spotify через наш сервер
+        if (GeminiBack.ProxyUrl.Length > 0)
+        {
+            try
+            {
+                var json = await Http.GetStringAsync($"{GeminiBack.ProxyUrl}/cover?title={Uri.EscapeDataString(title)}&artist={Uri.EscapeDataString(artist)}", ct);
+                using var doc = JsonDocument.Parse(json);
+                if (doc.RootElement.TryGetProperty("url", out var u) && u.GetString() is string url && url.StartsWith("https://"))
+                    return await Http.GetByteArrayAsync(url, ct);
+            }
+            catch (OperationCanceledException) { throw; }
+            catch { }
+        }
+
+        // 2. iTunes: только точное совпадение
         try
         {
-            var json = await Http.GetStringAsync($"https://itunes.apple.com/search?term={term}&media=music&entity=song&limit=5", ct);
+            var json = await Http.GetStringAsync($"https://itunes.apple.com/search?term={term}&media=music&entity=song&limit=15", ct);
             using var doc = JsonDocument.Parse(json);
             foreach (var r in doc.RootElement.GetProperty("results").EnumerateArray())
             {
+                var n = r.TryGetProperty("trackName", out var tn) ? tn.GetString() : null;
+                var ar = r.TryGetProperty("artistName", out var an) ? an.GetString() : null;
+                if (!SameTitle(n, title) || !SameArtist(artist, ar)) continue;
                 if (r.TryGetProperty("artworkUrl100", out var a) && a.GetString() is string url)
                     return await Http.GetByteArrayAsync(url.Replace("100x100bb", "600x600bb"), ct);
             }
@@ -261,12 +310,16 @@ public static class CoverArt
         catch (OperationCanceledException) { throw; }
         catch { }
 
+        // 3. Deezer: только точное совпадение
         try
         {
-            var json = await Http.GetStringAsync($"https://api.deezer.com/search?q={term}&limit=3", ct);
+            var json = await Http.GetStringAsync($"https://api.deezer.com/search?q={term}&limit=15", ct);
             using var doc = JsonDocument.Parse(json);
             foreach (var r in doc.RootElement.GetProperty("data").EnumerateArray())
             {
+                var n = r.TryGetProperty("title", out var tn) ? tn.GetString() : null;
+                var ar = r.TryGetProperty("artist", out var ao) && ao.TryGetProperty("name", out var an) ? an.GetString() : null;
+                if (!SameTitle(n, title) || !SameArtist(artist, ar)) continue;
                 if (r.TryGetProperty("album", out var al) && al.TryGetProperty("cover_xl", out var c) && c.GetString() is string url)
                     return await Http.GetByteArrayAsync(url, ct);
             }

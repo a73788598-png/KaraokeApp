@@ -22,10 +22,12 @@
                         <Image x:Name="CoverImage" Aspect="AspectFill" />
                     </Grid>
                 </Border>
-                <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
-                    <Button Text="Из галереи" Clicked="OnPickCover"
+                <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8">
+                    <Button Text="Из галереи" Clicked="OnPickCover" FontSize="13"
                             BackgroundColor="{StaticResource Surface2Color}" TextColor="{StaticResource TextColor}" />
-                    <Button Grid.Column="1" Text="Найти в интернете" Clicked="OnFindCover"
+                    <Button Grid.Column="1" Text="Найти в Google" Clicked="OnGoogleCover" FontSize="13"
+                            BackgroundColor="{StaticResource Surface2Color}" TextColor="{StaticResource TextColor}" />
+                    <Button Grid.Column="2" Text="Найти в сети" Clicked="OnFindCover" FontSize="13"
                             BackgroundColor="{StaticResource Surface2Color}" TextColor="{StaticResource TextColor}" />
                 </Grid>
                 <ActivityIndicator x:Name="Busy" IsVisible="False" IsRunning="False" />

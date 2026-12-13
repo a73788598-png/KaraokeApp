@@ -67,7 +67,7 @@ public partial class TrackEditPage : ContentPage
         {
             var bytes = await CoverArt.FindAsync(TitleEntry.Text?.Trim(), ArtistEntry.Text?.Trim());
             if (bytes == null)
-                await DisplayAlert("Не нашли", "Проверьте название и исполнителя или выберите картинку из галереи.", "OK");
+                await DisplayAlert("Не нашли точного совпадения", "Чужую картинку ставить не будем. Проверьте название и исполнителя, нажмите «Найти в Google» и выберите картинку из галереи.", "OK");
             else
                 ShowCover(bytes);
         }
@@ -76,6 +76,12 @@ public partial class TrackEditPage : ContentPage
             await DisplayAlert("Ошибка", ex.Message, "OK");
         }
         Busy.IsVisible = Busy.IsRunning = false;
+    }
+
+    async void OnGoogleCover(object sender, EventArgs e)
+    {
+        try { await Launcher.Default.OpenAsync(new Uri(CoverArt.GoogleUrl(TitleEntry.Text?.Trim(), ArtistEntry.Text?.Trim()))); }
+        catch (Exception ex) { await DisplayAlert("Не удалось открыть браузер", ex.Message, "OK"); }
     }
 
     void OnSwap(object sender, EventArgs e)
