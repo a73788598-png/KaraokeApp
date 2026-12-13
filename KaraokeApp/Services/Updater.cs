@@ -8,6 +8,10 @@ public static class Changelog
 {
     public static readonly (string version, string[] items)[] All =
     {
+        ("2.0.4", new[]
+        {
+            "На кнопке «Войти через Google» появился значок Google"
+        }),
         ("2.0.3", new[]
         {
             "Новый экран входа: кнопка «Войти через Google», вход по почте, регистрация"

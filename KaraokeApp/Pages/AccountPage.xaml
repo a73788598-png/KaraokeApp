@@ -25,7 +25,7 @@
         </VerticalStackLayout>
 
         <VerticalStackLayout x:Name="OutPanel" Spacing="12">
-          <Button x:Name="GoogleButton" Text="Войти через Google" Clicked="OnGoogle"
+          <Button x:Name="GoogleButton" Text="Войти через Google" Clicked="OnGoogle" ImageSource="google_g.png" ContentLayout="Left,12"
                   BackgroundColor="White" TextColor="#1F1F1F" FontAttributes="Bold"
                   HeightRequest="54" CornerRadius="18" />
 
