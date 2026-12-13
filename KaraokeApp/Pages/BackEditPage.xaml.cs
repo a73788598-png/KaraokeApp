@@ -18,7 +18,7 @@ public partial class BackEditPage : ContentPage
     IDispatcherTimer timer;
     bool dragging, ready;
     double? pending;
-    int curLine = -1;
+    int curLine = -1, sel = -1;
     string prevMode;
     double[] prevVol;
 
@@ -126,7 +126,7 @@ public partial class BackEditPage : ContentPage
             b.StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = 10 };
             b.GestureRecognizers.Add(new TapGestureRecognizer
             {
-                Command = new Command(() => { Playback.Player?.Seek(Math.Max(0, lines[idx].Time)); })
+                Command = new Command(() => { sel = idx; StyleLines(); Playback.Player?.Seek(Math.Max(0, lines[idx].Time)); })
             });
             LinesStack.Children.Add(b);
             labels.Add(lab); boxes.Add(b);
@@ -148,6 +148,8 @@ public partial class BackEditPage : ContentPage
         {
             bool back = LineInSeg(i), cur = i == curLine;
             boxes[i].BackgroundColor = back ? Color.FromArgb("#2A2350") : Colors.Transparent;
+            boxes[i].Stroke = i == sel ? Color.FromArgb("#FF5A5F") : Colors.Transparent;
+            boxes[i].StrokeThickness = i == sel ? 1.5 : 0;
             labels[i].TextColor = cur ? Color.FromArgb("#FF5A5F") : (back ? Color.FromArgb("#C9BEFF") : Color.FromArgb("#B8B8C6"));
         }
     }
@@ -218,6 +220,35 @@ public partial class BackEditPage : ContentPage
             if (c >= 0 && c < boxes.Count) _ = LinesScroll.ScrollToAsync(boxes[c], ScrollToPosition.Center, true);
         }
     }
+
+    /// <summary>Сдвигает строки с номера from на delta секунд и сохраняет текст.</summary>
+    void ShiftLines(int from, double delta)
+    {
+        if (lines.Count == 0 || from < 0 || from >= lines.Count) return;
+        for (int j = from; j < lines.Count; j++)
+            lines[j] = new LyricLine { Time = Math.Max(0, lines[j].Time + delta), Text = lines[j].Text };
+        for (int j = 1; j < lines.Count; j++)
+            if (lines[j].Time < lines[j - 1].Time + 0.05) lines[j] = new LyricLine { Time = lines[j - 1].Time + 0.05, Text = lines[j].Text };
+        track.SyncedLyrics = Lrc.Build(lines);
+        track.Refined = true;
+        track.RefineVersion = VocalTiming.RefineVersion;
+        _ = Task.Run(Library.Save);
+        Haptic.Tap();
+        BuildLines();
+        RefreshAll();
+    }
+
+    void OnSyncLine(object s, EventArgs e)
+    {
+        var p = Playback.Player;
+        if (p == null || sel < 0 || sel >= lines.Count) { PendingLabel.Text = "Сначала нажмите на строку в тексте, чтобы выбрать её."; return; }
+        double d = p.Position - lines[sel].Time;
+        ShiftLines(sel, d);
+        PendingLabel.Text = $"Строка встала на {VocalTiming.FormatTime(p.Position)}, остальные ниже сдвинуты на {d:+0.00;-0.00} с.";
+    }
+
+    void OnShiftBack(object s, EventArgs e) => ShiftLines(0, -0.1);
+    void OnShiftFwd(object s, EventArgs e) => ShiftLines(0, 0.1);
 
     void OnDragStarted(object s, EventArgs e) => dragging = true;
     void OnDragCompleted(object s, EventArgs e) { dragging = false; Playback.Player?.Seek(PosSlider.Value); }

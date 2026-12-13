@@ -36,8 +36,16 @@
                             BackgroundColor="{StaticResource Surface2Color}" TextColor="{StaticResource TextColor}" />
                     <Button Grid.Column="1" Text="Подпевка заканчивается здесь" Clicked="OnMarkEnd" FontSize="12" Padding="4,0" />
                 </Grid>
+                <Grid ColumnDefinitions="2*,*,*" ColumnSpacing="6">
+                    <Button Text="Выбранная строка поётся сейчас" Clicked="OnSyncLine" FontSize="12" Padding="4,0"
+                            BackgroundColor="{StaticResource Surface2Color}" TextColor="{StaticResource TextColor}" />
+                    <Button Grid.Column="1" Text="Текст −0,1с" Clicked="OnShiftBack" FontSize="12" Padding="0"
+                            BackgroundColor="{StaticResource Surface2Color}" TextColor="{StaticResource TextColor}" />
+                    <Button Grid.Column="2" Text="Текст +0,1с" Clicked="OnShiftFwd" FontSize="12" Padding="0"
+                            BackgroundColor="{StaticResource Surface2Color}" TextColor="{StaticResource TextColor}" />
+                </Grid>
                 <Label x:Name="PendingLabel" FontSize="12" TextColor="{StaticResource MutedColor}" HorizontalOptions="Center"
-                       Text="Поставьте на паузу в нужном месте, нажмите «начинается», дослушайте до конца подпевки и нажмите «заканчивается»." />
+                       Text="Текст спешит или отстаёт? Нажмите на строку, найдите момент, когда её поют, и нажмите «поётся сейчас»: она и все ниже встанут на место. Подпевки же ставятся по времени и от текста не зависят." />
                 <Label x:Name="SegHeader" Text="СПИСОК ПОДПЕВОК" Style="{StaticResource Caps}" />
                 <ScrollView HeightRequest="120">
                     <VerticalStackLayout x:Name="SegStack" Spacing="4" />
