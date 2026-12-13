@@ -4,6 +4,8 @@ namespace KaraokeApp.Pages;
 
 public partial class SettingsPage : ContentPage
 {
+    bool downloading;
+
     public SettingsPage()
     {
         InitializeComponent();
@@ -13,17 +15,72 @@ public partial class SettingsPage : ContentPage
     {
         base.OnAppearing();
         VersionLabel.Text = "Версия " + Updater.CurrentVersion;
-        var q = Prefs.Qualities.FirstOrDefault(x => x.key == Prefs.Quality);
-        QualitySub.Text = q.title != null ? $"Качество: {q.title}" : "Качество обработки • Нейросети";
+        Refresh();
+        ShowMig();
+        Dispatcher.StartTimer(TimeSpan.FromSeconds(2), () => { ShowMig(); return IsLoaded && Window != null; });
     }
 
-    async void OnPlayback(object sender, TappedEventArgs e) { Haptic.Tap(); await Shell.Current.GoToAsync("playback-settings"); }
-    async void OnQuality(object sender, TappedEventArgs e) { Haptic.Tap(); await Shell.Current.GoToAsync("quality"); }
-    async void OnProcess(object sender, TappedEventArgs e) { Haptic.Tap(); await Shell.Current.GoToAsync("process-settings"); }
+    async void OnPlayback(object sender, EventArgs e) { Haptic.Tap(); await Shell.Current.GoToAsync("playback-settings"); }
+    async void OnQuality(object sender, EventArgs e) { Haptic.Tap(); await Shell.Current.GoToAsync("quality"); }
+
+    void ShowMig()
+    {
+        int split = Library.Items.Count(VocalSplit.NeedsUpdate);
+        bool running = Migration.IsRunning;
+        string text;
+        if (running) text = "⏳ Обновляется… " + Migration.Status;
+        else if (split > 0) text = $"Звук можно улучшить в треках: {split} (около 8 минут на каждый)";
+        else text = "✓ Все треки обновлены";
+        if (!string.IsNullOrEmpty(Migration.LastError)) text += "\nОшибка: " + Migration.LastError;
+        MigStatus.Text = text;
+        MigButton.IsVisible = split > 0 && !running;
+        MigButton.Text = $"Улучшить звук ({split})";
+    }
+
+    void OnMigrate(object sender, EventArgs e)
+    {
+        Haptic.Press();
+        Migration.LastError = "";
+        Migration.Start(includeSplit: true);
+        MigStatus.Text = "⏳ Обновляется…";
+        MigButton.IsVisible = false;
+    }
+
+    void Refresh()
+    {
+        bool ready = ModelManager.AllReady;
+        ModelStatus.Text = ready ? "Нейросети скачаны и готовы к работе"
+            : "Нейросети ещё не скачаны — скачаются сами при первой обработке";
+        DownloadButton.IsVisible = !ready && !downloading;
+    }
 
     async void OnSiteTapped(object sender, TappedEventArgs e)
     {
         try { await Browser.Default.OpenAsync("https://localexx.ru", BrowserLaunchMode.External); }
         catch { }
+    }
+
+    async void OnDownload(object sender, EventArgs e)
+    {
+        if (downloading) return;
+        downloading = true;
+        DownloadButton.IsVisible = false;
+        ModelProgress.IsVisible = true;
+        ModelProgress.Progress = 0;
+        try
+        {
+            await ModelManager.DownloadAsync(new Progress<double>(p =>
+            {
+                ModelProgress.Progress = p;
+                ModelStatus.Text = $"Скачиваем… {(int)(p * 100)}%";
+            }), CancellationToken.None);
+        }
+        catch (Exception ex)
+        {
+            await DisplayAlert("Не удалось скачать", ex.Message, "OK");
+        }
+        downloading = false;
+        ModelProgress.IsVisible = false;
+        Refresh();
     }
 }

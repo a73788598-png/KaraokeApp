@@ -20,6 +20,8 @@
     <MauiIcon Include="Resources\AppIcon\appicon.svg" ForegroundFile="Resources\AppIcon\appiconfg.svg" Color="#0A0A0F" />
     <MauiSplashScreen Include="Resources\Splash\splash.svg" Color="#0A0A0F" BaseSize="128,128" />
     <MauiImage Include="Resources\Images\*" />
+    <MauiImage Update="Resources\Images\icon_playback.png" BaseSize="24,24" Resize="True" />
+    <MauiImage Update="Resources\Images\icon_quality.png" BaseSize="24,24" Resize="True" />
   </ItemGroup>
 
   <ItemGroup>
