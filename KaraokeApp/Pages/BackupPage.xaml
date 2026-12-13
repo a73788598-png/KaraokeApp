@@ -17,8 +17,7 @@
         <VerticalStackLayout x:Name="StoresPanel" Spacing="10" />
 
         <Button x:Name="AddGoogle" Text="＋ Подключить Google Диск" Clicked="OnAddGoogle" HeightRequest="52" CornerRadius="16" />
-        <Button Text="Яндекс Диск — скоро" IsEnabled="False" HeightRequest="52" CornerRadius="16"
-                BackgroundColor="{StaticResource Surface2Color}" TextColor="{StaticResource DimColor}" />
+        <Button x:Name="AddYandex" Text="＋ Подключить Яндекс Диск" Clicked="OnAddYandex" HeightRequest="52" CornerRadius="16" />
 
         <Border BackgroundColor="{StaticResource SurfaceColor}" Stroke="#23232F" StrokeThickness="1" Padding="16">
           <Border.StrokeShape><RoundRectangle CornerRadius="18" /></Border.StrokeShape>

@@ -654,6 +654,38 @@ public partial class PlayerPage : ContentPage
         backState = state;
         Lyrics.SetBackLines(state);
         Playback.SetBackSegments(t.Id, segs);
+        // Gemini (или ручная правка) сказал, что подпевок нет: бэк-дорожка молчит, иначе в ней слышен основной голос
+        bool none = segs.Count == 0 && (t.BackTimes != null || (t.AiBackDone && t.AiBackLines == ls.Count));
+        Playback.SetBackMuted(t.Id, none);
+    }
+
+    CancellationTokenSource backCheckCts;
+
+    /// <summary>«Проверить подпевки»: Gemini заново слушает трек. Если подпевок нет, бэк-дорожка отключается.</summary>
+    async void OnBackCheck(object sender, TappedEventArgs e)
+    {
+        var t = track;
+        if (t == null || t.Mode != "neural") { await DisplayAlert("Подпевки", "Проверка работает для треков, разделённых нейросетью.", "OK"); return; }
+        if (!GeminiBack.Enabled) { await DisplayAlert("Нужен Gemini", "Нет связи с сервером Gemini. Можно вставить свой ключ в «Настройках».", "OK"); return; }
+        if (string.IsNullOrWhiteSpace(t.SyncedLyrics)) { await DisplayAlert("Подпевки", "Сначала нужен текст трека.", "OK"); return; }
+        Haptic.Tap();
+        BackCheckLabel.Text = "Gemini слушает трек…";
+        BackCheckLabel.IsEnabled = false;
+        backCheckCts?.Cancel();
+        backCheckCts = new CancellationTokenSource();
+        try
+        {
+            await GeminiBack.AnalyzeAsync(t, backCheckCts.Token);
+            if (t != track) return;
+            if (words != null) await ApplyBackAsync(t, LyricLine.ParseLrc(t.SyncedLyrics), words);
+            int n = GeminiBack.Parse(t.AiBack).Count;
+            await DisplayAlert("Проверка подпевок", n == 0
+                ? "Подпевок в этом треке не найдено. Бэк-дорожка отключена, поёт только то, что вы услышите в режиме «Оригинал». Если подпевки всё-таки есть, отметьте их через карандашик → «Изменить подпевки»."
+                : $"Найдено строк с подпевками: {n}. Если что-то не так, исправьте через карандашик → «Изменить подпевки».", "OK");
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex) { await DisplayAlert("Не получилось", ex.Message, "OK"); }
+        finally { BackCheckLabel.Text = "Проверить подпевки (Gemini)"; BackCheckLabel.IsEnabled = true; }
     }
 
     /// <summary>Долгое нажатие на строку, которая и так подсвечена, — отметить/снять отметку «подпевка».</summary>

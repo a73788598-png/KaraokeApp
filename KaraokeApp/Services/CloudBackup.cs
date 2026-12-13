@@ -332,6 +332,285 @@ public sealed class GoogleDriveStore : IBackupStore
     }
 }
 
+/// <summary>Яндекс Диск, папка приложения (Диск/Приложения/KaraNova). Право: cloud_api:disk.app_folder.</summary>
+public sealed class YandexDiskStore : IBackupStore
+{
+    /// <summary>ID приложения из oauth.yandex.ru. Это не секрет. Пока приложение не зарегистрировано — подключение выключено.</summary>
+    public const string ClientId = "a77338a678cc4cb88c08097eb2f9f6c9";
+    public static bool Configured => !ClientId.StartsWith("YANDEX_", StringComparison.Ordinal);
+    const string Redirect = "com.karaoke.app://yandex";
+    const string Scope = "cloud_api:disk.app_folder login:info";
+    const string Api = "https://cloud-api.yandex.net/v1/disk";
+
+    static readonly HttpClient Http = new() { Timeout = TimeSpan.FromMinutes(20) };
+
+    public string Slot { get; }
+    public string Login { get; }
+    public string Title => "Яндекс Диск · " + Login;
+
+    string access;
+    DateTime accessExp = DateTime.MinValue;
+
+    public YandexDiskStore(string slot, string login) { Slot = slot; Login = login; }
+
+    static string B64Url(byte[] b) => Convert.ToBase64String(b).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+    static string Short(string s) => s == null ? "" : (s.Length > 200 ? s.Substring(0, 200) : s);
+
+    sealed class Saved { public string Access { get; set; } public string Refresh { get; set; } public long Expires { get; set; } }
+
+    public static async Task<YandexDiskStore> ConnectAsync()
+    {
+        if (!Configured) throw new Exception("Яндекс Диск пока не настроен в приложении.");
+        string verifier = B64Url(RandomNumberGenerator.GetBytes(48));
+        string challenge = B64Url(SHA256.HashData(Encoding.ASCII.GetBytes(verifier)));
+        string state = B64Url(RandomNumberGenerator.GetBytes(16));
+        string url = "https://oauth.yandex.ru/authorize?response_type=code&client_id=" + ClientId +
+            "&redirect_uri=" + Uri.EscapeDataString(Redirect) +
+            "&scope=" + Uri.EscapeDataString(Scope) +
+            "&code_challenge=" + challenge + "&code_challenge_method=S256&state=" + state +
+            "&force_confirm=yes";
+        WebAuthenticatorResult res;
+        try
+        {
+            res = await WebAuthenticator.Default.AuthenticateAsync(new WebAuthenticatorOptions { Url = new Uri(url), CallbackUrl = new Uri(Redirect) });
+        }
+        catch (TaskCanceledException) { throw new Exception("Подключение отменено."); }
+        if (!res.Properties.TryGetValue("code", out var code) || string.IsNullOrEmpty(code))
+        {
+            res.Properties.TryGetValue("error_description", out var err);
+            throw new Exception("Яндекс не вернул код входа" + (err != null ? ": " + err : "."));
+        }
+        if (res.Properties.TryGetValue("state", out var st) && st != state) throw new Exception("Ответ Яндекса не прошёл проверку.");
+
+        var resp = await Http.PostAsync("https://oauth.yandex.ru/token", new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["grant_type"] = "authorization_code",
+            ["code"] = code,
+            ["client_id"] = ClientId,
+            ["code_verifier"] = verifier
+        }));
+        var raw = await resp.Content.ReadAsStringAsync();
+        if (!resp.IsSuccessStatusCode) throw new Exception("Яндекс отказал: " + Short(raw));
+        using var d = JsonDocument.Parse(raw);
+        var saved = new Saved
+        {
+            Access = d.RootElement.GetProperty("access_token").GetString(),
+            Refresh = d.RootElement.TryGetProperty("refresh_token", out var rt) ? rt.GetString() : null,
+            Expires = DateTimeOffset.UtcNow.AddSeconds(d.RootElement.GetProperty("expires_in").GetInt64() - 3600).ToUnixTimeSeconds()
+        };
+
+        // кто это: логин и постоянный ID
+        using var req = new HttpRequestMessage(HttpMethod.Get, "https://login.yandex.ru/info?format=json");
+        req.Headers.TryAddWithoutValidation("Authorization", "OAuth " + saved.Access);
+        using var ir = await Http.SendAsync(req);
+        var iraw = await ir.Content.ReadAsStringAsync();
+        if (!ir.IsSuccessStatusCode) throw new Exception("Яндекс не назвал аккаунт: " + Short(iraw));
+        using var id = JsonDocument.Parse(iraw);
+        string uid = id.RootElement.GetProperty("id").GetString();
+        string login = id.RootElement.TryGetProperty("login", out var lg) ? lg.GetString() : uid;
+        string slot = "y" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(uid))).Substring(0, 10).ToLowerInvariant();
+
+        await SecureStorage.Default.SetAsync("bk_yt_" + slot, JsonSerializer.Serialize(saved));
+        var store = new YandexDiskStore(slot, login);
+        store.access = saved.Access;
+        store.accessExp = DateTime.UtcNow.AddSeconds(Math.Max(60, saved.Expires - DateTimeOffset.UtcNow.ToUnixTimeSeconds()));
+        return store;
+    }
+
+    public static void Forget(string slot)
+    {
+        try { SecureStorage.Default.Remove("bk_yt_" + slot); } catch { }
+    }
+
+    async Task<string> TokenAsync(CancellationToken ct)
+    {
+        if (access != null && DateTime.UtcNow < accessExp) return access;
+        Saved sv = null;
+        try { var j = await SecureStorage.Default.GetAsync("bk_yt_" + Slot); if (!string.IsNullOrEmpty(j)) sv = JsonSerializer.Deserialize<Saved>(j); } catch { }
+        if (sv == null || string.IsNullOrEmpty(sv.Access)) throw new ReauthException("Нужно заново подключить Яндекс Диск (" + Login + ").");
+        if (DateTimeOffset.UtcNow.ToUnixTimeSeconds() < sv.Expires)
+        {
+            access = sv.Access;
+            accessExp = DateTime.UtcNow.AddSeconds(Math.Max(60, sv.Expires - DateTimeOffset.UtcNow.ToUnixTimeSeconds()));
+            return access;
+        }
+        if (!string.IsNullOrEmpty(sv.Refresh))
+        {
+            try
+            {
+                var r = await Http.PostAsync("https://oauth.yandex.ru/token", new FormUrlEncodedContent(new Dictionary<string, string>
+                {
+                    ["grant_type"] = "refresh_token", ["refresh_token"] = sv.Refresh, ["client_id"] = ClientId
+                }), ct);
+                var raw = await r.Content.ReadAsStringAsync(ct);
+                if (r.IsSuccessStatusCode)
+                {
+                    using var d = JsonDocument.Parse(raw);
+                    sv.Access = d.RootElement.GetProperty("access_token").GetString();
+                    if (d.RootElement.TryGetProperty("refresh_token", out var nr) && !string.IsNullOrEmpty(nr.GetString())) sv.Refresh = nr.GetString();
+                    sv.Expires = DateTimeOffset.UtcNow.AddSeconds(d.RootElement.GetProperty("expires_in").GetInt64() - 3600).ToUnixTimeSeconds();
+                    await SecureStorage.Default.SetAsync("bk_yt_" + Slot, JsonSerializer.Serialize(sv));
+                    access = sv.Access;
+                    accessExp = DateTime.UtcNow.AddSeconds(Math.Max(60, sv.Expires - DateTimeOffset.UtcNow.ToUnixTimeSeconds()));
+                    return access;
+                }
+            }
+            catch (HttpRequestException) { throw; }
+        }
+        throw new ReauthException("Доступ к Яндекс Диску (" + Login + ") истёк. Подключите диск заново.");
+    }
+
+    async Task<HttpResponseMessage> SendAsync(HttpMethod m, string url, CancellationToken ct, HttpCompletionOption opt = HttpCompletionOption.ResponseContentRead)
+    {
+        var req = new HttpRequestMessage(m, url);
+        req.Headers.TryAddWithoutValidation("Authorization", "OAuth " + await TokenAsync(ct));
+        return await Http.SendAsync(req, opt, ct);
+    }
+
+    async Task Check(HttpResponseMessage r)
+    {
+        if (r.IsSuccessStatusCode) return;
+        string body = "";
+        try { body = await r.Content.ReadAsStringAsync(); } catch { }
+        int code = (int)r.StatusCode;
+        if (code == 507) throw new StorageFullException();
+        if (code == 401) { access = null; throw new ReauthException("Яндекс не подтвердил доступ. Подключите диск заново."); }
+        throw new Exception("Яндекс Диск: " + code + " " + Short(body));
+    }
+
+    static string P(string name) => Uri.EscapeDataString("app:/" + name);
+
+    public async Task<long> FreeBytesAsync(CancellationToken ct)
+    {
+        using var r = await SendAsync(HttpMethod.Get, Api + "/?fields=total_space,used_space", ct);
+        await Check(r);
+        using var d = JsonDocument.Parse(await r.Content.ReadAsStringAsync(ct));
+        long total = d.RootElement.GetProperty("total_space").GetInt64();
+        long used = d.RootElement.GetProperty("used_space").GetInt64();
+        return Math.Max(0, total - used);
+    }
+
+    public async Task<Dictionary<string, RemoteFile>> ListAsync(CancellationToken ct)
+    {
+        var res = new Dictionary<string, RemoteFile>();
+        int offset = 0;
+        while (true)
+        {
+            using var r = await SendAsync(HttpMethod.Get, Api + "/resources?path=" + Uri.EscapeDataString("app:/") + "&limit=1000&offset=" + offset +
+                "&fields=" + Uri.EscapeDataString("_embedded.items.name,_embedded.items.size,_embedded.items.type,_embedded.total"), ct);
+            if ((int)r.StatusCode == 404) return res; // папки приложения ещё нет
+            await Check(r);
+            using var d = JsonDocument.Parse(await r.Content.ReadAsStringAsync(ct));
+            if (!d.RootElement.TryGetProperty("_embedded", out var emb)) return res;
+            int n = 0;
+            foreach (var it in emb.GetProperty("items").EnumerateArray())
+            {
+                n++;
+                if (it.TryGetProperty("type", out var ty) && ty.GetString() != "file") continue;
+                string name = it.GetProperty("name").GetString();
+                long size = it.TryGetProperty("size", out var sz) ? sz.GetInt64() : 0;
+                res[name] = new RemoteFile { Id = name, Name = name, Size = size };
+            }
+            long total = emb.TryGetProperty("total", out var tt) ? tt.GetInt64() : n;
+            offset += n;
+            if (n == 0 || offset >= total) break;
+        }
+        return res;
+    }
+
+    sealed class ProgressStream : Stream
+    {
+        readonly Stream inner; readonly Action<long> cb; long pos;
+        public ProgressStream(Stream s, Action<long> c) { inner = s; cb = c; }
+        public override bool CanRead => true;
+        public override bool CanSeek => false;
+        public override bool CanWrite => false;
+        public override long Length => inner.Length;
+        public override long Position { get => pos; set => throw new NotSupportedException(); }
+        public override void Flush() { }
+        public override int Read(byte[] buffer, int offset, int count) { int k = inner.Read(buffer, offset, count); pos += k; cb?.Invoke(pos); return k; }
+        public override async Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken ct) { int k = await inner.ReadAsync(buffer, offset, count, ct); pos += k; cb?.Invoke(pos); return k; }
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken ct = default) { int k = await inner.ReadAsync(buffer, ct); pos += k; cb?.Invoke(pos); return k; }
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+        protected override void Dispose(bool disposing) { if (disposing) inner.Dispose(); base.Dispose(disposing); }
+    }
+
+    public async Task UploadAsync(string name, Func<Stream> open, long length, Action<long> progress, CancellationToken ct)
+    {
+        if (length <= 0) return;
+        string href;
+        using (var r = await SendAsync(HttpMethod.Get, Api + "/resources/upload?overwrite=true&path=" + P(name), ct))
+        {
+            await Check(r);
+            using var d = JsonDocument.Parse(await r.Content.ReadAsStringAsync(ct));
+            href = d.RootElement.GetProperty("href").GetString();
+        }
+        for (int attempt = 0; ; attempt++)
+        {
+            try
+            {
+                using var s = new ProgressStream(open(), progress);
+                using var put = new HttpRequestMessage(HttpMethod.Put, href) { Content = new StreamContent(s, 81920) };
+                put.Content.Headers.ContentLength = length;
+                using var resp = await Http.SendAsync(put, ct);
+                int code = (int)resp.StatusCode;
+                if (code == 201 || code == 202 || code == 200) { progress?.Invoke(length); return; }
+                if (code == 507) throw new StorageFullException();
+                if (code >= 500 || code == 429) throw new HttpRequestException("Яндекс ответил " + code);
+                throw new Exception("Яндекс Диск: " + code);
+            }
+            catch (Exception ex) when (ex is HttpRequestException || ex is IOException || (ex is TaskCanceledException && !ct.IsCancellationRequested))
+            {
+                if (attempt >= 3) throw;
+                await Task.Delay(2000 * (attempt + 1), ct);
+            }
+        }
+    }
+
+    public async Task DownloadAsync(RemoteFile file, string destPath, Action<long> progress, CancellationToken ct)
+    {
+        string href;
+        using (var r = await SendAsync(HttpMethod.Get, Api + "/resources/download?path=" + P(file.Name), ct))
+        {
+            await Check(r);
+            using var d = JsonDocument.Parse(await r.Content.ReadAsStringAsync(ct));
+            href = d.RootElement.GetProperty("href").GetString();
+        }
+        using var resp = await Http.GetAsync(href, HttpCompletionOption.ResponseHeadersRead, ct);
+        await Check(resp);
+        string part = destPath + ".part";
+        Directory.CreateDirectory(Path.GetDirectoryName(destPath));
+        long total = 0;
+        using (var fs = File.Create(part))
+        using (var src = await resp.Content.ReadAsStreamAsync(ct))
+        {
+            var buf = new byte[256 * 1024];
+            int k;
+            while ((k = await src.ReadAsync(buf.AsMemory(0, buf.Length), ct)) > 0)
+            {
+                await fs.WriteAsync(buf.AsMemory(0, k), ct);
+                total += k;
+                progress?.Invoke(total);
+            }
+        }
+        if (file.Size > 0 && total != file.Size)
+        {
+            try { File.Delete(part); } catch { }
+            throw new IOException("Файл скачался не полностью.");
+        }
+        File.Move(part, destPath, true);
+    }
+
+    public async Task DeleteAsync(RemoteFile file, CancellationToken ct)
+    {
+        using var r = await SendAsync(HttpMethod.Delete, Api + "/resources?permanently=true&path=" + P(file.Name), ct);
+        if ((int)r.StatusCode == 404) return;
+        await Check(r);
+    }
+}
+
 public sealed class BackupStoreInfo
 {
     public string Kind { get; set; } = "gdrive";
@@ -405,7 +684,8 @@ public static class CloudBackup
     {
         lock (L)
         {
-            if (!cache.TryGetValue(i.Slot, out var s)) cache[i.Slot] = s = new GoogleDriveStore(i.Slot, i.Email);
+            if (!cache.TryGetValue(i.Slot, out var s))
+                cache[i.Slot] = s = i.Kind == "yandex" ? new YandexDiskStore(i.Slot, i.Email) : new GoogleDriveStore(i.Slot, i.Email);
             return s;
         }
     }
@@ -466,13 +746,26 @@ public static class CloudBackup
         return st;
     }
 
+    public static async Task<IBackupStore> AddYandexAsync()
+    {
+        var st = await YandexDiskStore.ConnectAsync();
+        var infos = Infos;
+        if (!infos.Any(x => x.Slot == st.Slot)) infos.Add(new BackupStoreInfo { Kind = "yandex", Slot = st.Slot, Email = st.Login });
+        Write(L_Stores, infos);
+        lock (L) cache[st.Slot] = st;
+        var full = Full; full.Remove(st.Slot); Write("backup_full", full);
+        SetStatus("Подключено: " + st.Login);
+        ScheduleRun(3);
+        return st;
+    }
+
     public static void Remove(string slot)
     {
         var infos = Infos;
+        if (infos.FirstOrDefault(x => x.Slot == slot)?.Kind == "yandex") YandexDiskStore.Forget(slot); else GoogleDriveStore.Forget(slot);
         infos.RemoveAll(x => x.Slot == slot);
         Write(L_Stores, infos);
         lock (L) cache.Remove(slot);
-        GoogleDriveStore.Forget(slot);
         var s = States;
         foreach (var k in s.Where(x => x.Value.Slot == slot).Select(x => x.Key).ToList()) s.Remove(k);
         SaveStates(s);

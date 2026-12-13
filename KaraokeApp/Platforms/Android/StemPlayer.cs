@@ -36,6 +36,10 @@ public sealed class StemPlayer : IDisposable
     /// </summary>
     volatile double[] backStart, backEnd;
 
+    /// <summary>Подпевок в треке нет: бэк-дорожка (там остатки основного голоса) молчит, пока не заданы участки.</summary>
+    volatile bool backMuted;
+    public void SetBackMuted(bool m) => backMuted = m;
+
     public void SetBackSegments(IReadOnlyList<(double s, double e)> segs)
     {
         if (segs == null || segs.Count == 0) { backStart = null; backEnd = null; return; }
@@ -199,6 +203,7 @@ public sealed class StemPlayer : IDisposable
             float v0 = Volumes[0], v1 = Volumes[1], v2 = Volumes[2];
             // целевые громкости дорожек для этого куска
             float tLead = v0, tBack = v1;
+            if (backMuted && backStart == null) tBack = 0;
             if (backStart != null)
             {
                 double t = (readFrame - frames / 2) / (double)Rate;

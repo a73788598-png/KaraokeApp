@@ -51,6 +51,11 @@ public static class Playback
         if (Track?.Id == trackId) Player?.SetBackSegments(segs);
     }
 
+    public static void SetBackMuted(string trackId, bool muted)
+    {
+        if (Track?.Id == trackId) Player?.SetBackMuted(muted);
+    }
+
     public static void Open(TrackItem t)
     {
         Stop(notify: false);

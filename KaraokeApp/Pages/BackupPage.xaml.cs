@@ -93,6 +93,22 @@ public partial class BackupPage : ContentPage
         ShowStores();
     }
 
+    async void OnAddYandex(object sender, EventArgs e)
+    {
+        Haptic.Tap();
+        if (!YandexDiskStore.Configured) { Status.Text = "Яндекс Диск пока не настроен в этой версии приложения."; return; }
+        AddYandex.IsEnabled = false;
+        try
+        {
+            var st = await CloudBackup.AddYandexAsync();
+            freeText.Remove(st.Slot);
+            _ = RefreshFreeAsync();
+        }
+        catch (Exception ex) { Status.Text = ex.Message; }
+        AddYandex.IsEnabled = true;
+        ShowStores();
+    }
+
     void OnAutoToggled(object sender, ToggledEventArgs e) { if (!loading) CloudBackup.Auto = e.Value; }
     void OnWifiToggled(object sender, ToggledEventArgs e) { if (!loading) CloudBackup.WifiOnly = e.Value; }
 

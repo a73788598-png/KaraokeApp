@@ -26,6 +26,17 @@ public static class GeminiBack
     static bool running;
     public static event Action Changed;
 
+    static DateTime lastFail = DateTime.MinValue;
+
+    /// <summary>Мягкий запуск после сохранения трека: только если есть что разбирать и недавно не было ошибки.</summary>
+    public static void StartAutoSoft()
+    {
+        if (running || !Enabled) return;
+        if ((DateTime.UtcNow - lastFail).TotalMinutes < 5) return;
+        try { if (!Library.Items.Any(x => x.HasLyrics && x.Mode == "neural" && NeedsAnalysis(x))) return; } catch { return; }
+        StartAuto();
+    }
+
     public static void StartAuto()
     {
         if (running || !Enabled) return;
@@ -46,6 +57,7 @@ public static class GeminiBack
                     }
                     catch (Exception ex)
                     {
+                        lastFail = DateTime.UtcNow;
                         Status = "Ошибка: " + ex.Message;
                         Changed?.Invoke();
                         break;   // ключ неверный/нет сети — не долбим дальше
@@ -89,7 +101,8 @@ public static class GeminiBack
             "Ты разбираешь песню. Дан звук только вокала (основной голос и подпевки вместе, без музыки) и текст по пронумерованным строкам.\n" +
             "Определи, какие строки поёт или произносит НЕ основной исполнитель, а подпевки: бэк-вокал, хор, возгласы и ад-либы на фоне, " +
             "голоса, звучащие позади основного (например, дикторы или «новости» фоном). Скобки в тексте часто, но не всегда означают подпевки; " +
-            "строки без скобок тоже могут быть подпевками. Строки, которые читает основной исполнитель, не включай.\n" +
+            "строки без скобок тоже могут быть подпевками. Строки, которые читает основной исполнитель, не включай. " +
+            "Если в песне подпевок нет совсем (поёт один голос), верни пустой список. Не выдумывай: сомнительную строку лучше пропустить.\n" +
             "Ответь только JSON вида {\"backing\":[номера строк]}.\n\nТекст:\n" + sb;
 
         var body = new

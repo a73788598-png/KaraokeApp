@@ -8,6 +8,7 @@ public partial class App : Application
         UserAppTheme = AppTheme.Dark;
         KaraokeApp.Services.Library.Load();
         KaraokeApp.Services.CloudBackup.Init();
+        KaraokeApp.Services.Library.Saved += KaraokeApp.Services.GeminiBack.StartAutoSoft;
         KaraokeApp.Services.Playback.Changed += KaraokeApp.PlaybackService.Sync;
     }
 
