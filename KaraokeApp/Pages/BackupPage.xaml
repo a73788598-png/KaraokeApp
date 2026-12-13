@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="KaraokeApp.Pages.BackupPage"
+             Shell.NavBarIsVisible="False">
+  <Grid RowDefinitions="Auto,*">
+    <Grid Padding="8,8,8,0" ColumnDefinitions="Auto,*">
+      <ImageButton Source="chevron_left.png" WidthRequest="44" HeightRequest="44" Padding="10"
+                   BackgroundColor="Transparent" Clicked="OnBack" />
+    </Grid>
+    <ScrollView Grid.Row="1">
+      <VerticalStackLayout Padding="20,4,20,28" Spacing="16">
+        <Label Text="Резервная копия" Style="{StaticResource H1}" />
+        <Label FontSize="14" TextColor="{StaticResource MutedColor}" LineHeight="1.25"
+               Text="Дорожки, текст, подпевки и обложки сохраняются на ваш собственный диск, в скрытую папку приложения. Это не наш сервер: файлы видите только вы. После переустановки или смены телефона подключите тот же диск, и треки вернутся. Если на диске кончится место, можно подключить ещё один — копирование продолжится на нём." />
+
+        <VerticalStackLayout x:Name="StoresPanel" Spacing="10" />
+
+        <Button x:Name="AddGoogle" Text="＋ Подключить Google Диск" Clicked="OnAddGoogle" HeightRequest="52" CornerRadius="16" />
+        <Button Text="Яндекс Диск — скоро" IsEnabled="False" HeightRequest="52" CornerRadius="16"
+                BackgroundColor="{StaticResource Surface2Color}" TextColor="{StaticResource DimColor}" />
+
+        <Border BackgroundColor="{StaticResource SurfaceColor}" Stroke="#23232F" StrokeThickness="1" Padding="16">
+          <Border.StrokeShape><RoundRectangle CornerRadius="18" /></Border.StrokeShape>
+          <VerticalStackLayout Spacing="12">
+            <Grid ColumnDefinitions="*,Auto">
+              <Label Text="Копировать автоматически" FontSize="15" VerticalOptions="Center" />
+              <Switch x:Name="AutoSwitch" Grid.Column="1" Toggled="OnAutoToggled" />
+            </Grid>
+            <Grid ColumnDefinitions="*,Auto">
+              <Label Text="Только по Wi-Fi" FontSize="15" VerticalOptions="Center" />
+              <Switch x:Name="WifiSwitch" Grid.Column="1" Toggled="OnWifiToggled" />
+            </Grid>
+          </VerticalStackLayout>
+        </Border>
+
+        <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+          <Button Text="Копировать сейчас" Clicked="OnRunNow" HeightRequest="52" CornerRadius="16" />
+          <Button Grid.Column="1" Text="Остановить" Clicked="OnStop" HeightRequest="52" CornerRadius="16"
+                  BackgroundColor="{StaticResource Surface2Color}" TextColor="{StaticResource TextColor}" />
+        </Grid>
+        <Button Text="Найти и вернуть треки с диска" Clicked="OnRestore" HeightRequest="52" CornerRadius="16"
+                BackgroundColor="{StaticResource Surface2Color}" TextColor="{StaticResource TextColor}" />
+
+        <Label x:Name="Status" FontSize="13" TextColor="{StaticResource DimColor}" LineHeight="1.25" />
+      </VerticalStackLayout>
+    </ScrollView>
+  </Grid>
+</ContentPage>

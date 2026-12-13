@@ -47,6 +47,15 @@
             <Border BackgroundColor="{StaticResource SurfaceColor}" Stroke="#23232F" StrokeThickness="1" Padding="16">
                 <Border.StrokeShape><RoundRectangle CornerRadius="18" /></Border.StrokeShape>
                 <VerticalStackLayout Spacing="8">
+                    <Label Text="Резервная копия" FontSize="17" FontAttributes="Bold" />
+                    <Label x:Name="BackupStatus" FontSize="14" TextColor="{StaticResource MutedColor}" LineHeight="1.25" />
+                    <Button Text="Настроить копию на Google Диск" Clicked="OnBackup" />
+                </VerticalStackLayout>
+            </Border>
+
+            <Border BackgroundColor="{StaticResource SurfaceColor}" Stroke="#23232F" StrokeThickness="1" Padding="16">
+                <Border.StrokeShape><RoundRectangle CornerRadius="18" /></Border.StrokeShape>
+                <VerticalStackLayout Spacing="8">
                     <Label Text="Подпевки через Gemini" FontSize="17" FontAttributes="Bold" />
                     <Label FontSize="14" TextColor="{StaticResource MutedColor}" LineHeight="1.25"
                            Text="Вставьте свой ключ Google AI (Gemini). В фоне приложение отправит Gemini дорожку голоса (без музыки) и текст, а он назовёт строки, которые поют подпевки — даже без скобок. Ключ хранится только на телефоне. Треки разбираются по очереди, после окончания откройте трек заново.&#10;&#10;Где взять ключ: откройте aistudio.google.com, войдите в Google-аккаунт, нажмите «Get API key» → «Create API key», скопируйте ключ (начинается с AIza) и вставьте сюда. Если Gemini недоступен в вашей стране, ключ можно не вводить — приложение использует общий сервер, когда он подключён." />

@@ -17,12 +17,14 @@ public partial class SettingsPage : ContentPage
         VersionLabel.Text = "Версия " + Updater.CurrentVersion;
         AccountStatus.Text = Account.IsSignedIn ? "Вы вошли как " + Account.Email : "Вход нужен для общих чартов.";
         AccountButton.Text = Account.IsSignedIn ? "Управление аккаунтом" : "Войти или создать аккаунт";
+        BackupStatus.Text = CloudBackup.HasStores ? "Треки копируются на ваши диски: " + CloudBackup.Stores.Count + " шт. Файлы лежат только у вас, не на нашем сервере." : "Сохраняйте треки на свой Google Диск, чтобы не потерять их при смене телефона.";
         Refresh();
         ShowMig();
         Dispatcher.StartTimer(TimeSpan.FromSeconds(2), () => { ShowMig(); return IsLoaded && Window != null; });
     }
 
     async void OnAccount(object sender, EventArgs e) { Haptic.Tap(); await Shell.Current.GoToAsync("account"); }
+    async void OnBackup(object sender, EventArgs e) { Haptic.Tap(); await Shell.Current.GoToAsync("backup"); }
     async void OnPlayback(object sender, EventArgs e) { Haptic.Tap(); await Shell.Current.GoToAsync("playback-settings"); }
     async void OnQuality(object sender, EventArgs e) { Haptic.Tap(); await Shell.Current.GoToAsync("quality"); }
 

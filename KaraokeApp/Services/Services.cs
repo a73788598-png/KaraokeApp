@@ -74,6 +74,10 @@ public static class Library
 {
     public static List<TrackItem> Items { get; private set; } = new();
 
+    /// <summary>Библиотека сохранена / из неё удалили трек (нужно для резервной копии).</summary>
+    public static event Action Saved;
+    public static event Action<string> Removed;
+
     static string IndexPath => Path.Combine(FileSystem.AppDataDirectory, "library.json");
 
     public static string TrackDir(string id) => Path.Combine(FileSystem.AppDataDirectory, "tracks", id);
@@ -118,6 +122,7 @@ public static class Library
             File.WriteAllText(tmp, JsonSerializer.Serialize(Items.ToList()));
             File.Move(tmp, IndexPath, true);
         }
+        try { Saved?.Invoke(); } catch { }
     }
 
     public static void Add(TrackItem t)
@@ -131,6 +136,7 @@ public static class Library
         Items.RemoveAll(x => x.Id == t.Id);
         Save();
         try { Directory.Delete(TrackDir(t.Id), true); } catch { }
+        try { Removed?.Invoke(t.Id); } catch { }
     }
 }
 

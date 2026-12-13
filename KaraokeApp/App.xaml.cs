@@ -7,6 +7,7 @@ public partial class App : Application
         InitializeComponent();
         UserAppTheme = AppTheme.Dark;
         KaraokeApp.Services.Library.Load();
+        KaraokeApp.Services.CloudBackup.Init();
         KaraokeApp.Services.Playback.Changed += KaraokeApp.PlaybackService.Sync;
     }
 

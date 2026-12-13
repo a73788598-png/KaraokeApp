@@ -16,5 +16,8 @@ public partial class AppShell : Shell
         Routing.RegisterRoute("equalizer", typeof(Pages.EqualizerPage));
         Routing.RegisterRoute("account", typeof(Pages.AccountPage));
         Routing.RegisterRoute("chart-track", typeof(Pages.ChartTrackPage));
+        Routing.RegisterRoute("backup", typeof(Pages.BackupPage));
+        Services.CloudBackup.Ask = (t, m, ok, no) => MainThread.InvokeOnMainThreadAsync(() => Shell.Current.DisplayAlert(t, m, ok, no));
+        Services.CloudBackup.Tell = (t, m) => MainThread.InvokeOnMainThreadAsync(() => Shell.Current.DisplayAlert(t, m, "Понятно"));
     }
 }
