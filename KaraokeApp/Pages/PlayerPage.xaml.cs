@@ -603,9 +603,9 @@ public partial class PlayerPage : ContentPage
         var marks = VocalTiming.ParseMarks(t.BackMarks);
         var (segs, state) = await Task.Run(() =>
         {
-            bool[] auto = null;
-            try { var (l, b) = VocalTiming.LoadStemEnv(t.Id); auto = VocalTiming.AutoBackLines(ls, w, l, b); } catch { }
-            var sg = VocalTiming.AllBackSegments(ls, w, marks, auto, out var st);
+            // Автоматика (скобки в тексте, сравнение дорожек) отключена: она путала строки и глушила не то.
+            // Подпевками считаются только строки, которые пользователь отметил сам.
+            var sg = VocalTiming.AllBackSegments(ls, w, marks, null, out var st, false);
             return (sg, st);
         });
         if (t != track) return;

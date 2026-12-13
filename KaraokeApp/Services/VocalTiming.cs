@@ -403,10 +403,10 @@ public static class VocalTiming
 
     /// <summary>Все подпевки: скобки в тексте + строки, найденные по дорожкам + ручные отметки (они главнее).</summary>
     public static List<(double s, double e)> AllBackSegments(List<LyricLine> lines, List<LineWords> words,
-        Dictionary<int, bool> marks, bool[] auto, out bool[] state)
+        Dictionary<int, bool> marks, bool[] auto, out bool[] state, bool useBrackets = true)
     {
         state = new bool[lines.Count];
-        var segs = BackSegments(lines, words);
+        var segs = useBrackets ? BackSegments(lines, words) : new List<(double s, double e)>();
         for (int i = 0; i < lines.Count && i < words.Count; i++)
         {
             bool b = auto != null && i < auto.Length && auto[i];
