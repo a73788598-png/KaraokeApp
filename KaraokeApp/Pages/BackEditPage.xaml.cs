@@ -59,6 +59,7 @@ public partial class BackEditPage : ContentPage
         segs = await LoadSegsAsync(false);
         BuildLines();
         RefreshAll();
+        UndoFitBtn.IsEnabled = track.SyncedBackup != null;
 
         timer = Dispatcher.CreateTimer();
         timer.Interval = TimeSpan.FromMilliseconds(80);
@@ -236,6 +237,70 @@ public partial class BackEditPage : ContentPage
         Haptic.Tap();
         BuildLines();
         RefreshAll();
+    }
+
+    /// <summary>
+    /// Пересчитывает время строк по основному голосу, не считая подпевки: строки-подпевки
+    /// (по вашему списку) не участвуют в подгонке и встают между соседними по прежнему отступу.
+    /// </summary>
+    async void OnFit(object s, EventArgs e)
+    {
+        if (lines.Count < 3) return;
+        if (!await DisplayAlert("Подогнать текст?", "Время строк пересчитается по основному голосу, подпевки в расчёт не пойдут. Прежний вариант можно вернуть кнопкой «Вернуть как было».", "Подогнать", "Отмена")) return;
+        PendingLabel.Text = "Подгоняю…";
+        var snapshot = lines.ToList();
+        var back = Enumerable.Range(0, snapshot.Count).Select(LineInSeg).ToArray();
+        string id = track.Id;
+        List<LyricLine> fitted;
+        try
+        {
+            fitted = await Task.Run(() =>
+            {
+                var mainIdx = Enumerable.Range(0, snapshot.Count).Where(i => !back[i]).ToList();
+                if (mainIdx.Count < 3) return null;
+                var texts = mainIdx.Select(i => snapshot[i].Text ?? "").ToList();
+                var al = LyricsAligner.Align(id, texts, null, default, true);
+                if (al.Count != mainIdx.Count) return null;
+                var nt = snapshot.Select(l => l.Time).ToArray();
+                var newMain = new Dictionary<int, double>();
+                for (int k = 0; k < mainIdx.Count; k++) newMain[mainIdx[k]] = al[k].Time;
+                int prevMain = -1;
+                for (int i = 0; i < snapshot.Count; i++)
+                {
+                    if (!back[i]) { nt[i] = newMain[i]; prevMain = i; continue; }
+                    if (prevMain >= 0) nt[i] = newMain[prevMain] + (snapshot[i].Time - snapshot[prevMain].Time);
+                    else { int nm = Enumerable.Range(i, snapshot.Count - i).FirstOrDefault(j => !back[j], -1); nt[i] = nm >= 0 ? Math.Max(0, newMain[nm] - (snapshot[nm].Time - snapshot[i].Time)) : snapshot[i].Time; }
+                }
+                for (int i = 1; i < nt.Length; i++) if (nt[i] < nt[i - 1] + 0.05) nt[i] = nt[i - 1] + 0.05;
+                return snapshot.Select((l, i) => new LyricLine { Time = nt[i], Text = l.Text }).ToList();
+            });
+        }
+        catch (Exception ex) { await DisplayAlert("Не получилось", ex.Message, "OK"); PendingLabel.Text = ""; return; }
+        if (fitted == null) { PendingLabel.Text = "Не хватает строк основного голоса для подгонки."; return; }
+        track.SyncedBackup = track.SyncedLyrics;
+        lines = fitted;
+        track.SyncedLyrics = Lrc.Build(lines);
+        track.Refined = true;
+        track.RefineVersion = VocalTiming.RefineVersion;
+        _ = Task.Run(Library.Save);
+        UndoFitBtn.IsEnabled = true;
+        Haptic.Press();
+        BuildLines();
+        RefreshAll();
+        PendingLabel.Text = "Текст подогнан. Послушайте; если стало хуже — «Вернуть как было».";
+    }
+
+    void OnUndoFit(object s, EventArgs e)
+    {
+        if (track.SyncedBackup == null) return;
+        track.SyncedLyrics = track.SyncedBackup;
+        track.SyncedBackup = null;
+        lines = LyricLine.ParseLrc(track.SyncedLyrics);
+        _ = Task.Run(Library.Save);
+        UndoFitBtn.IsEnabled = false;
+        BuildLines();
+        RefreshAll();
+        PendingLabel.Text = "Вернул прежний текст.";
     }
 
     void OnSyncLine(object s, EventArgs e)

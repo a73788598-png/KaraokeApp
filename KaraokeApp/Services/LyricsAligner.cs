@@ -13,9 +13,9 @@ public static class LyricsAligner
     const int Win = 2205;              // 50 мс
     const double FrameSec = Win / (double)Rate;
 
-    public static List<LyricLine> Align(string trackId, IList<string> lines, ISet<int> sectionStarts, CancellationToken ct = default)
+    public static List<LyricLine> Align(string trackId, IList<string> lines, ISet<int> sectionStarts, CancellationToken ct = default, bool leadOnly = false)
     {
-        var env = Envelope(Library.LeadPath(trackId), Library.BackPath(trackId), ct);
+        var env = Envelope(Library.LeadPath(trackId), Library.BackPath(trackId), ct, leadOnly);
         double duration = env.Length * FrameSec;
         var result = new List<LyricLine>();
         if (lines.Count == 0) return result;
@@ -192,7 +192,7 @@ public static class LyricsAligner
         return Math.Max(1, n);
     }
 
-    static float[] Envelope(string leadPath, string backPath, CancellationToken ct)
+    static float[] Envelope(string leadPath, string backPath, CancellationToken ct, bool leadOnly = false)
     {
         using var a = File.OpenRead(leadPath);
         using var b = File.OpenRead(backPath);
@@ -209,8 +209,8 @@ public static class LyricsAligner
             for (int i = 0; i < Win; i++)
             {
                 int o = i * 4;
-                float l = (short)(ba[o] | ba[o + 1] << 8) + (short)(bb[o] | bb[o + 1] << 8);
-                float r = (short)(ba[o + 2] | ba[o + 3] << 8) + (short)(bb[o + 2] | bb[o + 3] << 8);
+                float l = (short)(ba[o] | ba[o + 1] << 8) + (leadOnly ? 0 : (short)(bb[o] | bb[o + 1] << 8));
+                float r = (short)(ba[o + 2] | ba[o + 3] << 8) + (leadOnly ? 0 : (short)(bb[o + 2] | bb[o + 3] << 8));
                 float m = (l + r) * 0.5f / 32768f;
                 sum += m * m;
             }

@@ -44,6 +44,12 @@
                     <Button Grid.Column="2" Text="Текст +0,1с" Clicked="OnShiftFwd" FontSize="12" Padding="0"
                             BackgroundColor="{StaticResource Surface2Color}" TextColor="{StaticResource TextColor}" />
                 </Grid>
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="6">
+                    <Button Text="Подогнать текст по голосу" Clicked="OnFit" FontSize="12" Padding="4,0"
+                            BackgroundColor="{StaticResource Surface2Color}" TextColor="{StaticResource TextColor}" />
+                    <Button Grid.Column="1" x:Name="UndoFitBtn" Text="Вернуть как было" Clicked="OnUndoFit" FontSize="12" Padding="4,0"
+                            BackgroundColor="{StaticResource Surface2Color}" TextColor="{StaticResource TextColor}" />
+                </Grid>
                 <Label x:Name="PendingLabel" FontSize="12" TextColor="{StaticResource MutedColor}" HorizontalOptions="Center"
                        Text="Текст спешит или отстаёт? Нажмите на строку, найдите момент, когда её поют, и нажмите «поётся сейчас»: она и все ниже встанут на место. Подпевки же ставятся по времени и от текста не зависят." />
                 <Label x:Name="SegHeader" Text="СПИСОК ПОДПЕВОК" Style="{StaticResource Caps}" />
