@@ -8,7 +8,7 @@ public static class Changelog
 {
     public static readonly (string version, string[] items)[] All =
     {
-        ("1.1.0", new[]
+        ("1.2.0", new[]
         {
             "Очередь: после трека сам включается следующий из «Скачанных»",
             "Кнопки перемешивания, повтора (весь плейлист / один трек), предыдущий и следующий трек",
@@ -17,7 +17,7 @@ public static class Changelog
             "Поиск: скачанные треки первыми, обложки, без повторов",
             "Текст: вставленный текст сверяется с оригиналом в интернете",
             "В настройках виден ход обновления старых треков",
-            "Самообновление приложения"
+            "Самообновление: при выходе новой версии появится окно с описанием и кнопкой «Обновить»"
         })
     };
 
@@ -32,6 +32,10 @@ public static class Updater
     public const string Repo = "a73788598-png/KaraokeApp";
 
     public sealed record Release(string Version, string Notes, string ApkUrl);
+
+    /// <summary>Что показать на полноэкранном окне: доступное обновление или «что нового» после обновления.</summary>
+    public static Release Pending;
+    public static string[] PendingNews;
 
     public static string CurrentVersion => AppInfo.Current.VersionString;
 

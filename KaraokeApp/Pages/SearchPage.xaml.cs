@@ -27,11 +27,17 @@ public partial class SearchPage : ContentPage
 
         RefreshDownloaded();
         _ = LoadChart(Charts.Source, false);
-        _ = CheckUpdate();
 
         var news = Updater.TakeWhatsNew();
         if (news != null)
-            await DisplayAlert($"Что нового в версии {Updater.CurrentVersion}", string.Join("\n", news.Select(x => "• " + x)), "Отлично");
+        {
+            updateShown = true;
+            Updater.Pending = null;
+            Updater.PendingNews = news;
+            await Shell.Current.GoToAsync("update");
+            return;
+        }
+        _ = CheckUpdate();
 
         if (crashShown) return;
         crashShown = true;
@@ -41,47 +47,17 @@ public partial class SearchPage : ContentPage
                 crash.Length > 1500 ? crash.Substring(0, 1500) : crash, "OK");
     }
 
-    Updater.Release pendingUpdate;
-    bool updating;
+    static bool updateShown;
 
+    /// <summary>Вышла новая версия — полноэкранное окно (один раз за запуск).</summary>
     async Task CheckUpdate()
     {
-        if (updating || pendingUpdate != null) return;
+        if (updateShown) return;
         var r = await Updater.CheckAsync();
-        if (r == null) return;
-        pendingUpdate = r;
-        UpdateText.Text = $"Доступна новая версия {r.Version}";
-        UpdateBanner.IsVisible = true;
-    }
-
-    async void OnUpdateTapped(object sender, TappedEventArgs e)
-    {
-        var r = pendingUpdate;
-        if (r == null || updating) return;
-        string notes = string.IsNullOrWhiteSpace(r.Notes) ? "" : "\n\nЧто нового:\n" + r.Notes;
-        if (!await DisplayAlert($"Версия {r.Version}", "Приложение скачает обновление и предложит его установить." + notes, "Обновить", "Позже"))
-            return;
-        if (!Updater.CanInstall)
-        {
-            await DisplayAlert("Нужно разрешение", "Разрешите приложению устанавливать обновления, затем вернитесь и нажмите «Обновить» снова.", "Открыть настройки");
-            Updater.OpenInstallSettings();
-            return;
-        }
-        updating = true;
-        UpdateAction.IsVisible = false;
-        try
-        {
-            await Updater.DownloadAndInstallAsync(r, new Progress<double>(p =>
-                UpdateText.Text = $"Скачиваю версию {r.Version}… {(int)(p * 100)}%"));
-            UpdateText.Text = "Подтвердите установку в открывшемся окне";
-        }
-        catch (Exception ex)
-        {
-            UpdateText.Text = $"Доступна новая версия {r.Version}";
-            await DisplayAlert("Не удалось обновиться", ex.Message, "OK");
-        }
-        updating = false;
-        UpdateAction.IsVisible = true;
+        if (r == null || updateShown) return;
+        updateShown = true;
+        Updater.Pending = r;
+        await Shell.Current.GoToAsync("update");
     }
 
     async Task Go(string route)
