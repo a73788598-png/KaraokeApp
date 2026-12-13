@@ -621,9 +621,8 @@ public partial class PlayerPage : ContentPage
                 st = new bool[ls.Count];
                 for (int i = 0; i < ls.Count; i++)
                 {
-                    double a0 = ls[i].Time, nx = i + 1 < ls.Count ? ls[i + 1].Time : a0 + 4;
-                    double mid = a0 + Math.Min(0.8, (nx - a0) / 2);
-                    st[i] = m.Any(x => mid >= x.s && mid <= x.e);
+                    var (a0, b0) = VocalTiming.LineSpan(ls, i);
+                    st[i] = VocalTiming.LineIsBack(m, a0, b0);
                 }
             }
             return (sg, st);

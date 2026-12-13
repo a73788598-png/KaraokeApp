@@ -49,6 +49,7 @@ public partial class BackEditPage : ContentPage
             return;
         }
         ready = true;
+        Playback.HoldQueue = true;   // в конце трека не переходим на следующий
 
         // пока редактируем — звучит оригинал целиком, без подмены голоса подпевками
         prevMode = Playback.Mode;
@@ -76,6 +77,7 @@ public partial class BackEditPage : ContentPage
         base.OnDisappearing();
         timer?.Stop();
         fitCts?.Cancel();
+        Playback.HoldQueue = false;
         if (!ready) return;
         ready = false;
         if (prevMode != null)
@@ -143,10 +145,30 @@ public partial class BackEditPage : ContentPage
 
     bool LineInSeg(int i)
     {
-        double a = lines[i].Time, nx = i + 1 < lines.Count ? lines[i + 1].Time : a + 4;
-        double mid = a + Math.Min(0.8, (nx - a) / 2);
-        foreach (var sg in segs) if (mid >= sg.s && mid <= sg.e) return true;
-        return false;
+        var (a, b) = VocalTiming.LineSpan(lines, i);
+        return VocalTiming.LineIsBack(segs, a, b);
+    }
+
+    /// <summary>Фиолетовая полоса ровно там внутри строки, где звучит подпевка (по времени), а не вся строка.</summary>
+    Brush BackBrush(int i)
+    {
+        var (a, b) = VocalTiming.LineSpan(lines, i);
+        var clear = Color.FromArgb("#002A2350");
+        var vio = Color.FromArgb("#4A3C8F");
+        var stops = new GradientStopCollection();
+        double last = 0;
+        bool any = false;
+        foreach (var sg in segs.OrderBy(x => x.s))
+        {
+            double s0 = Math.Max(sg.s, a), e0 = Math.Min(sg.e, b);
+            if (e0 - s0 < 0.15) continue;
+            double f0 = Math.Clamp((s0 - a) / (b - a), last, 1), f1 = Math.Clamp((e0 - a) / (b - a), f0, 1);
+            stops.Add(new GradientStop(clear, (float)f0)); stops.Add(new GradientStop(vio, (float)f0));
+            stops.Add(new GradientStop(vio, (float)f1)); stops.Add(new GradientStop(clear, (float)f1));
+            last = f1; any = true;
+        }
+        if (!any) return new SolidColorBrush(Colors.Transparent);
+        return new LinearGradientBrush(stops, new Point(0, 0), new Point(1, 0));
     }
 
     void StyleLines()
@@ -154,7 +176,7 @@ public partial class BackEditPage : ContentPage
         for (int i = 0; i < labels.Count; i++)
         {
             bool back = LineInSeg(i), cur = i == curLine;
-            boxes[i].BackgroundColor = back ? Color.FromArgb("#2A2350") : Colors.Transparent;
+            boxes[i].Background = BackBrush(i);
             boxes[i].Stroke = i == sel ? Color.FromArgb("#FF5A5F") : Colors.Transparent;
             boxes[i].StrokeThickness = i == sel ? 1.5 : 0;
             labels[i].TextColor = cur ? Color.FromArgb("#FF5A5F") : (back ? Color.FromArgb("#C9BEFF") : Color.FromArgb("#B8B8C6"));

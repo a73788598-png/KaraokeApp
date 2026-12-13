@@ -439,6 +439,29 @@ public static class VocalTiming
     public static string FormatTimes(IEnumerable<(double s, double e)> segs) =>
         string.Join(";", segs.Select(x => x.s.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture) + "-" + x.e.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture)));
 
+    /// <summary>Интервал строки: от её начала до следующей (но не дольше 8 с).</summary>
+    public static (double a, double b) LineSpan(IList<LyricLine> ls, int i)
+    {
+        double a = ls[i].Time;
+        double b = i + 1 < ls.Count ? ls[i + 1].Time : a + 4;
+        return (a, Math.Min(Math.Max(b, a + 0.3), a + 8));
+    }
+
+    /// <summary>Сколько секунд интервала [a,b] закрыто подпевками.</summary>
+    public static double Overlap(IEnumerable<(double s, double e)> segs, double a, double b)
+    {
+        double ov = 0;
+        foreach (var sg in segs) ov += Math.Max(0, Math.Min(b, sg.e) - Math.Max(a, sg.s));
+        return ov;
+    }
+
+    /// <summary>Строка считается подпевкой, если подпевки заняли заметную часть её времени (не случайный «хвост»).</summary>
+    public static bool LineIsBack(IEnumerable<(double s, double e)> segs, double a, double b)
+    {
+        double ov = Overlap(segs, a, b);
+        return ov >= 0.15 && ov >= Math.Min(0.6, 0.4 * (b - a));
+    }
+
     /// <summary>Сливает перекрывающиеся отрезки.</summary>
     public static List<(double s, double e)> MergeSegs(IEnumerable<(double s, double e)> segs)
     {

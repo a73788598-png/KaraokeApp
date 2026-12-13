@@ -40,6 +40,9 @@ public static class Playback
     static double NowSec => Environment.TickCount64 / 1000.0;
     static IDispatcherTimer fadeTimer;
 
+    /// <summary>Пока открыт редактор подпевок: в конце трека не переходить на следующий (и не готовить плавный переход).</summary>
+    public static bool HoldQueue { get; set; }
+
     public static bool IsPlaying => Player?.IsPlaying ?? false;
 
     /// <summary>Участки подпевок (текст в скобках) для текущего трека.</summary>
@@ -127,6 +130,13 @@ public static class Playback
 
     static void OnEnded()
     {
+        if (HoldQueue && Player != null)
+        {
+            Player.Seek(0);
+            Player.Pause();
+            Changed?.Invoke();
+            return;
+        }
         if (Repeat == 2 && Player != null)
         {
             Player.Seek(0);
@@ -291,7 +301,7 @@ public static class Playback
             return;
         }
 
-        if (!p.IsPlaying) return;
+        if (!p.IsPlaying || HoldQueue) return;
         int xf = (Prefs.Automix && Prefs.Gapless) ? CrossfadeSeconds : 0;
         if (xf <= 0 || Repeat == 2) return;
         double remain = p.Duration - p.Position;
