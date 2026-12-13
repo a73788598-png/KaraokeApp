@@ -14,6 +14,7 @@ public partial class App : Application
     {
         // старые треки обновляются в фоне под новую версию (подпевки, подстройка текста)
         KaraokeApp.Services.Migration.StartAuto();
+        KaraokeApp.Services.GeminiBack.StartAuto();
         return new Window(new AppShell());
     }
 }

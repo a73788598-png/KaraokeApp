@@ -38,6 +38,18 @@
             <Border BackgroundColor="{StaticResource SurfaceColor}" Stroke="#23232F" StrokeThickness="1" Padding="16">
                 <Border.StrokeShape><RoundRectangle CornerRadius="18" /></Border.StrokeShape>
                 <VerticalStackLayout Spacing="8">
+                    <Label Text="Подпевки через Gemini" FontSize="17" FontAttributes="Bold" />
+                    <Label FontSize="14" TextColor="{StaticResource MutedColor}" LineHeight="1.25"
+                           Text="Вставьте свой ключ Google AI (Gemini). В фоне приложение отправит Gemini дорожку голоса (без музыки) и текст, а он назовёт строки, которые поют подпевки — даже без скобок. Ключ хранится только на телефоне. Треки разбираются по очереди, после окончания откройте трек заново." />
+                    <Entry x:Name="GeminiKeyEntry" Placeholder="Ключ Gemini (AIza…)" IsPassword="True" />
+                    <Label x:Name="GeminiStatus" FontSize="13" TextColor="{StaticResource DimColor}" />
+                    <Button x:Name="GeminiButton" Text="Сохранить ключ и запустить" Clicked="OnGeminiSave" />
+                </VerticalStackLayout>
+            </Border>
+
+            <Border BackgroundColor="{StaticResource SurfaceColor}" Stroke="#23232F" StrokeThickness="1" Padding="16">
+                <Border.StrokeShape><RoundRectangle CornerRadius="18" /></Border.StrokeShape>
+                <VerticalStackLayout Spacing="8">
                     <Label Text="Улучшение старых треков" FontSize="17" FontAttributes="Bold" />
                     <Label FontSize="14" TextColor="{StaticResource MutedColor}" LineHeight="1.25"
                            Text="Тексты проверяются сами. Пересчёт звука (подпевки и чистая музыка) тяжёлый, около 8 минут на трек, поэтому запускается только по кнопке. Держите приложение открытым: экран не будет гаснуть." />

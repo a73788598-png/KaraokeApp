@@ -23,8 +23,29 @@ public partial class SettingsPage : ContentPage
     async void OnPlayback(object sender, EventArgs e) { Haptic.Tap(); await Shell.Current.GoToAsync("playback-settings"); }
     async void OnQuality(object sender, EventArgs e) { Haptic.Tap(); await Shell.Current.GoToAsync("quality"); }
 
+    void OnGeminiSave(object sender, EventArgs e)
+    {
+        Haptic.Tap();
+        var k = (GeminiKeyEntry.Text ?? "").Trim();
+        if (k.Length > 0) GeminiBack.Key = k;
+        GeminiKeyEntry.Text = "";
+        if (!GeminiBack.Enabled) { GeminiStatus.Text = "Вставьте ключ Gemini"; return; }
+        GeminiBack.StartAuto();
+        ShowMig();
+    }
+
+    void ShowGemini()
+    {
+        if (!GeminiBack.Enabled) { GeminiStatus.Text = "Ключ не задан"; GeminiKeyEntry.Placeholder = "Ключ Gemini (AIza…)"; return; }
+        GeminiKeyEntry.Placeholder = "Ключ сохранён — вставьте новый, чтобы заменить";
+        int todo = Library.Items.Count(x => x.HasLyrics && x.Mode == "neural" && GeminiBack.NeedsAnalysis(x));
+        string st = GeminiBack.Status;
+        GeminiStatus.Text = (string.IsNullOrEmpty(st) ? "Ключ сохранён" : st) + (todo > 0 ? $"\nОсталось треков: {todo}" : "");
+    }
+
     void ShowMig()
     {
+        ShowGemini();
         int split = Library.Items.Count(VocalSplit.NeedsUpdate);
         bool running = Migration.IsRunning;
         string text;

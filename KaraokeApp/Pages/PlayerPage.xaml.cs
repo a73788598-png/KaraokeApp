@@ -603,9 +603,16 @@ public partial class PlayerPage : ContentPage
         var marks = VocalTiming.ParseMarks(t.BackMarks);
         var (segs, state) = await Task.Run(() =>
         {
-            // Автоматика (скобки в тексте, сравнение дорожек) отключена: она путала строки и глушила не то.
-            // Подпевками считаются только строки, которые пользователь отметил сам.
-            var sg = VocalTiming.AllBackSegments(ls, w, marks, null, out var st, false);
+            // Подпевки: строки, которые назвал Gemini (если подключён ключ), плюс ручные отметки — они главнее.
+            // Автоматика по скобкам и по сравнению дорожек отключена: она путала строки.
+            bool[] auto = null;
+            if (t.AiBackDone && t.AiBackLines == ls.Count)
+            {
+                var ai = GeminiBack.Parse(t.AiBack);
+                auto = new bool[ls.Count];
+                foreach (var i in ai) if (i >= 0 && i < auto.Length) auto[i] = true;
+            }
+            var sg = VocalTiming.AllBackSegments(ls, w, marks, auto, out var st, false);
             return (sg, st);
         });
         if (t != track) return;
