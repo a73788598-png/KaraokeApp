@@ -9,6 +9,19 @@
         <VerticalStackLayout Spacing="4">
             <Label Text="Библиотека" Style="{StaticResource H1}" />
             <Label x:Name="CountLabel" Style="{StaticResource Sub}" />
+            <Border x:Name="LoginBanner" IsVisible="False" Margin="0,10,0,0" Padding="14"
+                    BackgroundColor="{StaticResource SurfaceColor}" Stroke="#4A3C8F" StrokeThickness="1">
+                <Border.StrokeShape><RoundRectangle CornerRadius="16" /></Border.StrokeShape>
+                <VerticalStackLayout Spacing="10">
+                    <Label FontSize="14" LineHeight="1.25"
+                           Text="Войдите в аккаунт KaraNova: так ваши треки, подпевки и тайминги не потеряются, а ещё можно делиться ими в общих чартах. Приложение работает и без входа." />
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                        <Button Text="Войти" Clicked="OnLoginBanner" HeightRequest="42" />
+                        <Button Grid.Column="1" Text="Позже" Clicked="OnLoginLater" HeightRequest="42"
+                                BackgroundColor="{StaticResource Surface2Color}" TextColor="{StaticResource TextColor}" />
+                    </Grid>
+                </VerticalStackLayout>
+            </Border>
         </VerticalStackLayout>
 
         <CollectionView Grid.Row="1" x:Name="Tracks" SelectionMode="None">
