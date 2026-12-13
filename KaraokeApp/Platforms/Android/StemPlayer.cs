@@ -203,7 +203,7 @@ public sealed class StemPlayer : IDisposable
             {
                 double t = (readFrame - frames / 2) / (double)Rate;
                 if (InBack(t)) { tLead = v1; tBack = v1; }   // подпевка: весь голос — громкостью подпевок
-                else { tLead = v0; tBack = v0; }             // основной голос: весь голос — громкостью основного
+                // вне подпевок дорожки играют каждая по своему ползунку: бэк-дорожка не глушится вместе с основным голосом
             }
             var a = MemoryMarshal.Cast<byte, short>(bytes[0].AsSpan(0, byteCount));
             var b = MemoryMarshal.Cast<byte, short>(bytes[1].AsSpan(0, byteCount));
