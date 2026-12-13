@@ -49,7 +49,8 @@
             <Border BackgroundColor="{StaticResource SurfaceColor}" Stroke="#23232F" StrokeThickness="1" Padding="16">
                 <Border.StrokeShape><RoundRectangle CornerRadius="18" /></Border.StrokeShape>
                 <VerticalStackLayout Spacing="6">
-                    <Label Text="О приложении" FontSize="17" FontAttributes="Bold" />
+                    <Image Source="karanova_logo.png" HeightRequest="84" WidthRequest="84" HorizontalOptions="Start" Margin="0,0,0,4" />
+                    <Label Text="KaraNova" FontSize="20" FontAttributes="Bold" />
                     <Label FontSize="14" TextColor="{StaticResource MutedColor}" Text="Разработчик — создатель мессенджера LocalEX" />
                     <Label Text="localexx.ru" FontSize="15" FontAttributes="Bold" TextColor="{StaticResource AccentColor}"
                            TextDecorations="Underline" Padding="0,6">

@@ -155,7 +155,7 @@ public static class VocalTiming
         return best;
     }
 
-    public const int RefineVersion = 2;
+    public const int RefineVersion = 3;
 
     static double Match(double[] on, IEnumerable<double> times)
     {
@@ -181,6 +181,21 @@ public static class VocalTiming
         if (lines.Count == 0 || on.Length < 3) return lines;
         var idx = Enumerable.Range(0, lines.Count).Where(i => !IsPause(lines[i].Text)).ToArray();
         if (idx.Length == 0) return lines;
+
+        // 0) большой сдвиг (до ±12 с): текст из базы может быть от другой версии песни (длиннее/короче вступление)
+        {
+            double z0 = Match(on, idx.Select(i => lines[i].Time));
+            double zb = z0, zo = 0;
+            for (int oi = -120; oi <= 120; oi++)
+            {
+                double off = oi * 0.1;
+                double sc = Match(on, idx.Select(i => lines[i].Time + off)) - 0.12 * Math.Abs(off);
+                if (sc > zb) { zb = sc; zo = off; }
+            }
+            // двигаем только при явном преимуществе — иначе песни с повторами «перескакивали» бы
+            if (Math.Abs(zo) > 0.6 && zb > z0 * 1.35 + 2.0)
+                lines = lines.Select(l => new LyricLine { Time = Math.Max(0, l.Time + zo), Text = l.Text }).ToList();
+        }
 
         // 1) общий сдвиг и темп
         double s0 = Match(on, idx.Select(i => lines[i].Time));

@@ -46,5 +46,6 @@ public static class Prefs
     }
 
     /// <summary>Лёгкая нейросетевая обработка: без отдельной сети для чистой музыки.</summary>
-    public static bool LightNeural => Quality == "mid";
+    /// <summary>Первый результат — быстро (две нейросети); «Высокое» потом доделывается фоном третьей.</summary>
+    public static bool LightNeural => Quality == "mid" || Quality == "high";
 }

@@ -171,6 +171,7 @@ public static class Separator
                 PlainLyrics = plain,
                 Mode = mode,
                 SplitVersion = VocalSplit.Version,
+                NeedsFull = mode == "neural" && Prefs.LightNeural,
                 Created = DateTime.Now
             };
             Library.Add(item);

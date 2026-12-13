@@ -55,12 +55,13 @@ public partial class ProcessingPage : ContentPage
         var title = string.IsNullOrWhiteSpace(job.Title) ? "Ваш трек" : job.Title;
         CoverLetter.Text = CoverPalette.Initial(title);
         Cover.BackgroundColor = CoverPalette.For(title + job.Artist);
-        ModeLabel.Text = neural ? "Режим: нейросеть · обычно 8–20 минут" : "Режим: быстрый · меньше минуты";
+        ModeLabel.Text = neural ? (Prefs.LightNeural ? "Режим: нейросеть · первый результат за 5–8 минут, затем доработка в фоне" : "Режим: нейросеть · обычно 8–20 минут") : "Режим: быстрый · меньше минуты";
         started_at = DateTime.Now;
         DeviceDisplay.Current.KeepScreenOn = true;
         BuildStages();
         SetProgress(0, 0);
 
+        Migration.Pause(true);
         cts = new CancellationTokenSource();
         _ = LoadCover(job, cts.Token);
         try
@@ -69,14 +70,17 @@ public partial class ProcessingPage : ContentPage
                 (stage, p) => MainThread.BeginInvokeOnMainThread(() => SetProgress(stage, p)), cts.Token);
             AppState.Job = null;
             AppState.Current = item;
+            Migration.Pause(false);
             await Shell.Current.GoToAsync("../player");
         }
         catch (OperationCanceledException)
         {
+            Migration.Pause(false);
             DeviceDisplay.Current.KeepScreenOn = false;
         }
         catch (Exception ex)
         {
+            Migration.Pause(false);
             DeviceDisplay.Current.KeepScreenOn = false;
             await DisplayAlert("Не удалось обработать трек", ex.Message, "OK");
             await Shell.Current.GoToAsync("..");
@@ -148,7 +152,7 @@ public partial class ProcessingPage : ContentPage
         else
         {
             double el = (DateTime.Now - started_at).TotalSeconds;
-            if (total < 0.03 || el < 5) return neural ? "Режим: нейросеть · обычно 8–20 минут" : "Режим: быстрый";
+            if (total < 0.03 || el < 5) return neural ? (Prefs.LightNeural ? "Режим: нейросеть · первый результат за 5–8 минут, затем доработка в фоне" : "Режим: нейросеть · обычно 8–20 минут") : "Режим: быстрый";
             eta = el / total * (1 - total);
         }
         if (eta < 60) return "Осталось меньше минуты";

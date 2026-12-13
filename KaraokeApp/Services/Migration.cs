@@ -13,6 +13,9 @@ public static class Migration
     static string currentId;
     static TaskCompletionSource currentDone;
 
+    static CancellationTokenSource cts = new();
+    static volatile bool paused;
+
     public static string Status = "";
     public static string LastError = "";
     public static bool IsRunning => running != null && !running.IsCompleted;
@@ -21,13 +24,30 @@ public static class Migration
     /// Без аргументов — лёгкая сверка текстов (при запуске). includeSplit — ещё и пересчёт звука нейросетями:
     /// тяжёлый, поэтому только по кнопке; идёт на всех ядрах, экран не гаснет.
     /// </summary>
-    public static void Start(bool includeSplit = false)
+    public static void Start(bool includeSplit = false, bool quiet = false)
     {
         lock (Gate)
         {
             if (running != null && !running.IsCompleted) return;
-            running = Task.Run(() => RunAsync(includeSplit));
+            running = Task.Run(() => RunAsync(includeSplit, quiet));
         }
+    }
+
+    /// <summary>
+    /// Тихое автообновление: при запуске и после каждого нового трека. Если выбрано «Высокое» — старые треки
+    /// фоном доделываются всеми нейросетями (на половине ядер, без блокировки экрана).
+    /// </summary>
+    public static void StartAuto()
+    {
+        Start(Prefs.Quality == "high", true);
+    }
+
+    /// <summary>Пока человек обрабатывает новый трек — фоновые задачи уступают процессор.</summary>
+    public static void Pause(bool on)
+    {
+        paused = on;
+        if (on) { try { cts.Cancel(); } catch { } }
+        else StartAuto();
     }
 
     static bool NeedsLight(TrackItem t) =>
@@ -48,17 +68,18 @@ public static class Migration
             return currentId == id && currentDone != null ? currentDone.Task : Task.CompletedTask;
     }
 
-    static async Task RunAsync(bool includeSplit)
+    static async Task RunAsync(bool includeSplit, bool quiet)
     {
-        if (includeSplit) MainThread.BeginInvokeOnMainThread(() => DeviceDisplay.Current.KeepScreenOn = true);
-        try { await RunLoop(includeSplit); }
+        if (quiet && includeSplit) await Task.Delay(TimeSpan.FromSeconds(10));
+        if (includeSplit && !quiet) MainThread.BeginInvokeOnMainThread(() => DeviceDisplay.Current.KeepScreenOn = true);
+        try { await RunLoop(includeSplit, quiet); }
         finally
         {
-            if (includeSplit) MainThread.BeginInvokeOnMainThread(() => DeviceDisplay.Current.KeepScreenOn = false);
+            if (includeSplit && !quiet) MainThread.BeginInvokeOnMainThread(() => DeviceDisplay.Current.KeepScreenOn = false);
         }
     }
 
-    static async Task RunLoop(bool includeSplit)
+    static async Task RunLoop(bool includeSplit, bool quiet)
     {
         // два прохода: трек, который сейчас играет, обновим, когда его перестанут слушать
         for (int pass = 0; pass < 20; pass++)
@@ -70,11 +91,15 @@ public static class Migration
             foreach (var t in todo)
             {
                 k++;
+                while (paused) await Task.Delay(2000);
                 if (Playback.Track?.Id == t.Id) { skipped = true; Status = $"«{t.Title}» сейчас открыт в плеере — обновлю, когда закроете"; continue; }
                 Status = $"Обновляю {k} из {todo.Count}: {t.Title}";
                 var done = new TaskCompletionSource();
                 lock (Gate) { currentId = t.Id; currentDone = done; }
-                try { await Task.Run(() => UpdateTrack(t, includeSplit)); }
+                if (cts.IsCancellationRequested) cts = new CancellationTokenSource();
+                var token = cts.Token;
+                try { await Task.Run(() => UpdateTrack(t, includeSplit, quiet, token)); }
+                catch (OperationCanceledException) { skipped = true; }
                 catch (Exception ex) { LastError = $"{t.Title}: {ex.GetType().Name}: {ex.Message}"; }
                 finally
                 {
@@ -87,7 +112,7 @@ public static class Migration
         }
     }
 
-    static async Task UpdateTrack(TrackItem t, bool includeSplit)
+    static async Task UpdateTrack(TrackItem t, bool includeSplit, bool quiet, CancellationToken ct)
     {
         // текст: есть ли в интернете оригинал с таймингами — тогда ставим его
         if (NeedsOriginal(t))
@@ -114,8 +139,8 @@ public static class Migration
 
         if (includeSplit && VocalSplit.NeedsUpdate(t))
         {
-            MdxSeparator.Background = false; // пользователь сам запустил — используем все ядра
-            try { VocalSplit.Update(t); }
+            MdxSeparator.Background = quiet; // тихий режим — половина ядер, по кнопке — все
+            try { VocalSplit.Update(t, ct); }
             finally { MdxSeparator.Background = false; }
         }
 

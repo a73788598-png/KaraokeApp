@@ -75,6 +75,8 @@ public class TrackItem
     public bool OriginalChecked { get; set; }
     /// <summary>Версия алгоритма деления голоса на основной и бэк.</summary>
     public int SplitVersion { get; set; }
+    /// <summary>Трек сделан облегчённо (быстрый первый результат) — фоном его можно «доделать» всеми нейросетями.</summary>
+    public bool NeedsFull { get; set; }
     [JsonIgnore] public string CoverFile
     {
         get

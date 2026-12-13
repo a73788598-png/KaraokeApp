@@ -12,7 +12,7 @@ public partial class App : Application
     protected override Window CreateWindow(IActivationState activationState)
     {
         // старые треки обновляются в фоне под новую версию (подпевки, подстройка текста)
-        KaraokeApp.Services.Migration.Start();
+        KaraokeApp.Services.Migration.StartAuto();
         return new Window(new AppShell());
     }
 }

@@ -16,7 +16,7 @@ public sealed class LyricsCanvas : GraphicsView, IDrawable
     const float LineH = 28f;      // высота одной визуальной строки
     const float Pad = 9f;         // отступ сверху и снизу строки текста
 
-    sealed class Seg { public string Text; public int Start; }
+    sealed class Seg { public string Text; public int Start; public float[] Pre; }
     sealed class Item { public List<Seg> Segs = new(); public float Y, H; public float Act; }
 
     List<LyricLine> lines = new();
@@ -79,6 +79,15 @@ public sealed class LyricsCanvas : GraphicsView, IDrawable
         timer.Start();
     }
 
+    /// <summary>Края прокрутки: первая строка по центру — выше нельзя, последняя по центру — ниже нельзя.</summary>
+    float Clamp(float v)
+    {
+        if (items.Count == 0 || H <= 0) return v;
+        float min = items[0].Y + items[0].H / 2 - H / 2;
+        float max = items[^1].Y + items[^1].H / 2 - H / 2;
+        return Math.Clamp(v, min, Math.Max(min, max));
+    }
+
     // ---------- касания: прокрутка пальцем и нажатие на строку ----------
 
     void OnStart(object s, TouchEventArgs e)
@@ -95,7 +104,7 @@ public sealed class LyricsCanvas : GraphicsView, IDrawable
         if (!dragging && Math.Abs(p.Y - touchStartY) > 10) dragging = true;
         if (dragging)
         {
-            scrollY = touchStartScroll - (p.Y - touchStartY);
+            scrollY = Clamp(touchStartScroll - (p.Y - touchStartY));
             manualUntil = sw.Elapsed.TotalSeconds + 3;
             settled = false;
         }
@@ -140,6 +149,12 @@ public sealed class LyricsCanvas : GraphicsView, IDrawable
                 pos += part.Length + 1;
             }
             it.Segs.Add(new Seg { Text = cur, Start = curStart });
+            foreach (var sg in it.Segs)
+            {
+                sg.Pre = new float[sg.Text.Length + 1];
+                for (int q = 1; q <= sg.Text.Length; q++)
+                    sg.Pre[q] = c.GetStringSize(sg.Text.Substring(0, q), font, FontSize).Width;
+            }
             it.H = Pad * 2 + it.Segs.Count * LineH;
             y += it.H + 2;
             items.Add(it);
@@ -170,12 +185,12 @@ public sealed class LyricsCanvas : GraphicsView, IDrawable
         double pos = playing ? samplePos + (now - sampleAt) : samplePos;
 
         int idx = -1;
-        for (int i = 0; i < lines.Count; i++) { if (lines[i].Time <= pos + 0.1) idx = i; else break; }
+        for (int i = 0; i < lines.Count; i++) { if (lines[i].Time <= pos + 0.25) idx = i; else break; }
         activeIdx = idx;
 
         // цель прокрутки: активная строка по центру
         int ti = Math.Max(0, idx);
-        float target = items[ti].Y + items[ti].H / 2 - H / 2;
+        float target = Clamp(items[ti].Y + items[ti].H / 2 - H / 2);
         if (!scrollInit) { scrollY = target; scrollInit = true; }
         if (now >= manualUntil && !touching)
         {
@@ -227,12 +242,8 @@ public sealed class LyricsCanvas : GraphicsView, IDrawable
                 {
                     double within = Math.Min(frac - seg.Start, seg.Text.Length);
                     int k = (int)Math.Floor(within);
-                    float x = k > 0 ? canvas.GetStringSize(seg.Text.Substring(0, k), font, FontSize).Width : 0;
-                    if (k < seg.Text.Length)
-                    {
-                        float cw = canvas.GetStringSize(seg.Text.Substring(0, k + 1), font, FontSize).Width - x;
-                        x += cw * (float)(within - k);
-                    }
+                    float x = seg.Pre[k];
+                    if (k < seg.Text.Length) x += (seg.Pre[k + 1] - x) * (float)(within - k);
                     // красная заливка спетой части
                     canvas.SaveState();
                     canvas.ClipRectangle(0, sy - 2, x, LineH + 4);
@@ -240,7 +251,7 @@ public sealed class LyricsCanvas : GraphicsView, IDrawable
                     canvas.DrawString(seg.Text, 0, sy, boxW, LineH, HorizontalAlignment.Left, VerticalAlignment.Center);
                     canvas.RestoreState();
                     // мягкий край: красное плавно «забирает» белые буквы
-                    float[] fade = { 0.6f, 0.38f, 0.2f, 0.08f };
+                    float[] fade = { 0.55f, 0.28f, 0.1f };
                     for (int f = 0; f < fade.Length; f++)
                     {
                         canvas.SaveState();

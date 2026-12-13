@@ -34,7 +34,7 @@ public static class VocalSplit
     public static float[] SplitLead(float[] vL, float[] vR, Action<double> progress, CancellationToken ct)
         => CenterSplit.Extract(vL, vR, 0, 22050, 1, progress, ct, lo: 0.05, hi: 0.45);
 
-    public static bool NeedsUpdate(TrackItem t) => t.Mode == "neural" && t.SplitVersion < Version;
+    public static bool NeedsUpdate(TrackItem t) => t.Mode == "neural" && (t.SplitVersion < Version || (t.NeedsFull && Prefs.Quality == "high"));
 
     /// <summary>
     /// Пересчитывает основной голос и подпевки для старого трека караоке-нейросетью.
@@ -82,6 +82,7 @@ public static class VocalSplit
         File.Move(musTmp, Library.MusicPath(t.Id), true);
 
         t.SplitVersion = Version;
+        t.NeedsFull = false;
         Library.Save();
     }
 
