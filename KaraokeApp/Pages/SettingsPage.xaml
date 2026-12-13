@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:c="clr-namespace:KaraokeApp.Controls"
+             x:Class="KaraokeApp.Pages.SettingsPage"
+             Title="Настройки">
+  <Grid RowDefinitions="*,Auto">
+    <ScrollView>
+        <VerticalStackLayout Padding="20,24,20,24" Spacing="20">
+            <VerticalStackLayout Spacing="4">
+                <Label Text="Настройки" Style="{StaticResource H1}" />
+                <Label Text="Как разделять голос и музыку" Style="{StaticResource Sub}" />
+            </VerticalStackLayout>
+
+            <Border x:Name="FastCard" BackgroundColor="{StaticResource SurfaceColor}" StrokeThickness="1.5" Padding="16">
+                <Border.StrokeShape><RoundRectangle CornerRadius="18" /></Border.StrokeShape>
+                <Border.GestureRecognizers><TapGestureRecognizer Tapped="OnFastTapped" /></Border.GestureRecognizers>
+                <VerticalStackLayout Spacing="6">
+                    <Label Text="Быстрый режим" FontSize="17" FontAttributes="Bold" />
+                    <Label FontSize="14" TextColor="{StaticResource MutedColor}" LineHeight="1.25"
+                           Text="Обработка за несколько секунд, без интернета. Убирает голос, который стоит по центру. Качество попроще, бэк-вокал отдельно не выделяется." />
+                </VerticalStackLayout>
+            </Border>
+
+            <Border x:Name="NeuralCard" BackgroundColor="{StaticResource SurfaceColor}" StrokeThickness="1.5" Padding="16">
+                <Border.StrokeShape><RoundRectangle CornerRadius="18" /></Border.StrokeShape>
+                <Border.GestureRecognizers><TapGestureRecognizer Tapped="OnNeuralTapped" /></Border.GestureRecognizers>
+                <VerticalStackLayout Spacing="10">
+                    <VerticalStackLayout Spacing="6">
+                        <Label Text="Нейросеть" FontSize="17" FontAttributes="Bold" />
+                        <Label FontSize="14" TextColor="{StaticResource MutedColor}" LineHeight="1.25"
+                               Text="Три нейросети: одна выделяет голос, вторая — чистую музыку, третья отделяет основной голос от подпевок. Работает прямо на телефоне, трек обычно обрабатывается 8–20 минут." />
+                    </VerticalStackLayout>
+                    <Label x:Name="ModelStatus" FontSize="13" TextColor="{StaticResource DimColor}" />
+                    <ProgressBar x:Name="ModelProgress" ProgressColor="{StaticResource AccentColor}" IsVisible="False" />
+                    <Button x:Name="DownloadButton" Text="Скачать нейросети (~183 МБ)" Clicked="OnDownload" />
+                </VerticalStackLayout>
+            </Border>
+
+            <Border BackgroundColor="{StaticResource SurfaceColor}" Stroke="#23232F" StrokeThickness="1" Padding="16">
+                <Border.StrokeShape><RoundRectangle CornerRadius="18" /></Border.StrokeShape>
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="Улучшение старых треков" FontSize="17" FontAttributes="Bold" />
+                    <Label FontSize="14" TextColor="{StaticResource MutedColor}" LineHeight="1.25"
+                           Text="Пересчёт подпевок и текста в уже готовых треках. Идёт, пока приложение открыто, ~5–7 минут на трек." />
+                    <Label x:Name="MigStatus" FontSize="13" TextColor="{StaticResource DimColor}" />
+                    <Button x:Name="MigButton" Text="Обновить сейчас" Clicked="OnMigrate" />
+                </VerticalStackLayout>
+            </Border>
+
+            <Border BackgroundColor="{StaticResource SurfaceColor}" Stroke="#23232F" StrokeThickness="1" Padding="16">
+                <Border.StrokeShape><RoundRectangle CornerRadius="18" /></Border.StrokeShape>
+                <VerticalStackLayout Spacing="6">
+                    <Label Text="О приложении" FontSize="17" FontAttributes="Bold" />
+                    <Label FontSize="14" TextColor="{StaticResource MutedColor}" Text="Разработчик — создатель мессенджера LocalEX" />
+                    <Label Text="localexx.ru" FontSize="15" FontAttributes="Bold" TextColor="{StaticResource AccentColor}"
+                           TextDecorations="Underline" Padding="0,6">
+                        <Label.GestureRecognizers><TapGestureRecognizer Tapped="OnSiteTapped" /></Label.GestureRecognizers>
+                    </Label>
+                    <Label x:Name="VersionLabel" FontSize="13" TextColor="{StaticResource MutedColor}" />
+                    <Label FontSize="12" TextColor="{StaticResource DimColor}" Text="© 2026–2027. Все права защищены." />
+                </VerticalStackLayout>
+            </Border>
+        </VerticalStackLayout>
+    </ScrollView>
+    <c:MiniPlayer Grid.Row="1" Margin="20,0" />
+  </Grid>
+</ContentPage>

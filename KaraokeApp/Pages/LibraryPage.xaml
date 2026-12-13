@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:m="clr-namespace:KaraokeApp.Models"
+             xmlns:c="clr-namespace:KaraokeApp.Controls"
+             x:Class="KaraokeApp.Pages.LibraryPage"
+             Title="Библиотека">
+    <Grid RowDefinitions="Auto,*,Auto" Padding="20,24,20,0" RowSpacing="20">
+        <VerticalStackLayout Spacing="4">
+            <Label Text="Библиотека" Style="{StaticResource H1}" />
+            <Label x:Name="CountLabel" Style="{StaticResource Sub}" />
+        </VerticalStackLayout>
+
+        <CollectionView Grid.Row="1" x:Name="Tracks" SelectionMode="None">
+            <CollectionView.ItemsLayout>
+                <GridItemsLayout Orientation="Vertical" Span="2" HorizontalItemSpacing="14" VerticalItemSpacing="18" />
+            </CollectionView.ItemsLayout>
+            <CollectionView.EmptyView>
+                <Label Text="Здесь появятся треки, которые вы обработали. Найдите песню во вкладке «Поиск»."
+                       FontSize="15" TextColor="{StaticResource MutedColor}" Margin="0,8,0,0" />
+            </CollectionView.EmptyView>
+            <CollectionView.ItemTemplate>
+                <DataTemplate x:DataType="m:TrackItem">
+                    <VerticalStackLayout Spacing="8">
+                        <VerticalStackLayout.GestureRecognizers><TapGestureRecognizer Tapped="OnTrackTapped" /></VerticalStackLayout.GestureRecognizers>
+                        <Border HeightRequest="160" StrokeThickness="0" BackgroundColor="{Binding CoverColor}">
+                            <Border.StrokeShape><RoundRectangle CornerRadius="18" /></Border.StrokeShape>
+                            <Grid>
+                                <Label Text="{Binding Initial}" FontSize="64" FontAttributes="Bold" TextColor="#0A0A0F"
+                                       HorizontalOptions="Center" VerticalOptions="Center" />
+                                <Image Source="{Binding CoverFile}" Aspect="AspectFill" />
+                                <Border BackgroundColor="#D90A0A0F" StrokeThickness="0" Padding="8,4" Margin="8"
+                                        HorizontalOptions="Start" VerticalOptions="End">
+                                    <Border.StrokeShape><RoundRectangle CornerRadius="8" /></Border.StrokeShape>
+                                    <Label Text="Минус готов" FontSize="11" FontAttributes="Bold" TextColor="#F4F4F8" />
+                                </Border>
+                            </Grid>
+                        </Border>
+                        <VerticalStackLayout Spacing="2">
+                            <Label Text="{Binding Title}" FontSize="15" FontAttributes="Bold" LineBreakMode="TailTruncation" />
+                            <Label Text="{Binding Artist}" FontSize="13" TextColor="{StaticResource MutedColor}" LineBreakMode="TailTruncation" />
+                        </VerticalStackLayout>
+                    </VerticalStackLayout>
+                </DataTemplate>
+            </CollectionView.ItemTemplate>
+        </CollectionView>
+        <c:MiniPlayer Grid.Row="2" />
+    </Grid>
+</ContentPage>

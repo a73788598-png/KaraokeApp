@@ -1,0 +1,351 @@
+using System.Runtime.InteropServices;
+using KaraokeApp.Models;
+
+namespace KaraokeApp.Services;
+
+/// <summary>
+/// Анализ дорожки вокала: где звучит голос и где начинаются фразы.
+/// На этом построены самоподстройка строк и пословная заливка текста.
+/// </summary>
+public static class VocalTiming
+{
+    public const double FrameSec = 0.02; // 20 мс
+    const int Win = 882;
+
+    public sealed class Voice
+    {
+        public float[] Env;
+        public float Thr;
+        public double[] Onsets;
+        public double Duration => Env.Length * FrameSec;
+    }
+
+    /// <summary>Пословная разметка одной строки.</summary>
+    public sealed class LineWords
+    {
+        public int[] CharStart, CharEnd;
+        public double[] Start, End;
+
+        /// <summary>Сколько символов строки уже спето к моменту pos.</summary>
+        public int CharsSung(double pos)
+        {
+            if (Start.Length == 0 || pos < Start[0]) return 0;
+            for (int k = 0; k < Start.Length; k++)
+            {
+                if (pos < Start[k]) return CharEnd[k - 1];
+                if (pos < End[k])
+                {
+                    double f = (pos - Start[k]) / Math.Max(0.01, End[k] - Start[k]);
+                    return CharStart[k] + (int)Math.Round((CharEnd[k] - CharStart[k]) * f);
+                }
+            }
+            return CharEnd[^1];
+        }
+    }
+
+    // ---------- огибающая голоса ----------
+
+    public static Voice Load(string trackId, CancellationToken ct = default)
+    {
+        float[] env;
+        var path = Library.EnvPath(trackId);
+        if (File.Exists(path))
+        {
+            env = MemoryMarshal.Cast<byte, float>(File.ReadAllBytes(path)).ToArray();
+        }
+        else
+        {
+            env = Compute(Library.LeadPath(trackId), Library.BackPath(trackId), ct);
+            try { File.WriteAllBytes(path, MemoryMarshal.AsBytes(env.AsSpan()).ToArray()); } catch { }
+        }
+
+        var sorted = env.Where(v => v > 0).OrderBy(v => v).ToArray();
+        float p90 = sorted.Length > 0 ? sorted[(int)(sorted.Length * 0.9)] : 0;
+        float thr = Math.Max(p90 * 0.18f, 0.003f);
+
+        // начала фраз: голос появился после паузы хотя бы 0,16 с (короткие провалы до 0,1 с не считаем паузой)
+        var onsets = new List<double>();
+        int silence = 1000, shortGap = 0;
+        bool voiced = false;
+        for (int i = 0; i < env.Length; i++)
+        {
+            bool v = env[i] > thr;
+            if (v)
+            {
+                if (!voiced && silence >= 8) onsets.Add(i * FrameSec);
+                voiced = true;
+                silence = 0;
+                shortGap = 0;
+            }
+            else
+            {
+                silence++;
+                shortGap++;
+                if (shortGap > 5) voiced = false;
+            }
+        }
+        return new Voice { Env = env, Thr = thr, Onsets = onsets.ToArray() };
+    }
+
+    static float[] Compute(string leadPath, string backPath, CancellationToken ct)
+    {
+        using var a = File.OpenRead(leadPath);
+        using var b = File.OpenRead(backPath);
+        int frames = (int)(Math.Min(a.Length, b.Length) / 4 / Win);
+        var env = new float[frames];
+        var ba = new byte[Win * 4];
+        var bb = new byte[Win * 4];
+        for (int f = 0; f < frames; f++)
+        {
+            if ((f & 511) == 0) ct.ThrowIfCancellationRequested();
+            a.ReadExactly(ba);
+            b.ReadExactly(bb);
+            var sa = MemoryMarshal.Cast<byte, short>(ba);
+            var sb = MemoryMarshal.Cast<byte, short>(bb);
+            double sum = 0;
+            for (int i = 0; i < Win; i++)
+            {
+                float m = (sa[2 * i] + sa[2 * i + 1] + sb[2 * i] + sb[2 * i + 1]) * (0.5f / 32768f);
+                sum += m * m;
+            }
+            env[f] = (float)Math.Sqrt(sum / Win);
+        }
+        var s = new float[frames];
+        for (int i = 0; i < frames; i++)
+        {
+            float acc = 0; int c = 0;
+            for (int k = -2; k <= 2; k++)
+            {
+                int j = i + k;
+                if (j >= 0 && j < frames) { acc += env[j]; c++; }
+            }
+            s[i] = acc / c;
+        }
+        return s;
+    }
+
+    // ---------- самоподстройка строк ----------
+
+    static bool IsPause(string text) => text.Trim() == "• • •";
+
+    static double Nearest(double[] onsets, double t)
+    {
+        int i = Array.BinarySearch(onsets, t);
+        if (i >= 0) return onsets[i];
+        i = ~i;
+        double best = double.MaxValue;
+        if (i < onsets.Length) best = onsets[i];
+        if (i > 0 && Math.Abs(onsets[i - 1] - t) < Math.Abs(best - t)) best = onsets[i - 1];
+        return best;
+    }
+
+    public const int RefineVersion = 2;
+
+    static double Match(double[] on, IEnumerable<double> times)
+    {
+        double sc = 0;
+        foreach (var p in times)
+        {
+            double d = (Nearest(on, p) - p) / 0.2;
+            sc += Math.Exp(-d * d);
+        }
+        return sc;
+    }
+
+    /// <summary>
+    /// Выравнивает время строк по реальному голосу в этом файле. Осторожно, чтобы не «перескочить» на строку:
+    /// 1) общий сдвиг (до ±1,5 с) и темп (±1,5 %) по всей песне — с штрафом за отклонение;
+    /// 2) поправка по кускам из 8 строк, каждый кусок может сдвинуться не больше чем на 0,6 с
+    ///    относительно предыдущего — так ловится постепенное отставание к концу трека;
+    /// 3) мелкая привязка строки к началу фразы в пределах 0,3 с, без накопления.
+    /// </summary>
+    public static List<LyricLine> Refine(List<LyricLine> lines, Voice voice)
+    {
+        var on = voice.Onsets;
+        if (lines.Count == 0 || on.Length < 3) return lines;
+        var idx = Enumerable.Range(0, lines.Count).Where(i => !IsPause(lines[i].Text)).ToArray();
+        if (idx.Length == 0) return lines;
+
+        // 1) общий сдвиг и темп
+        double s0 = Match(on, idx.Select(i => lines[i].Time));
+        double best = s0, bScale = 1, bOff = 0;
+        for (int si = -15; si <= 15; si++)
+        {
+            double scale = 1 + si * 0.001;
+            for (int oi = -30; oi <= 30; oi++)
+            {
+                double off = oi * 0.05;
+                double sc = Match(on, idx.Select(i => lines[i].Time * scale + off)) - 0.8 * Math.Abs(off) - 30 * Math.Abs(scale - 1);
+                if (sc > best) { best = sc; bScale = scale; bOff = off; }
+            }
+        }
+        if (best < s0 * 1.2 + 0.5) { bScale = 1; bOff = 0; }
+        var t1 = lines.Select(l => l.Time * bScale + bOff).ToArray();
+
+        // 2) кусками по 8 строк, следим за плавным уходом
+        const int W = 8;
+        var centers = new List<double>();
+        var offs = new List<double>();
+        double cur = 0;
+        for (int s = 0; s < idx.Length; s += W)
+        {
+            var seg = idx.Skip(s).Take(W).Select(i => t1[i]).ToArray();
+            double Score(double o) => Match(on, seg.Select(t => t + o)) - Math.Abs(o - cur);
+            double curScore = Score(cur), bestO = cur, bestS = curScore;
+            for (int k = -12; k <= 12; k++)
+            {
+                double o = cur + k * 0.05;
+                double sc = Score(o);
+                if (sc > bestS) { bestS = sc; bestO = o; }
+            }
+            if (bestS > curScore + 0.6) cur = bestO;
+            centers.Add(seg[Math.Min(seg.Length - 1, W / 2)]);
+            offs.Add(cur);
+        }
+
+        double OffsetAt(double t)
+        {
+            if (t <= centers[0]) return offs[0];
+            for (int k = 1; k < centers.Count; k++)
+                if (t <= centers[k])
+                {
+                    double f = (t - centers[k - 1]) / Math.Max(0.001, centers[k] - centers[k - 1]);
+                    return offs[k - 1] + (offs[k] - offs[k - 1]) * f;
+                }
+            return offs[^1];
+        }
+
+        // 3) мелкая привязка
+        var result = new List<LyricLine>(lines.Count);
+        double prev = -1;
+        for (int i = 0; i < lines.Count; i++)
+        {
+            double t = t1[i] + OffsetAt(t1[i]);
+            if (!IsPause(lines[i].Text))
+            {
+                double o = Nearest(on, t);
+                if (Math.Abs(o - t) < 0.3 && o > prev + 0.25) t = o;
+            }
+            if (t <= prev + 0.2) t = prev + 0.2;
+            t = Math.Clamp(t, 0, voice.Duration);
+            result.Add(new LyricLine { Time = Math.Max(0, t - 0.05), Text = lines[i].Text });
+            prev = t;
+        }
+        return result;
+    }
+
+    // ---------- подпевки по тексту: всё, что в скобках ----------
+
+    /// <summary>
+    /// Находит в тексте фрагменты в скобках — так обычно пишут подпевки: «(да)», «(эй)», «(кис-кис)».
+    /// По пословной разметке превращает их во временные участки.
+    /// </summary>
+    public static List<(double s, double e)> BackSegments(List<LyricLine> lines, List<LineWords> words)
+    {
+        var segs = new List<(double s, double e)>();
+        for (int li = 0; li < lines.Count && li < words.Count; li++)
+        {
+            var text = lines[li].Text;
+            var w = words[li];
+            int depth = 0, open = -1;
+            for (int i = 0; i < text.Length; i++)
+            {
+                char ch = text[i];
+                if (ch == '(' || ch == '[') { if (depth++ == 0) open = i; }
+                else if ((ch == ')' || ch == ']') && depth > 0 && --depth == 0)
+                {
+                    double s = double.MaxValue, e = double.MinValue;
+                    for (int k = 0; k < w.CharStart.Length; k++)
+                    {
+                        // слово пересекается со скобками
+                        if (w.CharEnd[k] > open && w.CharStart[k] < i + 1)
+                        {
+                            s = Math.Min(s, w.Start[k]);
+                            e = Math.Max(e, w.End[k]);
+                        }
+                    }
+                    if (s < e) segs.Add((Math.Max(0, s - 0.12), e + 0.2));
+                }
+            }
+        }
+        segs.Sort((a, b) => a.s.CompareTo(b.s));
+        // склеиваем пересекающиеся
+        var merged = new List<(double s, double e)>();
+        foreach (var sg in segs)
+        {
+            if (merged.Count > 0 && sg.s <= merged[^1].e) merged[^1] = (merged[^1].s, Math.Max(merged[^1].e, sg.e));
+            else merged.Add(sg);
+        }
+        return merged;
+    }
+
+    // ---------- слова внутри строки ----------
+
+    static double Syllables(string w)
+    {
+        int n = 0;
+        foreach (var c in w.ToLowerInvariant())
+            if ("аеёиоуыэюяaeiouy".IndexOf(c) >= 0) n++;
+        return Math.Max(1, n);
+    }
+
+    public static List<LineWords> Words(List<LyricLine> lines, Voice voice)
+    {
+        var all = new List<LineWords>(lines.Count);
+        for (int li = 0; li < lines.Count; li++)
+        {
+            var text = lines[li].Text;
+            var cs = new List<int>(); var ce = new List<int>();
+            int i = 0;
+            while (i < text.Length)
+            {
+                while (i < text.Length && char.IsWhiteSpace(text[i])) i++;
+                if (i >= text.Length) break;
+                int st = i;
+                while (i < text.Length && !char.IsWhiteSpace(text[i])) i++;
+                cs.Add(st); ce.Add(i);
+            }
+            int n = cs.Count;
+            var w = new double[n];
+            for (int k = 0; k < n; k++) w[k] = Syllables(text.Substring(cs[k], ce[k] - cs[k]));
+            double W = w.Sum();
+
+            double s = lines[li].Time;
+            double e = li + 1 < lines.Count ? lines[li + 1].Time : Math.Min(voice.Duration, s + 8);
+            e = Math.Min(e, s + 12);
+
+            var voicedT = new List<double>();
+            int f0 = Math.Max(0, (int)(s / FrameSec)), f1 = Math.Min(voice.Env.Length, (int)(e / FrameSec));
+            for (int f = f0; f < f1; f++)
+                if (voice.Env[f] > voice.Thr * 0.7f) voicedT.Add(f * FrameSec);
+
+            var start = new double[n]; var end = new double[n];
+            if (n > 0 && (voicedT.Count < 4 || IsPause(text)))
+            {
+                double dur = Math.Max(0.3, Math.Min(e - s, 0.28 * W + 0.4));
+                double acc = 0;
+                for (int k = 0; k < n; k++)
+                {
+                    start[k] = s + dur * acc / W;
+                    acc += w[k];
+                    end[k] = s + dur * acc / W;
+                }
+            }
+            else if (n > 0)
+            {
+                int V = voicedT.Count;
+                double acc = 0;
+                for (int k = 0; k < n; k++)
+                {
+                    int a = Math.Min(V - 1, (int)(V * acc / W));
+                    acc += w[k];
+                    int b = Math.Min(V - 1, Math.Max(a, (int)Math.Ceiling(V * acc / W) - 1));
+                    start[k] = voicedT[a];
+                    end[k] = voicedT[b] + FrameSec;
+                }
+            }
+            all.Add(new LineWords { CharStart = cs.ToArray(), CharEnd = ce.ToArray(), Start = start, End = end });
+        }
+        return all;
+    }
+}

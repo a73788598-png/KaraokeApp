@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<Shell xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+       xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+       xmlns:pages="clr-namespace:KaraokeApp.Pages"
+       x:Class="KaraokeApp.AppShell"
+       Shell.FlyoutBehavior="Disabled"
+       Shell.NavBarIsVisible="False"
+       Shell.BackgroundColor="#0A0A0F"
+       Shell.TabBarBackgroundColor="#0A0A0F"
+       Shell.TabBarForegroundColor="#FF3EA5"
+       Shell.TabBarTitleColor="#FF3EA5"
+       Shell.TabBarUnselectedColor="#8A8AA0">
+    <TabBar>
+        <ShellContent Title="Поиск" Icon="tab_search.png" Route="search"
+                      ContentTemplate="{DataTemplate pages:SearchPage}" />
+        <ShellContent Title="Библиотека" Icon="tab_library.png" Route="library"
+                      ContentTemplate="{DataTemplate pages:LibraryPage}" />
+        <ShellContent Title="Настройки" Icon="tab_settings.png" Route="settings"
+                      ContentTemplate="{DataTemplate pages:SettingsPage}" />
+    </TabBar>
+</Shell>

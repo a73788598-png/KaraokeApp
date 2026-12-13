@@ -1,0 +1,112 @@
+using System.Text.Json;
+using KaraokeApp.Audio;
+
+namespace KaraokeApp.Services;
+
+/// <summary>Что нового в каждой версии — показывается один раз после обновления.</summary>
+public static class Changelog
+{
+    public static readonly (string version, string[] items)[] All =
+    {
+        ("1.1.0", new[]
+        {
+            "Очередь: после трека сам включается следующий из «Скачанных»",
+            "Кнопки перемешивания, повтора (весь плейлист / один трек), предыдущий и следующий трек",
+            "Обратный отсчёт 3-2-1 перед началом пения",
+            "Три нейросети: голос, чистая музыка и подпевки отдельно — минус стал чище",
+            "Поиск: скачанные треки первыми, обложки, без повторов",
+            "Текст: вставленный текст сверяется с оригиналом в интернете",
+            "В настройках виден ход обновления старых треков",
+            "Самообновление приложения"
+        })
+    };
+
+    public static string[] For(string version) =>
+        All.FirstOrDefault(x => x.version == version).items ?? Array.Empty<string>();
+}
+
+/// <summary>Проверка новой версии на GitHub (раздел Releases) и установка APK.</summary>
+public static class Updater
+{
+    /// <summary>Репозиторий с релизами: владелец/название.</summary>
+    public const string Repo = "a73788598-png/KaraokeApp";
+
+    public sealed record Release(string Version, string Notes, string ApkUrl);
+
+    public static string CurrentVersion => AppInfo.Current.VersionString;
+
+    static HttpClient NewClient()
+    {
+        var http = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
+        http.DefaultRequestHeaders.UserAgent.ParseAdd("KaraokeApp");
+        return http;
+    }
+
+    /// <summary>Новая версия или null, если обновлений нет (или нет интернета).</summary>
+    public static async Task<Release> CheckAsync()
+    {
+        try
+        {
+            using var http = NewClient();
+            var json = await http.GetStringAsync($"https://api.github.com/repos/{Repo}/releases/latest");
+            using var doc = JsonDocument.Parse(json);
+            var root = doc.RootElement;
+            string tag = root.GetProperty("tag_name").GetString()?.TrimStart('v', 'V') ?? "";
+            if (!Version.TryParse(tag, out var latest) || !Version.TryParse(CurrentVersion, out var current)) return null;
+            if (latest <= current) return null;
+
+            string apk = null;
+            foreach (var a in root.GetProperty("assets").EnumerateArray())
+            {
+                var name = a.GetProperty("name").GetString() ?? "";
+                if (name.EndsWith(".apk", StringComparison.OrdinalIgnoreCase))
+                {
+                    apk = a.GetProperty("browser_download_url").GetString();
+                    break;
+                }
+            }
+            if (apk == null) return null;
+            string notes = root.TryGetProperty("body", out var b) ? b.GetString() ?? "" : "";
+            return new Release(tag, notes.Trim(), apk);
+        }
+        catch { return null; }
+    }
+
+    public static bool CanInstall => ApkInstaller.CanInstall;
+    public static void OpenInstallSettings() => ApkInstaller.OpenInstallSettings();
+
+    public static async Task DownloadAndInstallAsync(Release r, IProgress<double> progress)
+    {
+        var path = Path.Combine(FileSystem.CacheDirectory, "update.apk");
+        if (File.Exists(path)) File.Delete(path);
+        using var http = new HttpClient { Timeout = TimeSpan.FromMinutes(20) };
+        http.DefaultRequestHeaders.UserAgent.ParseAdd("KaraokeApp");
+        using var resp = await http.GetAsync(r.ApkUrl, HttpCompletionOption.ResponseHeadersRead);
+        resp.EnsureSuccessStatusCode();
+        long total = resp.Content.Headers.ContentLength ?? 0;
+        await using (var src = await resp.Content.ReadAsStreamAsync())
+        await using (var dst = File.Create(path))
+        {
+            var buf = new byte[1 << 16];
+            long done = 0; int n;
+            while ((n = await src.ReadAsync(buf)) > 0)
+            {
+                await dst.WriteAsync(buf.AsMemory(0, n));
+                done += n;
+                if (total > 0) progress?.Report(done / (double)total);
+            }
+        }
+        ApkInstaller.Install(path);
+    }
+
+    /// <summary>Экран «Что нового»: один раз после смены версии.</summary>
+    public static string[] TakeWhatsNew()
+    {
+        var current = CurrentVersion;
+        var last = Preferences.Get("last_version", null);
+        if (last == current) return null;
+        Preferences.Set("last_version", current);
+        var items = Changelog.For(current);
+        return items.Length == 0 ? null : items;
+    }
+}

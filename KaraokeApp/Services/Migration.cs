@@ -1,0 +1,132 @@
+using KaraokeApp.Models;
+
+namespace KaraokeApp.Services;
+
+/// <summary>
+/// Фоновое обновление уже обработанных треков после выхода новой версии:
+/// пересчёт подпевок и подстройки текста. Идёт при запуске приложения, никого не ждёт.
+/// </summary>
+public static class Migration
+{
+    static readonly object Gate = new();
+    static Task running;
+    static string currentId;
+    static TaskCompletionSource currentDone;
+
+    public static string Status = "";
+    public static string LastError = "";
+    public static bool IsRunning => running != null && !running.IsCompleted;
+
+    public static void Start()
+    {
+        lock (Gate)
+        {
+            if (running != null && !running.IsCompleted) return;
+            running = Task.Run(RunAsync);
+        }
+    }
+
+    static bool NeedsOriginal(TrackItem t) =>
+        !t.OriginalChecked && !t.ManualSync && t.LyricsSource != "lrclib";
+
+    public static bool Needs(TrackItem t) =>
+        NeedsOriginal(t) ||
+        VocalSplit.NeedsUpdate(t) ||
+        (t.HasLyrics && !t.ManualSync && t.RefineVersion < VocalTiming.RefineVersion);
+
+    /// <summary>Если этот трек сейчас обновляется — дождаться (обычно пара секунд).</summary>
+    public static Task WaitFor(string id)
+    {
+        lock (Gate)
+            return currentId == id && currentDone != null ? currentDone.Task : Task.CompletedTask;
+    }
+
+    static async Task RunAsync()
+    {
+        // два прохода: трек, который сейчас играет, обновим, когда его перестанут слушать
+        for (int pass = 0; pass < 20; pass++)
+        {
+            var todo = Library.Items.Where(Needs).ToList();
+            if (todo.Count == 0) { Status = "Все треки обновлены"; return; }
+            bool skipped = false;
+            int k = 0;
+            foreach (var t in todo)
+            {
+                k++;
+                if (Playback.Track?.Id == t.Id) { skipped = true; Status = $"«{t.Title}» сейчас открыт в плеере — обновлю, когда закроете"; continue; }
+                Status = $"Обновляю {k} из {todo.Count}: {t.Title}";
+                var done = new TaskCompletionSource();
+                lock (Gate) { currentId = t.Id; currentDone = done; }
+                try { await Task.Run(() => UpdateTrack(t)); }
+                catch (Exception ex) { LastError = $"{t.Title}: {ex.GetType().Name}: {ex.Message}"; }
+                finally
+                {
+                    lock (Gate) { currentId = null; currentDone = null; }
+                    done.TrySetResult();
+                }
+            }
+            if (!skipped) { Status = Library.Items.Any(Needs) ? "Не всё удалось обновить" : "Все треки обновлены"; return; }
+            await Task.Delay(TimeSpan.FromSeconds(30));
+        }
+    }
+
+    static async Task UpdateTrack(TrackItem t)
+    {
+        // текст: есть ли в интернете оригинал с таймингами — тогда ставим его
+        if (NeedsOriginal(t))
+        {
+            try
+            {
+                var user = LyricLine.ParseLrc(t.SyncedLyrics).Select(l => l.Text).Where(x => LyricsMatch.Norm(x).Length > 0).ToList();
+                if (user.Count == 0 && !string.IsNullOrWhiteSpace(t.PlainLyrics))
+                    user = t.PlainLyrics.Replace("\r", "").Split('\n').Where(x => LyricsMatch.Norm(x).Length > 0).ToList();
+                var original = await LyricsMatch.FindOriginalAsync(t, user);
+                if (original != null)
+                {
+                    t.SyncedLyrics = original;
+                    t.OriginalLyrics = original;
+                    t.LyricsSource = "lrclib";
+                    t.Refined = false;
+                    t.RefineVersion = 0;
+                }
+                t.OriginalChecked = true;
+                Library.Save();
+            }
+            catch { } // нет интернета — проверим в следующий раз
+        }
+
+        if (VocalSplit.NeedsUpdate(t))
+        {
+            MdxSeparator.Background = true;
+            try { VocalSplit.Update(t); }
+            finally { MdxSeparator.Background = false; }
+        }
+
+        if (t.HasLyrics && !t.ManualSync && t.RefineVersion < VocalTiming.RefineVersion)
+        {
+            string source = t.OriginalLyrics;
+            if (source == null && t.Refined && t.LyricsSource != "user")
+            {
+                // старая подстройка могла сдвинуть строки — берём исходные тайминги из базы,
+                // но только если это тот же самый текст (свой текст пользователя не трогаем)
+                try
+                {
+                    var found = await LrcLib.SearchAsync($"{t.Artist} {t.Title}".Trim());
+                    var cand = found.FirstOrDefault(r => r.HasSynced && Math.Abs(r.Duration - t.Duration) < 6)?.SyncedLyrics;
+                    if (cand != null && LyricsMatch.SameText(LyricLine.ParseLrc(t.SyncedLyrics), LyricLine.ParseLrc(cand)))
+                        source = cand;
+                }
+                catch { }
+            }
+            source ??= t.SyncedLyrics;
+
+            var voice = VocalTiming.Load(t.Id);
+            var refined = VocalTiming.Refine(LyricLine.ParseLrc(source), voice);
+            t.OriginalLyrics ??= source;
+            t.SyncedLyrics = Lrc.Build(refined);
+            t.Refined = true;
+            t.RefineVersion = VocalTiming.RefineVersion;
+            Library.Save();
+        }
+    }
+}

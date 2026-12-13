@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="KaraokeApp.Pages.LyricsPage"
+             Shell.TabBarIsVisible="False"
+             Shell.PresentationMode="ModalAnimated">
+    <Grid RowDefinitions="Auto,*" Padding="20,8,20,20" RowSpacing="12">
+        <Grid ColumnDefinitions="44,*,44">
+            <ImageButton Source="chevron_left.png" WidthRequest="44" HeightRequest="44" Padding="10"
+                         BackgroundColor="Transparent" Clicked="OnBack" SemanticProperties.Description="Назад" />
+            <Label Grid.Column="1" Text="ТЕКСТ ПЕСНИ" Style="{StaticResource Caps}" HorizontalOptions="Center" VerticalOptions="Center" />
+        </Grid>
+
+        <!-- Редактор -->
+        <Grid Grid.Row="1" x:Name="EditPanel" RowDefinitions="Auto,*,Auto" RowSpacing="12">
+            <Label x:Name="TrackLabel" FontSize="14" TextColor="{StaticResource MutedColor}" />
+            <Border Grid.Row="1" BackgroundColor="{StaticResource SurfaceColor}" Stroke="{StaticResource BorderColor}" StrokeThickness="1" Padding="12,4">
+                <Border.StrokeShape><RoundRectangle CornerRadius="14" /></Border.StrokeShape>
+                <Editor x:Name="TextEditor" Placeholder="Вставьте текст песни — каждая строка с новой строки"
+                        PlaceholderColor="{StaticResource DimColor}" TextColor="{StaticResource TextColor}"
+                        BackgroundColor="Transparent" FontSize="16" AutoSize="Disabled" />
+            </Border>
+            <VerticalStackLayout Grid.Row="2" Spacing="10">
+                <Button Text="Сохранить и синхронизировать" Clicked="OnAutoAlign" />
+                <Button Text="Отметить строки вручную (точнее)" Clicked="OnManualSync"
+                        BackgroundColor="{StaticResource Surface2Color}" TextColor="{StaticResource TextColor}" />
+                <Button Text="Найти готовый текст в интернете" Clicked="OnFindOnline"
+                        BackgroundColor="Transparent" TextColor="{StaticResource AccentColor}" />
+                <ActivityIndicator x:Name="Busy" IsVisible="False" IsRunning="False" />
+            </VerticalStackLayout>
+        </Grid>
+
+        <!-- Ручная синхронизация -->
+        <Grid Grid.Row="1" x:Name="SyncPanel" IsVisible="False" RowDefinitions="Auto,*,Auto" RowSpacing="16">
+            <VerticalStackLayout Spacing="6">
+                <Label Text="Нажимайте большую кнопку в тот момент, когда начинается строка." FontSize="14" TextColor="{StaticResource MutedColor}" />
+                <Label x:Name="SyncCounter" FontSize="13" TextColor="{StaticResource DimColor}" />
+            </VerticalStackLayout>
+            <VerticalStackLayout Grid.Row="1" VerticalOptions="Center" Spacing="18">
+                <Label x:Name="SyncPrev" FontSize="16" TextColor="{StaticResource DimColor}" HorizontalTextAlignment="Center" />
+                <Label x:Name="SyncCurrent" FontSize="26" FontAttributes="Bold" HorizontalTextAlignment="Center" />
+                <Label x:Name="SyncNext" FontSize="16" TextColor="{StaticResource DimColor}" HorizontalTextAlignment="Center" />
+                <Label x:Name="SyncTime" FontSize="13" TextColor="{StaticResource MutedColor}" HorizontalTextAlignment="Center" />
+            </VerticalStackLayout>
+            <VerticalStackLayout Grid.Row="2" Spacing="10">
+                <Button Text="Строка началась" Clicked="OnTap" HeightRequest="88" FontSize="20" CornerRadius="24" />
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                    <Button Text="Шаг назад" Clicked="OnUndo" BackgroundColor="{StaticResource Surface2Color}" TextColor="{StaticResource TextColor}" />
+                    <Button Grid.Column="1" Text="Отмена" Clicked="OnCancelSync" BackgroundColor="{StaticResource Surface2Color}" TextColor="{StaticResource TextColor}" />
+                </Grid>
+            </VerticalStackLayout>
+        </Grid>
+    </Grid>
+</ContentPage>

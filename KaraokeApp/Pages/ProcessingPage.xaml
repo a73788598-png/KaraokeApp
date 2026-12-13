@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="KaraokeApp.Pages.ProcessingPage"
+             Shell.TabBarIsVisible="False">
+    <ScrollView>
+        <VerticalStackLayout Padding="24,12,24,28" Spacing="22">
+            <Button Text="Отмена" Clicked="OnCancel" HorizontalOptions="Start"
+                    BackgroundColor="Transparent" TextColor="{StaticResource MutedColor}" FontAttributes="None" Padding="0" />
+
+            <Grid WidthRequest="232" HeightRequest="232" HorizontalOptions="Center">
+                <GraphicsView x:Name="Ring" WidthRequest="232" HeightRequest="232" />
+                <Border x:Name="Cover" WidthRequest="176" HeightRequest="176" StrokeThickness="0"
+                        HorizontalOptions="Center" VerticalOptions="Center">
+                    <Border.StrokeShape><Ellipse /></Border.StrokeShape>
+                    <Grid>
+                        <Label x:Name="CoverLetter" FontSize="72" FontAttributes="Bold" TextColor="#0A0A0F"
+                               HorizontalOptions="Center" VerticalOptions="Center" />
+                        <Image x:Name="CoverImage" Aspect="AspectFill" />
+                    </Grid>
+                </Border>
+            </Grid>
+
+            <VerticalStackLayout Spacing="8" HorizontalOptions="Center">
+                <Label Text="Разделяем вокал и музыку…" FontSize="20" FontAttributes="Bold" HorizontalTextAlignment="Center" />
+                <Label x:Name="SubLabel" FontSize="14" TextColor="{StaticResource MutedColor}" HorizontalTextAlignment="Center" />
+                <Label x:Name="ModeLabel" FontSize="12" TextColor="{StaticResource DimColor}" HorizontalTextAlignment="Center" />
+            </VerticalStackLayout>
+
+            <Border BackgroundColor="{StaticResource SurfaceColor}" Stroke="#23232F" StrokeThickness="1" Padding="16">
+                <Border.StrokeShape><RoundRectangle CornerRadius="18" /></Border.StrokeShape>
+                <VerticalStackLayout x:Name="Stages" Spacing="12" />
+            </Border>
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

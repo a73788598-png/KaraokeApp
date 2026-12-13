@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="KaraokeApp.Pages.TrackEditPage"
+             Shell.TabBarIsVisible="False"
+             Shell.PresentationMode="ModalAnimated">
+    <Grid RowDefinitions="Auto,*,Auto" Padding="20,8,20,20" RowSpacing="12">
+        <Grid ColumnDefinitions="44,*,44">
+            <ImageButton Source="chevron_left.png" WidthRequest="44" HeightRequest="44" Padding="10"
+                         BackgroundColor="Transparent" Clicked="OnBack" SemanticProperties.Description="Назад" />
+            <Label Grid.Column="1" Text="ИЗМЕНИТЬ ТРЕК" Style="{StaticResource Caps}" HorizontalOptions="Center" VerticalOptions="Center" />
+        </Grid>
+
+        <ScrollView Grid.Row="1">
+            <VerticalStackLayout Spacing="18">
+                <!-- Обложка -->
+                <Border x:Name="Cover" WidthRequest="200" HeightRequest="200" StrokeThickness="0" HorizontalOptions="Center" Margin="0,8,0,0">
+                    <Border.StrokeShape><RoundRectangle CornerRadius="22" /></Border.StrokeShape>
+                    <Grid>
+                        <Label x:Name="CoverLetter" FontSize="80" FontAttributes="Bold" TextColor="#0A0A0F"
+                               HorizontalOptions="Center" VerticalOptions="Center" />
+                        <Image x:Name="CoverImage" Aspect="AspectFill" />
+                    </Grid>
+                </Border>
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                    <Button Text="Из галереи" Clicked="OnPickCover"
+                            BackgroundColor="{StaticResource Surface2Color}" TextColor="{StaticResource TextColor}" />
+                    <Button Grid.Column="1" Text="Найти в интернете" Clicked="OnFindCover"
+                            BackgroundColor="{StaticResource Surface2Color}" TextColor="{StaticResource TextColor}" />
+                </Grid>
+                <ActivityIndicator x:Name="Busy" IsVisible="False" IsRunning="False" />
+
+                <!-- Название и исполнитель -->
+                <VerticalStackLayout Spacing="6">
+                    <Label Text="НАЗВАНИЕ" Style="{StaticResource Caps}" />
+                    <Border BackgroundColor="{StaticResource SurfaceColor}" Stroke="{StaticResource BorderColor}" StrokeThickness="1" Padding="14,0" HeightRequest="50">
+                        <Border.StrokeShape><RoundRectangle CornerRadius="14" /></Border.StrokeShape>
+                        <Entry x:Name="TitleEntry" Placeholder="Название песни" VerticalOptions="Center" />
+                    </Border>
+                </VerticalStackLayout>
+                <Button Text="⇅ Поменять название и исполнителя местами" Clicked="OnSwap" FontSize="13"
+                        BackgroundColor="Transparent" TextColor="{StaticResource MutedColor}" Padding="0" HeightRequest="36" />
+                <VerticalStackLayout Spacing="6">
+                    <Label Text="ИСПОЛНИТЕЛЬ" Style="{StaticResource Caps}" />
+                    <Border BackgroundColor="{StaticResource SurfaceColor}" Stroke="{StaticResource BorderColor}" StrokeThickness="1" Padding="14,0" HeightRequest="50">
+                        <Border.StrokeShape><RoundRectangle CornerRadius="14" /></Border.StrokeShape>
+                        <Entry x:Name="ArtistEntry" Placeholder="Исполнитель" VerticalOptions="Center" />
+                    </Border>
+                </VerticalStackLayout>
+
+                <Button x:Name="LyricsButton" Text="Добавить текст песни" Clicked="OnLyrics"
+                        BackgroundColor="Transparent" TextColor="{StaticResource AccentColor}" />
+            </VerticalStackLayout>
+        </ScrollView>
+
+        <Button Grid.Row="2" Text="Сохранить" Clicked="OnSave" HeightRequest="52" />
+    </Grid>
+</ContentPage>

@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<Application xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="KaraokeApp.App">
+    <Application.Resources>
+        <ResourceDictionary>
+            <Color x:Key="BgColor">#0A0A0F</Color>
+            <Color x:Key="SurfaceColor">#15151D</Color>
+            <Color x:Key="Surface2Color">#1E1E29</Color>
+            <Color x:Key="BorderColor">#2A2A38</Color>
+            <Color x:Key="TextColor">#F4F4F8</Color>
+            <Color x:Key="MutedColor">#9A9AB0</Color>
+            <Color x:Key="DimColor">#8A8AA0</Color>
+            <Color x:Key="AccentColor">#FF3EA5</Color>
+            <Color x:Key="AccentSoftColor">#33FF3EA5</Color>
+            <Color x:Key="CyanColor">#2DE2FF</Color>
+            <Color x:Key="LimeColor">#C6FF3D</Color>
+
+            <Style TargetType="ContentPage" ApplyToDerivedTypes="True">
+                <Setter Property="BackgroundColor" Value="{StaticResource BgColor}" />
+                <Setter Property="Shell.NavBarIsVisible" Value="False" />
+            </Style>
+            <Style TargetType="Label">
+                <Setter Property="TextColor" Value="{StaticResource TextColor}" />
+            </Style>
+            <Style x:Key="H1" TargetType="Label">
+                <Setter Property="FontSize" Value="30" />
+                <Setter Property="FontAttributes" Value="Bold" />
+                <Setter Property="TextColor" Value="{StaticResource TextColor}" />
+            </Style>
+            <Style x:Key="Sub" TargetType="Label">
+                <Setter Property="FontSize" Value="14" />
+                <Setter Property="TextColor" Value="{StaticResource MutedColor}" />
+            </Style>
+            <Style x:Key="Caps" TargetType="Label">
+                <Setter Property="FontSize" Value="12" />
+                <Setter Property="FontAttributes" Value="Bold" />
+                <Setter Property="CharacterSpacing" Value="1.2" />
+                <Setter Property="TextColor" Value="{StaticResource MutedColor}" />
+            </Style>
+            <Style TargetType="Entry">
+                <Setter Property="TextColor" Value="{StaticResource TextColor}" />
+                <Setter Property="PlaceholderColor" Value="{StaticResource DimColor}" />
+                <Setter Property="BackgroundColor" Value="Transparent" />
+                <Setter Property="FontSize" Value="16" />
+            </Style>
+            <Style TargetType="Slider">
+                <Setter Property="MinimumTrackColor" Value="{StaticResource AccentColor}" />
+                <Setter Property="MaximumTrackColor" Value="#33FFFFFF" />
+                <Setter Property="ThumbColor" Value="{StaticResource AccentColor}" />
+            </Style>
+            <Style TargetType="Button">
+                <Setter Property="TextColor" Value="#0A0A0F" />
+                <Setter Property="BackgroundColor" Value="{StaticResource AccentColor}" />
+                <Setter Property="FontAttributes" Value="Bold" />
+                <Setter Property="CornerRadius" Value="12" />
+                <Setter Property="MinimumHeightRequest" Value="44" />
+            </Style>
+            <Style TargetType="ActivityIndicator">
+                <Setter Property="Color" Value="{StaticResource AccentColor}" />
+            </Style>
+        </ResourceDictionary>
+    </Application.Resources>
+</Application>

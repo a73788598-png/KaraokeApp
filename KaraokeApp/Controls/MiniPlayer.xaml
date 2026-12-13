@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentView xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="KaraokeApp.Controls.MiniPlayer"
+             IsVisible="False">
+    <Border BackgroundColor="#1A1A24" StrokeThickness="0" Padding="8" Margin="0,6,0,8">
+        <Border.StrokeShape><RoundRectangle CornerRadius="14" /></Border.StrokeShape>
+        <Grid ColumnDefinitions="44,*,44,36" ColumnSpacing="10">
+            <Grid.GestureRecognizers><TapGestureRecognizer Tapped="OnOpen" /></Grid.GestureRecognizers>
+            <Border x:Name="Cover" WidthRequest="44" HeightRequest="44" StrokeThickness="0">
+                <Border.StrokeShape><RoundRectangle CornerRadius="9" /></Border.StrokeShape>
+                <Grid>
+                    <Label x:Name="CoverLetter" FontSize="20" FontAttributes="Bold" TextColor="#0A0A0F"
+                           HorizontalOptions="Center" VerticalOptions="Center" />
+                    <Image x:Name="CoverImage" Aspect="AspectFill" />
+                </Grid>
+            </Border>
+            <VerticalStackLayout Grid.Column="1" VerticalOptions="Center" Spacing="2">
+                <Label x:Name="TitleLabel" FontSize="14" FontAttributes="Bold" LineBreakMode="TailTruncation" />
+                <Label x:Name="SubLabel" FontSize="12" TextColor="#9A9AB0" LineBreakMode="TailTruncation" />
+            </VerticalStackLayout>
+            <ImageButton Grid.Column="2" x:Name="PlayButton" Source="pause_white.png" Padding="11" WidthRequest="44" HeightRequest="44"
+                         BackgroundColor="Transparent" Clicked="OnToggle" SemanticProperties.Description="Играть или пауза" />
+            <ImageButton Grid.Column="3" Source="close_icon.png" Padding="9" WidthRequest="36" HeightRequest="44"
+                         BackgroundColor="Transparent" Clicked="OnClose" SemanticProperties.Description="Остановить" />
+        </Grid>
+    </Border>
+</ContentView>

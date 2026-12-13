@@ -1,0 +1,141 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="KaraokeApp.Pages.PlayerPage"
+             Shell.TabBarIsVisible="False"
+             Shell.PresentationMode="ModalAnimated">
+    <Grid RowDefinitions="Auto,Auto,*,Auto,Auto,Auto,Auto" Padding="20,8,20,20" RowSpacing="14">
+
+        <!-- Верхняя панель -->
+        <Grid ColumnDefinitions="44,*,44,44">
+            <ImageButton Source="chevron_left.png" WidthRequest="44" HeightRequest="44" Padding="10"
+                         BackgroundColor="Transparent" Clicked="OnBack" SemanticProperties.Description="Назад" />
+            <Label Grid.Column="1" x:Name="ModeTitle" Text="КАРАОКЕ" Style="{StaticResource Caps}"
+                   HorizontalOptions="Center" VerticalOptions="Center" />
+            <ImageButton Grid.Column="2" Source="lyrics_icon.png" WidthRequest="44" HeightRequest="44" Padding="10"
+                         BackgroundColor="Transparent" Clicked="OnEditLyrics" SemanticProperties.Description="Текст песни" />
+            <ImageButton Grid.Column="3" Source="trash_icon.png" WidthRequest="44" HeightRequest="44" Padding="11"
+                         BackgroundColor="Transparent" Clicked="OnDelete" SemanticProperties.Description="Удалить трек" />
+        </Grid>
+
+        <!-- Трек -->
+        <Grid Grid.Row="1" ColumnDefinitions="68,*,44" ColumnSpacing="14">
+            <Grid.GestureRecognizers><TapGestureRecognizer Tapped="OnEditTrack" /></Grid.GestureRecognizers>
+            <Border x:Name="Cover" WidthRequest="68" HeightRequest="68" StrokeThickness="0">
+                <Border.StrokeShape><RoundRectangle CornerRadius="14" /></Border.StrokeShape>
+                <Grid>
+                    <Label x:Name="CoverLetter" FontSize="30" FontAttributes="Bold" TextColor="#0A0A0F"
+                           HorizontalOptions="Center" VerticalOptions="Center" />
+                    <Image x:Name="CoverImage" Aspect="AspectFill" />
+                </Grid>
+            </Border>
+            <VerticalStackLayout Grid.Column="1" VerticalOptions="Center" Spacing="4">
+                <Label x:Name="TitleLabel" FontSize="19" FontAttributes="Bold" LineBreakMode="TailTruncation" />
+                <Label x:Name="ArtistLabel" FontSize="14" TextColor="{StaticResource MutedColor}" LineBreakMode="TailTruncation" />
+            </VerticalStackLayout>
+            <ImageButton Grid.Column="2" Source="edit_icon.png" WidthRequest="44" HeightRequest="44" Padding="11"
+                         BackgroundColor="Transparent" Clicked="OnEditTrack" SemanticProperties.Description="Изменить название и обложку" />
+        </Grid>
+
+        <!-- Текст -->
+        <ScrollView Grid.Row="2" x:Name="LyricsScroll" VerticalScrollBarVisibility="Never">
+            <VerticalStackLayout x:Name="LyricsStack" Spacing="2" />
+        </ScrollView>
+
+        <!-- Обратный отсчёт до начала пения -->
+        <Label Grid.Row="2" x:Name="CountLabel" IsVisible="False" InputTransparent="True" FontSize="110" FontAttributes="Bold"
+               TextColor="{StaticResource AccentColor}" HorizontalOptions="Center" VerticalOptions="Center" Opacity="0.9" />
+
+        <!-- Прогресс -->
+        <VerticalStackLayout Grid.Row="3" Spacing="0">
+            <Slider x:Name="PosSlider" Minimum="0" Maximum="1"
+                    DragStarted="OnDragStarted" DragCompleted="OnDragCompleted" />
+            <Grid ColumnDefinitions="*,*" Padding="12,0">
+                <Label x:Name="TimeLabel" Text="0:00" FontSize="12" TextColor="{StaticResource MutedColor}" />
+                <Label Grid.Column="1" x:Name="DurLabel" Text="0:00" FontSize="12" TextColor="{StaticResource MutedColor}" HorizontalOptions="End" />
+            </Grid>
+        </VerticalStackLayout>
+
+        <!-- Кнопки -->
+        <HorizontalStackLayout Grid.Row="4" HorizontalOptions="Center" Spacing="40">
+            <ImageButton Source="back10.png" WidthRequest="48" HeightRequest="48" Padding="8" BackgroundColor="Transparent"
+                         VerticalOptions="Center" Clicked="OnBack10" SemanticProperties.Description="Назад на 10 секунд" />
+            <ImageButton x:Name="PlayButton" Source="pause_icon.png" WidthRequest="70" HeightRequest="70" Padding="20"
+                         CornerRadius="35" BackgroundColor="{StaticResource AccentColor}" Clicked="OnPlayPause"
+                         SemanticProperties.Description="Играть или пауза">
+                <ImageButton.Shadow>
+                    <Shadow Brush="#FF3EA5" Radius="24" Opacity="0.55" Offset="0,0" />
+                </ImageButton.Shadow>
+            </ImageButton>
+            <ImageButton Source="fwd10.png" WidthRequest="48" HeightRequest="48" Padding="8" BackgroundColor="Transparent"
+                         VerticalOptions="Center" Clicked="OnFwd10" SemanticProperties.Description="Вперёд на 10 секунд" />
+        </HorizontalStackLayout>
+
+        <!-- Очередь, перемешивание, повтор -->
+        <Grid Grid.Row="5" ColumnDefinitions="48,48,48,48,48" HorizontalOptions="Center" ColumnSpacing="14">
+            <ImageButton x:Name="ShuffleButton" Source="shuffle_off.png" WidthRequest="44" HeightRequest="44" Padding="10"
+                         BackgroundColor="Transparent" Clicked="OnShuffle" SemanticProperties.Description="Перемешать" />
+            <ImageButton Grid.Column="1" Source="prev_icon.png" WidthRequest="44" HeightRequest="44" Padding="10"
+                         BackgroundColor="Transparent" Clicked="OnPrev" SemanticProperties.Description="Предыдущий трек" />
+            <ImageButton Grid.Column="2" Source="queue_icon.png" WidthRequest="44" HeightRequest="44" Padding="10"
+                         BackgroundColor="Transparent" Clicked="OnQueue" SemanticProperties.Description="Очередь" />
+            <ImageButton Grid.Column="3" Source="next_icon.png" WidthRequest="44" HeightRequest="44" Padding="10"
+                         BackgroundColor="Transparent" Clicked="OnNext" SemanticProperties.Description="Следующий трек" />
+            <Grid Grid.Column="4" WidthRequest="44" HeightRequest="44">
+                <ImageButton x:Name="RepeatButton" Source="repeat_off.png" Padding="10" BackgroundColor="Transparent"
+                             Clicked="OnRepeat" SemanticProperties.Description="Повтор" />
+                <Label x:Name="RepeatOne" Text="1" IsVisible="False" InputTransparent="True" FontSize="11" FontAttributes="Bold"
+                       TextColor="{StaticResource AccentColor}" HorizontalOptions="Center" VerticalOptions="Center" />
+            </Grid>
+        </Grid>
+
+        <!-- Микшер -->
+        <Border Grid.Row="6" BackgroundColor="{StaticResource SurfaceColor}" Stroke="#23232F" StrokeThickness="1" Padding="14">
+            <Border.StrokeShape><RoundRectangle CornerRadius="20" /></Border.StrokeShape>
+            <VerticalStackLayout Spacing="10">
+                <Border BackgroundColor="{StaticResource BgColor}" StrokeThickness="0" Padding="4">
+                    <Border.StrokeShape><RoundRectangle CornerRadius="12" /></Border.StrokeShape>
+                    <Grid ColumnDefinitions="*,*,*" ColumnSpacing="4">
+                        <Button x:Name="ModeOriginal" Text="Оригинал" Clicked="OnModeOriginal" FontSize="13" HeightRequest="38" CornerRadius="9" Padding="0" />
+                        <Button Grid.Column="1" x:Name="ModeKaraoke" Text="Караоке" Clicked="OnModeKaraoke" FontSize="13" HeightRequest="38" CornerRadius="9" Padding="0" />
+                        <Button Grid.Column="2" x:Name="ModeVocal" Text="Только голос" Clicked="OnModeVocal" FontSize="13" HeightRequest="38" CornerRadius="9" Padding="0" />
+                    </Grid>
+                </Border>
+                <Grid ColumnDefinitions="128,*,40" RowDefinitions="34,34,34" ColumnSpacing="8">
+                    <Label Text="Основной вокал" FontSize="14" TextColor="#C8C8D6" VerticalOptions="Center" />
+                    <Slider Grid.Column="1" x:Name="LeadSlider" Minimum="0" Maximum="100" ValueChanged="OnVolumeChanged" VerticalOptions="Center" />
+                    <Label Grid.Column="2" x:Name="LeadValue" FontSize="13" TextColor="{StaticResource MutedColor}" HorizontalOptions="End" VerticalOptions="Center" />
+
+                    <Label Grid.Row="1" x:Name="BackLabel" Text="Подпевки" FontSize="14" TextColor="#C8C8D6" VerticalOptions="Center" />
+                    <Slider Grid.Row="1" Grid.Column="1" x:Name="BackSlider" Minimum="0" Maximum="100" ValueChanged="OnVolumeChanged"
+                            MinimumTrackColor="{StaticResource CyanColor}" ThumbColor="{StaticResource CyanColor}" VerticalOptions="Center" />
+                    <Label Grid.Row="1" Grid.Column="2" x:Name="BackValue" FontSize="13" TextColor="{StaticResource MutedColor}" HorizontalOptions="End" VerticalOptions="Center" />
+
+                    <Label Grid.Row="2" Text="Музыка" FontSize="14" TextColor="#C8C8D6" VerticalOptions="Center" />
+                    <Slider Grid.Row="2" Grid.Column="1" x:Name="MusicSlider" Minimum="0" Maximum="100" ValueChanged="OnVolumeChanged"
+                            MinimumTrackColor="{StaticResource LimeColor}" ThumbColor="{StaticResource LimeColor}" VerticalOptions="Center" />
+                    <Label Grid.Row="2" Grid.Column="2" x:Name="MusicValue" FontSize="13" TextColor="{StaticResource MutedColor}" HorizontalOptions="End" VerticalOptions="Center" />
+                </Grid>
+            </VerticalStackLayout>
+        </Border>
+
+        <!-- Очередь -->
+        <Grid x:Name="QueueOverlay" Grid.RowSpan="7" IsVisible="False" BackgroundColor="#B0000000"
+              Margin="-20,-8,-20,-20" RowDefinitions="*,Auto">
+            <BoxView Color="Transparent">
+                <BoxView.GestureRecognizers><TapGestureRecognizer Tapped="OnQueueClose" /></BoxView.GestureRecognizers>
+            </BoxView>
+            <Border Grid.Row="1" BackgroundColor="{StaticResource SurfaceColor}" StrokeThickness="0" Padding="20,16,20,24" HeightRequest="460">
+                <Border.StrokeShape><RoundRectangle CornerRadius="24,24,0,0" /></Border.StrokeShape>
+                <Grid RowDefinitions="Auto,*" RowSpacing="8">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <Label Text="Очередь" FontSize="20" FontAttributes="Bold" VerticalOptions="Center" />
+                        <Button Grid.Column="1" Text="Закрыть" Clicked="OnQueueClose" BackgroundColor="Transparent"
+                                TextColor="{StaticResource AccentColor}" />
+                    </Grid>
+                    <ScrollView Grid.Row="1"><VerticalStackLayout x:Name="QueueStack" Spacing="4" /></ScrollView>
+                </Grid>
+            </Border>
+        </Grid>
+    </Grid>
+</ContentPage>
