@@ -26,6 +26,8 @@
                         BackgroundColor="{StaticResource Surface2Color}" TextColor="{StaticResource TextColor}" />
                 <Button Text="Найти готовый текст в интернете" Clicked="OnFindOnline"
                         BackgroundColor="Transparent" TextColor="{StaticResource AccentColor}" />
+                <Button Text="Вытащить текст с помощью ИИ (Gemini, ~2 мин)" Clicked="OnTranscribe"
+                        BackgroundColor="Transparent" TextColor="{StaticResource AccentColor}" />
                 <ActivityIndicator x:Name="Busy" IsVisible="False" IsRunning="False" />
             </VerticalStackLayout>
         </Grid>

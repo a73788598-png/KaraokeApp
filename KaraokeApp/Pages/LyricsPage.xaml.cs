@@ -34,6 +34,7 @@ public partial class LyricsPage : ContentPage
     protected override void OnDisappearing()
     {
         base.OnDisappearing();
+        trCts?.Cancel();
         StopPlayer();
     }
 
@@ -126,6 +127,30 @@ public partial class LyricsPage : ContentPage
         catch (Exception ex)
         {
             await DisplayAlert("Ошибка поиска", ex.Message, "OK");
+        }
+        SetBusy(false);
+    }
+
+    CancellationTokenSource trCts;
+
+    async void OnTranscribe(object sender, EventArgs e)
+    {
+        if (!GeminiBack.Enabled) { await DisplayAlert("Gemini недоступен", "Нет связи с сервером Gemini.", "OK"); return; }
+        if (!string.IsNullOrWhiteSpace(TextEditor.Text) &&
+            !await DisplayAlert("Заменить текст?", "ИИ послушает трек (около 2 минут) и заменит текст в окне своим. Продолжить?", "Да", "Отмена")) return;
+        trCts?.Cancel();
+        trCts = new CancellationTokenSource();
+        SetBusy(true);
+        try
+        {
+            var text = await GeminiBack.TranscribeAsync(track, trCts.Token);
+            TextEditor.Text = text;
+            await DisplayAlert("Готово", "Текст вставлен. Проверьте его и нажмите «Сохранить и синхронизировать».", "OK");
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex)
+        {
+            await DisplayAlert("Не получилось", ex.Message, "OK");
         }
         SetBusy(false);
     }

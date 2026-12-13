@@ -137,6 +137,12 @@ public class LyricLine
             }
         }
         list.Sort((a, b) => a.Time.CompareTo(b.Time));
+        if (list.Count > 0)
+        {
+            // три точки в начале (вступление) и в конце (после последней строки)
+            if (list[0].Text != "• • •" && list[0].Time >= 4) list.Insert(0, new LyricLine { Time = 0, Text = "• • •" });
+            if (list[^1].Text != "• • •") list.Add(new LyricLine { Time = list[^1].Time + 6, Text = "• • •" });
+        }
         return list;
     }
 }

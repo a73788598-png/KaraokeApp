@@ -459,7 +459,7 @@ public static class VocalTiming
     public static bool LineIsBack(IEnumerable<(double s, double e)> segs, double a, double b)
     {
         double ov = Overlap(segs, a, b);
-        return ov >= 0.15 && ov >= Math.Min(0.6, 0.4 * (b - a));
+        return ov >= 0.15 && ov >= Math.Min(0.45, 0.4 * (b - a));
     }
 
     /// <summary>Сливает перекрывающиеся отрезки.</summary>

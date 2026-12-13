@@ -51,7 +51,9 @@ public partial class PlayerPage : ContentPage
         };
     }
 
-    bool opening;
+    bool opening, loadedEarly;
+    static string cacheId, cacheLrc;
+    static List<VocalTiming.LineWords> cacheWords;
 
     protected override async void OnAppearing()
     {
@@ -72,9 +74,10 @@ public partial class PlayerPage : ContentPage
             BigCoverImage.Source = t.CoverFile;
             BigCoverLetter.Text = t.Initial;
             BigCover.BackgroundColor = t.CoverColor;
+            LoadTrack(t);   // текст и обложка появляются сразу, пока открывается звук
+            loadedEarly = true;
             try
             {
-                // экран уже виден, тяжёлое открытие трека идёт в фоне
                 await Playback.OpenAsync(t);
             }
             catch (Exception ex)
@@ -85,7 +88,16 @@ public partial class PlayerPage : ContentPage
             }
             opening = false;
         }
-        LoadTrack(t);
+        if (loadedEarly)
+        {
+            loadedEarly = false;
+            if (player != null)
+            {
+                PosSlider.Maximum = Math.Max(1, player.Duration);
+                DurLabel.Text = CoverPalette.Time(player.Duration);
+            }
+        }
+        else LoadTrack(t);
 
         RestoreMixer();
         Playback.Changed -= OnPlaybackChanged;
@@ -521,6 +533,16 @@ public partial class PlayerPage : ContentPage
             source ??= t.SyncedLyrics;
             bool needRefine = !t.ManualSync && t.RefineVersion < VocalTiming.RefineVersion;
 
+            await Task.Delay(40);   // сначала экран рисуется, потом тяжёлый анализ
+            if (t != track) return;
+            if (!needRefine && cacheId == t.Id && cacheLrc == t.SyncedLyrics && cacheWords != null)
+            {
+                words = cacheWords;
+                Lyrics.SetWords(cacheWords);
+                await ApplyBackAsync(t, LyricLine.ParseLrc(t.SyncedLyrics), cacheWords);
+                return;
+            }
+
             var (refined, w) = await Task.Run(() =>
             {
                 var voice = VocalTiming.Load(t.Id);
@@ -539,6 +561,7 @@ public partial class PlayerPage : ContentPage
                 BuildLyrics();
             }
             words = w;
+            cacheId = t.Id; cacheLrc = t.SyncedLyrics; cacheWords = w;
             Lyrics.SetWords(w);
             // подпевки: всё, что в скобках, звучит как бэк-вокал
             await ApplyBackAsync(t, LyricLine.ParseLrc(t.SyncedLyrics), w);

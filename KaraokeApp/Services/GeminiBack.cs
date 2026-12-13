@@ -223,6 +223,38 @@ public static class GeminiBack
         return lines.Select((l, i) => new LyricLine { Time = tm[i], Text = l.Text }).ToList();
     }
 
+    /// <summary>Gemini слушает вокал и записывает текст песни (подпевки — в скобках).</summary>
+    public static async Task<string> TranscribeAsync(TrackItem t, CancellationToken ct)
+    {
+        var wav = await Task.Run(() => MakeVocalWav16k(t.Id, ct), ct);
+        double dur = (wav.Length - 44) / 32000.0;
+        string prompt =
+            $"Ты записываешь слова песни на слух. Дан звук вокала длиной {dur:0} секунд (основной голос и подпевки, без музыки). Название: «{t.Title}», исполнитель: {t.Artist}.\n" +
+            "Запиши ВЕСЬ текст песни от начала до конца на том языке, на котором поют, по одной фразе на строку, в порядке звучания. Повторы (припев) записывай каждый раз полностью. " +
+            "Подпевки, отклики и выкрики (например «да-да», «эй», «воу») пиши в круглых скобках в конце строки или отдельной строкой в скобках. Без таймкодов, без пояснений, не выдумывай слов, которых не слышишь. " +
+            "Ответь только JSON вида {\"lines\":[\"первая строка\",\"вторая строка\"]}.";
+        var body = new
+        {
+            contents = new[] { new { parts = new object[] {
+                new { text = prompt },
+                new { inline_data = new { mime_type = "audio/wav", data = Convert.ToBase64String(wav) } } } } },
+            generationConfig = new { responseMimeType = "application/json", temperature = 0 }
+        };
+        string text = await GenerateAsync(JsonSerializer.Serialize(body), ct);
+        var res = new List<string>();
+        using (var d = JsonDocument.Parse(text))
+        {
+            var arr = d.RootElement.ValueKind == JsonValueKind.Array ? d.RootElement : d.RootElement.GetProperty("lines");
+            foreach (var e in arr.EnumerateArray())
+            {
+                var s = e.ValueKind == JsonValueKind.String ? e.GetString() : (e.TryGetProperty("text", out var tx) ? tx.GetString() : null);
+                if (!string.IsNullOrWhiteSpace(s)) res.Add(s.Trim());
+            }
+        }
+        if (res.Count < 3) throw new Exception("Gemini не расслышал слов");
+        return string.Join("\n", res);
+    }
+
     /// <summary>Основной голос + подпевки, моно, 16 кГц: около 6 МБ на трек.</summary>
     static byte[] MakeVocalWav16k(string id, CancellationToken ct)
     {

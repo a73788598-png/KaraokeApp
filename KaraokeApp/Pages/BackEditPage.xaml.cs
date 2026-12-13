@@ -159,27 +159,10 @@ public partial class BackEditPage : ContentPage
         return VocalTiming.LineIsBack(segs, a, b);
     }
 
-    /// <summary>Фиолетовая полоса ровно там внутри строки, где звучит подпевка (по времени), а не вся строка.</summary>
-    Brush BackBrush(int i)
-    {
-        var (a, b) = VocalTiming.LineSpan(lines, i);
-        var clear = Color.FromArgb("#002A2350");
-        var vio = Color.FromArgb("#4A3C8F");
-        var stops = new GradientStopCollection();
-        double last = 0;
-        bool any = false;
-        foreach (var sg in segs.OrderBy(x => x.s))
-        {
-            double s0 = Math.Max(sg.s, a), e0 = Math.Min(sg.e, b);
-            if (e0 - s0 < 0.15) continue;
-            double f0 = Math.Clamp((s0 - a) / (b - a), last, 1), f1 = Math.Clamp((e0 - a) / (b - a), f0, 1);
-            stops.Add(new GradientStop(clear, (float)f0)); stops.Add(new GradientStop(vio, (float)f0));
-            stops.Add(new GradientStop(vio, (float)f1)); stops.Add(new GradientStop(clear, (float)f1));
-            last = f1; any = true;
-        }
-        if (!any) return new SolidColorBrush(Colors.Transparent);
-        return new LinearGradientBrush(stops, new Point(0, 0), new Point(1, 0));
-    }
+    /// <summary>Строка с подпевкой закрашивается целиком (как в плеере).</summary>
+    Brush BackBrush(int i) => LineInSeg(i)
+        ? new SolidColorBrush(Color.FromArgb("#4A3C8F"))
+        : new SolidColorBrush(Colors.Transparent);
 
     void StyleLines()
     {
