@@ -59,16 +59,81 @@ public static class Account
         var resp = await http.PostAsJsonAsync($"{Base}{method}?key={ApiKey}", new { email = mail.Trim(), password = pass, returnSecureToken = true });
         var raw = await resp.Content.ReadAsStringAsync();
         if (!resp.IsSuccessStatusCode) throw new Exception(Explain(raw));
+        ApplyAuth(raw, mail.Trim());
+    }
+
+    static void ApplyAuth(string raw, string fallbackEmail)
+    {
         using var d = JsonDocument.Parse(raw);
         var r = d.RootElement;
         loaded = true;
         idToken = r.GetProperty("idToken").GetString();
         refreshToken = r.GetProperty("refreshToken").GetString();
         uid = r.GetProperty("localId").GetString();
-        email = r.TryGetProperty("email", out var em) ? em.GetString() : mail.Trim();
+        email = r.TryGetProperty("email", out var em) ? em.GetString() : fallbackEmail;
         expires = DateTime.UtcNow.AddSeconds(double.Parse(r.GetProperty("expiresIn").GetString()) - 60);
         Save();
     }
+
+    // ----- вход через Google: окно браузера (OAuth + PKCE) → токен Google → вход в Firebase -----
+    const string GoogleClientId = "938391071985-tkfoaovd74hvapfe0kmfq0qu0t68f9an.apps.googleusercontent.com";
+    const string GoogleRedirect = "com.karaoke.app:/oauth2redirect";
+
+    public static async Task SignInWithGoogleAsync()
+    {
+        var rnd = System.Security.Cryptography.RandomNumberGenerator.GetBytes(48);
+        string verifier = B64Url(rnd);
+        string challenge = B64Url(System.Security.Cryptography.SHA256.HashData(Encoding.ASCII.GetBytes(verifier)));
+        string state = B64Url(System.Security.Cryptography.RandomNumberGenerator.GetBytes(16));
+        string url = "https://accounts.google.com/o/oauth2/v2/auth?client_id=" + GoogleClientId +
+            "&redirect_uri=" + Uri.EscapeDataString(GoogleRedirect) +
+            "&response_type=code&scope=" + Uri.EscapeDataString("openid email profile") +
+            "&code_challenge=" + challenge + "&code_challenge_method=S256&state=" + state;
+
+        WebAuthenticatorResult res;
+        try
+        {
+            res = await WebAuthenticator.Default.AuthenticateAsync(new WebAuthenticatorOptions
+            {
+                Url = new Uri(url),
+                CallbackUrl = new Uri(GoogleRedirect)
+            });
+        }
+        catch (TaskCanceledException) { throw new Exception("Вход через Google отменён."); }
+
+        if (!res.Properties.TryGetValue("code", out var code) || string.IsNullOrEmpty(code))
+        {
+            res.Properties.TryGetValue("error", out var err);
+            throw new Exception("Google не вернул код входа" + (err != null ? ": " + err : "."));
+        }
+        if (res.Properties.TryGetValue("state", out var st) && st != state) throw new Exception("Ответ Google не прошёл проверку.");
+
+        using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
+        var tok = await http.PostAsync("https://oauth2.googleapis.com/token", new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["client_id"] = GoogleClientId,
+            ["code"] = code,
+            ["code_verifier"] = verifier,
+            ["redirect_uri"] = GoogleRedirect,
+            ["grant_type"] = "authorization_code"
+        }));
+        var traw = await tok.Content.ReadAsStringAsync();
+        if (!tok.IsSuccessStatusCode) throw new Exception("Google отказал: " + traw);
+        string gid = JsonDocument.Parse(traw).RootElement.GetProperty("id_token").GetString();
+
+        var resp = await http.PostAsJsonAsync($"{Base}signInWithIdp?key={ApiKey}", new
+        {
+            postBody = "id_token=" + gid + "&providerId=google.com",
+            requestUri = "http://localhost",
+            returnIdpCredential = true,
+            returnSecureToken = true
+        });
+        var raw = await resp.Content.ReadAsStringAsync();
+        if (!resp.IsSuccessStatusCode) throw new Exception(Explain(raw));
+        ApplyAuth(raw, "");
+    }
+
+    static string B64Url(byte[] b) => Convert.ToBase64String(b).TrimEnd('=').Replace('+', '-').Replace('/', '_');
 
     public static async Task ResetPasswordAsync(string mail)
     {

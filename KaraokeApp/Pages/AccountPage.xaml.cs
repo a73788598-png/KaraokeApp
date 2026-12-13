@@ -17,6 +17,7 @@ public partial class AccountPage : ContentPage
         bool inn = Account.IsSignedIn;
         InPanel.IsVisible = inn;
         OutPanel.IsVisible = !inn;
+        HeadLabel.Text = inn ? "Ваш аккаунт" : "Вход в KaraNova";
         if (inn) WhoLabel.Text = Account.Email;
     }
 
@@ -42,6 +43,12 @@ public partial class AccountPage : ContentPage
             return false;
         }
         return true;
+    }
+
+    async void OnGoogle(object s, EventArgs e)
+    {
+        Haptic.Tap();
+        await Run(Account.SignInWithGoogleAsync);
     }
 
     async void OnSignIn(object s, EventArgs e) { Haptic.Tap(); if (Valid()) { await Run(() => Account.SignInAsync(EmailEntry.Text, PassEntry.Text)); PassEntry.Text = ""; } }
