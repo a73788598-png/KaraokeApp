@@ -178,7 +178,8 @@ public static class ModelManager
             Directory.CreateDirectory(Path.GetDirectoryName(path));
             var tmp = path + ".part";
             using var http = new HttpClient { Timeout = TimeSpan.FromMinutes(30) };
-            using var resp = await http.GetAsync(Base + FileName(k), HttpCompletionOption.ResponseHeadersRead, ct);
+            // запрос идёт в фоновом потоке: на главном Android запрещает работу с сетью
+            using var resp = await Task.Run(() => http.GetAsync(Base + FileName(k), HttpCompletionOption.ResponseHeadersRead, ct), ct);
             resp.EnsureSuccessStatusCode();
             long total = resp.Content.Headers.ContentLength ?? 60_000_000;
             await using (var src = await resp.Content.ReadAsStreamAsync(ct))

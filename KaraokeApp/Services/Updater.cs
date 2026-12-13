@@ -8,6 +8,10 @@ public static class Changelog
 {
     public static readonly (string version, string[] items)[] All =
     {
+        ("1.7.1", new[]
+        {
+            "Исправлена ошибка скачивания нейросетей и обновлений (запрет сети на главном потоке)"
+        }),
         ("1.7.0", new[]
         {
             "Музыка играет при выключенном экране и в фоне, управление в шторке уведомлений",
@@ -121,7 +125,7 @@ public static class Updater
         if (File.Exists(path)) File.Delete(path);
         using var http = new HttpClient { Timeout = TimeSpan.FromMinutes(20) };
         http.DefaultRequestHeaders.UserAgent.ParseAdd("KaraokeApp");
-        using var resp = await http.GetAsync(r.ApkUrl, HttpCompletionOption.ResponseHeadersRead);
+        using var resp = await Task.Run(() => http.GetAsync(r.ApkUrl, HttpCompletionOption.ResponseHeadersRead));
         resp.EnsureSuccessStatusCode();
         long total = resp.Content.Headers.ContentLength ?? 0;
         await using (var src = await resp.Content.ReadAsStreamAsync())
