@@ -654,7 +654,7 @@ public partial class PlayerPage : ContentPage
         backState = state;
         Lyrics.SetBackLines(state);
         Playback.SetBackSegments(t.Id, segs);
-        // Gemini (или ручная правка) сказал, что подпевок нет: бэк-дорожка молчит, иначе в ней слышен основной голос
+        // подпевок нет: бэк-дорожка идёт по ползунку основного голоса (в ней часть основного голоса)
         bool none = segs.Count == 0 && (t.BackTimes != null || (t.AiBackDone && t.AiBackLines == ls.Count));
         Playback.SetBackMuted(t.Id, none);
     }
@@ -680,7 +680,7 @@ public partial class PlayerPage : ContentPage
             if (words != null) await ApplyBackAsync(t, LyricLine.ParseLrc(t.SyncedLyrics), words);
             int n = GeminiBack.Parse(t.AiBack).Count;
             await DisplayAlert("Проверка подпевок", n == 0
-                ? "Подпевок в этом треке не найдено. Бэк-дорожка отключена, поёт только то, что вы услышите в режиме «Оригинал». Если подпевки всё-таки есть, отметьте их через карандашик → «Изменить подпевки»."
+                ? "Подпевок в этом треке не найдено. Остатки голоса в режиме караоке теперь не слышны. Если подпевки всё-таки есть, отметьте их через карандашик → «Изменить подпевки»."
                 : $"Найдено строк с подпевками: {n}. Если что-то не так, исправьте через карандашик → «Изменить подпевки».", "OK");
         }
         catch (OperationCanceledException) { }
