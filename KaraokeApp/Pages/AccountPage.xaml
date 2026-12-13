@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="KaraokeApp.Pages.AccountPage"
+             Shell.NavBarIsVisible="False">
+  <Grid RowDefinitions="Auto,*">
+    <Grid Padding="8,8,8,0" ColumnDefinitions="Auto,*">
+      <ImageButton Source="chevron_left.png" WidthRequest="44" HeightRequest="44" Padding="10"
+                   BackgroundColor="Transparent" Clicked="OnBack" />
+      <Label Grid.Column="1" Text="АККАУНТ" FontSize="13" FontAttributes="Bold" CharacterSpacing="1.5"
+             TextColor="{StaticResource MutedColor}" VerticalOptions="Center" HorizontalOptions="Center" Margin="0,0,44,0" />
+    </Grid>
+    <ScrollView Grid.Row="1">
+      <VerticalStackLayout Padding="20,16,20,24" Spacing="14">
+        <Label Text="Аккаунт KaraNova" Style="{StaticResource H1}" />
+        <Label FontSize="14" TextColor="{StaticResource MutedColor}" LineHeight="1.25"
+               Text="Аккаунт нужен, чтобы делиться треками в общих чартах и подтягивать чужие тексты и подпевки. Музыка с телефона никуда не отправляется." />
+
+        <VerticalStackLayout x:Name="OutPanel" Spacing="10">
+          <Entry x:Name="EmailEntry" Placeholder="Почта" Keyboard="Email" />
+          <Entry x:Name="PassEntry" Placeholder="Пароль (от 6 символов)" IsPassword="True" />
+          <Button Text="Войти" Clicked="OnSignIn" />
+          <Button Text="Создать аккаунт" Clicked="OnSignUp"
+                  BackgroundColor="{StaticResource Surface2Color}" TextColor="{StaticResource TextColor}" />
+          <Button Text="Забыли пароль?" Clicked="OnReset" BackgroundColor="Transparent" TextColor="{StaticResource AccentColor}" />
+        </VerticalStackLayout>
+
+        <VerticalStackLayout x:Name="InPanel" Spacing="10" IsVisible="False">
+          <Label x:Name="WhoLabel" FontSize="17" FontAttributes="Bold" />
+          <Label Text="Вы вошли в аккаунт." FontSize="14" TextColor="{StaticResource MutedColor}" />
+          <Button Text="Выйти" Clicked="OnSignOut"
+                  BackgroundColor="{StaticResource Surface2Color}" TextColor="{StaticResource TextColor}" />
+        </VerticalStackLayout>
+
+        <Label x:Name="Status" FontSize="13" TextColor="{StaticResource DimColor}" />
+        <ActivityIndicator x:Name="Busy" IsVisible="False" IsRunning="False" />
+      </VerticalStackLayout>
+    </ScrollView>
+  </Grid>
+</ContentPage>

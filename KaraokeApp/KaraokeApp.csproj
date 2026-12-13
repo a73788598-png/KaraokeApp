@@ -11,8 +11,8 @@
     <Nullable>disable</Nullable>
     <ApplicationTitle>KaraNova</ApplicationTitle>
     <ApplicationId>com.karaoke.app</ApplicationId>
-    <ApplicationDisplayVersion>2.0.0</ApplicationDisplayVersion>
-    <ApplicationVersion>31</ApplicationVersion>
+    <ApplicationDisplayVersion>2.0.1</ApplicationDisplayVersion>
+    <ApplicationVersion>32</ApplicationVersion>
     <SupportedOSPlatformVersion>24.0</SupportedOSPlatformVersion>
     <NoWarn>$(NoWarn);CA1416;XC0022;XC0025</NoWarn>
   </PropertyGroup>
