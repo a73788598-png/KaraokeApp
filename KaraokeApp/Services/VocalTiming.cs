@@ -27,6 +27,8 @@ public static class VocalTiming
         public double[] Start, End;
         /// <summary>Где в строке реально звучит голос (для подпевок в скобках).</summary>
         public double VoiceStart = -1, VoiceEnd = -1;
+        /// <summary>Начало «хвоста» после последней заметной паузы в строке и конец «головы» до первой (-1 — нет).</summary>
+        public double TailStart = -1, HeadEnd = -1;
 
         /// <summary>То же, но дробное: плавное продвижение внутри слова.</summary>
         public double CharsSungF(double pos)
@@ -310,16 +312,17 @@ public static class VocalTiming
                         string after = i + 1 < text.Length ? text.Substring(i + 1).Trim(' ', '.', ',', '!', '?', ';', '…', '-', '—') : "";
                         string inner = text.Substring(open + 1, i - open - 1);
                         double lo = s - 0.3, hi = e + 0.45;
+                        double dur = Math.Max(0.7, 0.4 * Syllables(inner) + 0.5);
                         if (after.Length == 0 && w.VoiceEnd > 0)
                         {
-                            double tail = Math.Max(0.8, 0.45 * Syllables(inner) + 0.6);
-                            hi = Math.Max(hi, w.VoiceEnd + 0.3);
-                            lo = Math.Min(lo, w.VoiceEnd - tail);
+                            // подпевка в конце строки: от самой заметной паузы перед хвостом (если есть), иначе по длине слова
+                            lo = w.TailStart > 0 && w.VoiceEnd - w.TailStart < 2.4 ? w.TailStart - 0.1 : w.VoiceEnd - dur;
+                            hi = w.VoiceEnd + 0.6;
                         }
-                        if (before.Length == 0 && w.VoiceStart >= 0)
+                        else if (before.Length == 0 && w.VoiceStart >= 0)
                         {
-                            lo = Math.Min(lo, w.VoiceStart - 0.15);
-                            hi = Math.Max(hi, w.VoiceStart + Math.Max(0.8, 0.45 * Syllables(inner) + 0.6));
+                            lo = w.VoiceStart - 0.15;
+                            hi = w.HeadEnd > 0 && w.HeadEnd - w.VoiceStart < 2.4 ? w.HeadEnd + 0.1 : w.VoiceStart + dur;
                         }
                         segs.Add((Math.Max(0, lo), hi));
                     }
@@ -488,8 +491,26 @@ public static class VocalTiming
                     end[k] = voicedT[b] + FrameSec;
                 }
             }
+            // «хвост» и «голова» строки: самые заметные паузы внутри голоса у краёв (там обычно подпевки в скобках)
+            double tailStart = -1, headEnd = -1;
+            if (voicedT.Count > 8)
+            {
+                double bestT = 0.12;
+                for (int k = voicedT.Count - 1; k > 0 && voicedT[^1] - voicedT[k - 1] < 2.4; k--)
+                {
+                    double gap = voicedT[k] - voicedT[k - 1];
+                    if (gap > bestT) { bestT = gap; tailStart = voicedT[k]; }
+                }
+                double bestH = 0.12;
+                for (int k = 1; k < voicedT.Count && voicedT[k] - voicedT[0] < 2.4; k++)
+                {
+                    double gap = voicedT[k] - voicedT[k - 1];
+                    if (gap > bestH) { bestH = gap; headEnd = voicedT[k - 1] + FrameSec; }
+                }
+            }
             all.Add(new LineWords
             {
+                TailStart = tailStart, HeadEnd = headEnd,
                 CharStart = cs.ToArray(), CharEnd = ce.ToArray(), Start = start, End = end,
                 VoiceStart = voicedT.Count > 0 ? voicedT[0] : -1,
                 VoiceEnd = voicedT.Count > 0 ? voicedT[^1] + FrameSec : -1
