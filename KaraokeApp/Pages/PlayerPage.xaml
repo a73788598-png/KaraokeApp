@@ -52,7 +52,7 @@
 
         <!-- Предупреждение про подпевки (пока не началась первая строка) -->
         <Border x:Name="BackNote" IsVisible="False" VerticalOptions="Start" Padding="14,10"
-                BackgroundColor="#14141C" Stroke="#23232F" StrokeThickness="1">
+                BackgroundColor="#14141C" Stroke="{StaticResource CardStrokeColor}" StrokeThickness="1">
             <Border.StrokeShape><RoundRectangle CornerRadius="14" /></Border.StrokeShape>
             <VerticalStackLayout Spacing="8">
                 <Label FontSize="13" TextColor="{StaticResource MutedColor}" LineHeight="1.2"
@@ -71,8 +71,8 @@
                TextColor="{StaticResource AccentColor}" HorizontalOptions="Center" VerticalOptions="Center" Opacity="0.9" />
         </Grid>
         <Border Grid.Row="2" x:Name="BigCover" IsVisible="False" StrokeThickness="0" HorizontalOptions="Fill" VerticalOptions="Center">
-            <Border.StrokeShape><RoundRectangle CornerRadius="24" /></Border.StrokeShape>
-            <Border.Shadow><Shadow Brush="#000000" Radius="26" Opacity="0.5" Offset="0,8" /></Border.Shadow>
+            <Border.StrokeShape><RoundRectangle CornerRadius="28" /></Border.StrokeShape>
+            <Border.Shadow><Shadow Brush="#FF2E93" Radius="34" Opacity="0.40" Offset="0,8" /></Border.Shadow>
             <Border.GestureRecognizers><TapGestureRecognizer Tapped="OnToggleView" /></Border.GestureRecognizers>
             <Grid>
                 <Label x:Name="BigCoverLetter" FontSize="110" FontAttributes="Bold" TextColor="#0A0A0F" HorizontalOptions="Center" VerticalOptions="Center" />
@@ -95,7 +95,7 @@
             <ImageButton Source="back10.png" WidthRequest="48" HeightRequest="48" Padding="8" BackgroundColor="Transparent"
                          VerticalOptions="Center" Clicked="OnBack10" SemanticProperties.Description="Назад на 10 секунд" />
             <ImageButton x:Name="PlayButton" Source="pause_icon.png" WidthRequest="70" HeightRequest="70" Padding="20"
-                         CornerRadius="35" BackgroundColor="{StaticResource AccentColor}" Clicked="OnPlayPause"
+                         CornerRadius="35" Background="{StaticResource NeonBrush}" Clicked="OnPlayPause"
                          SemanticProperties.Description="Играть или пауза">
                 <ImageButton.Shadow>
                     <Shadow Brush="#FF3EA5" Radius="24" Opacity="0.55" Offset="0,0" />
@@ -124,7 +124,7 @@
         </Grid>
 
         <!-- Микшер -->
-        <Border Grid.Row="6" BackgroundColor="{StaticResource SurfaceColor}" Stroke="#23232F" StrokeThickness="1" Padding="14">
+        <Border Grid.Row="6" BackgroundColor="{StaticResource SurfaceColor}" Stroke="{StaticResource CardStrokeColor}" StrokeThickness="1" Padding="14">
             <Border.StrokeShape><RoundRectangle CornerRadius="20" /></Border.StrokeShape>
             <VerticalStackLayout Spacing="10">
                 <Border BackgroundColor="{StaticResource BgColor}" StrokeThickness="0" Padding="4">
@@ -158,7 +158,7 @@
             <BoxView x:Name="QueueDim" Color="#B8000000" Opacity="0">
                 <BoxView.GestureRecognizers><TapGestureRecognizer Tapped="OnQueueClose" /></BoxView.GestureRecognizers>
             </BoxView>
-            <Border x:Name="QueuePanel" Grid.Row="1" BackgroundColor="#171722" Stroke="#2A2A3A" StrokeThickness="1"
+            <Border x:Name="QueuePanel" Grid.Row="1" BackgroundColor="#171722" Stroke="{StaticResource CardStrokeColor}" StrokeThickness="1"
                     Padding="18,10,18,22" HeightRequest="540" TranslationY="540">
                 <Border.StrokeShape><RoundRectangle CornerRadius="30,30,0,0" /></Border.StrokeShape>
                 <Border.Shadow><Shadow Brush="#000000" Radius="30" Opacity="0.6" Offset="0,-6" /></Border.Shadow>
@@ -184,7 +184,7 @@
             <BoxView x:Name="DevicesDim" Color="#B8000000" Opacity="0">
                 <BoxView.GestureRecognizers><TapGestureRecognizer Tapped="OnDevicesClose" /></BoxView.GestureRecognizers>
             </BoxView>
-            <Border x:Name="DevicesPanel" Grid.Row="1" BackgroundColor="#171722" Stroke="#2A2A3A" StrokeThickness="1"
+            <Border x:Name="DevicesPanel" Grid.Row="1" BackgroundColor="#171722" Stroke="{StaticResource CardStrokeColor}" StrokeThickness="1"
                     Padding="18,10,18,26" TranslationY="520">
                 <Border.StrokeShape><RoundRectangle CornerRadius="30,30,0,0" /></Border.StrokeShape>
                 <Border.Shadow><Shadow Brush="#000000" Radius="30" Opacity="0.6" Offset="0,-6" /></Border.Shadow>

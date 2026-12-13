@@ -7,10 +7,13 @@
              Title="Библиотека">
     <Grid RowDefinitions="Auto,*,Auto" Padding="20,24,20,0" RowSpacing="20">
         <VerticalStackLayout Spacing="4">
-            <Label Text="Библиотека" Style="{StaticResource H1}" />
+            <Grid ColumnDefinitions="*,Auto">
+                <Label Text="Библиотека" Style="{StaticResource H1}" VerticalOptions="Center" />
+                <c:AvatarButton Grid.Column="1" Size="42" />
+            </Grid>
             <Label x:Name="CountLabel" Style="{StaticResource Sub}" />
             <Border x:Name="LoginBanner" IsVisible="False" Margin="0,10,0,0" Padding="14"
-                    BackgroundColor="{StaticResource SurfaceColor}" Stroke="#4A3C8F" StrokeThickness="1">
+                    BackgroundColor="{StaticResource SurfaceColor}" Stroke="{StaticResource CardStrokeColor}" StrokeThickness="1">
                 <Border.StrokeShape><RoundRectangle CornerRadius="16" /></Border.StrokeShape>
                 <VerticalStackLayout Spacing="10">
                     <Label FontSize="14" LineHeight="1.25"
@@ -23,7 +26,7 @@
                 </VerticalStackLayout>
             </Border>
             <Border x:Name="BackupBanner" IsVisible="False" Margin="0,10,0,0" Padding="14"
-                    BackgroundColor="{StaticResource SurfaceColor}" Stroke="#4A3C8F" StrokeThickness="1">
+                    BackgroundColor="{StaticResource SurfaceColor}" Stroke="{StaticResource CardStrokeColor}" StrokeThickness="1">
                 <Border.StrokeShape><RoundRectangle CornerRadius="16" /></Border.StrokeShape>
                 <VerticalStackLayout Spacing="10">
                     <Label x:Name="BackupText" FontSize="14" LineHeight="1.25" />
@@ -49,12 +52,13 @@
                     <VerticalStackLayout Spacing="8">
                         <VerticalStackLayout.GestureRecognizers><TapGestureRecognizer Tapped="OnTrackTapped" /></VerticalStackLayout.GestureRecognizers>
                         <Border HeightRequest="160" StrokeThickness="0" BackgroundColor="{Binding CoverColor}">
-                            <Border.StrokeShape><RoundRectangle CornerRadius="18" /></Border.StrokeShape>
+                            <Border.StrokeShape><RoundRectangle CornerRadius="20" /></Border.StrokeShape>
+                            <Border.Shadow><Shadow Brush="#FF2E93" Radius="16" Opacity="0.22" Offset="0,4" /></Border.Shadow>
                             <Grid>
                                 <Label Text="{Binding Initial}" FontSize="64" FontAttributes="Bold" TextColor="#0A0A0F"
                                        HorizontalOptions="Center" VerticalOptions="Center" />
                                 <Image Source="{Binding CoverFile}" Aspect="AspectFill" />
-                                <Border BackgroundColor="#D90A0A0F" StrokeThickness="0" Padding="8,4" Margin="8"
+                                <Border Background="{StaticResource NeonBrush}" StrokeThickness="0" Padding="9,4" Margin="8"
                                         HorizontalOptions="Start" VerticalOptions="End">
                                     <Border.StrokeShape><RoundRectangle CornerRadius="8" /></Border.StrokeShape>
                                     <Label Text="Минус готов" FontSize="11" FontAttributes="Bold" TextColor="#F4F4F8" />

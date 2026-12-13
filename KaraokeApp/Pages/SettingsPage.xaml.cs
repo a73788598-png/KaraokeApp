@@ -15,8 +15,8 @@ public partial class SettingsPage : ContentPage
     {
         base.OnAppearing();
         VersionLabel.Text = "Версия " + Updater.CurrentVersion;
-        AccountStatus.Text = Account.IsSignedIn ? "Вы вошли как " + Account.Email : "Вход нужен для общих чартов.";
-        AccountButton.Text = Account.IsSignedIn ? "Управление аккаунтом" : "Войти или создать аккаунт";
+        ProfileName.Text = Account.IsSignedIn ? KaraokeApp.Controls.AvatarButton.NameFrom(Account.Email) : "Войти в KaraNova";
+        ProfileSub.Text = Account.IsSignedIn ? Account.Email + " · управление аккаунтом" : "Треки не потеряются, а чарты станут общими";
         BackupStatus.Text = CloudBackup.HasStores ? "Треки копируются на ваши диски: " + CloudBackup.Stores.Count + " шт. Файлы лежат только у вас, не на нашем сервере." : "Сохраняйте треки на свой Google Диск, чтобы не потерять их при смене телефона.";
         Refresh();
         ShowMig();

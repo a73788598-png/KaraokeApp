@@ -16,8 +16,19 @@
             <Color x:Key="CyanColor">#2DE2FF</Color>
             <Color x:Key="LimeColor">#C6FF3D</Color>
 
+            <Color x:Key="CardStrokeColor">#3A2A5C</Color>
+            <LinearGradientBrush x:Key="NeonBrush" StartPoint="0,0" EndPoint="1,1">
+                <GradientStop Color="#FF2E93" Offset="0" />
+                <GradientStop Color="#8A3FFC" Offset="1" />
+            </LinearGradientBrush>
+            <LinearGradientBrush x:Key="PageBackground" StartPoint="0,0" EndPoint="0,1">
+                <GradientStop Color="#0A0A0F" Offset="0" />
+                <GradientStop Color="#0E0A18" Offset="0.55" />
+                <GradientStop Color="#1B0B2E" Offset="1" />
+            </LinearGradientBrush>
+
             <Style TargetType="ContentPage" ApplyToDerivedTypes="True">
-                <Setter Property="BackgroundColor" Value="{StaticResource BgColor}" />
+                <Setter Property="Background" Value="{StaticResource PageBackground}" />
                 <Setter Property="Shell.NavBarIsVisible" Value="False" />
             </Style>
             <Style TargetType="Label">

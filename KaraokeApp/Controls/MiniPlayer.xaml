@@ -3,8 +3,9 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              x:Class="KaraokeApp.Controls.MiniPlayer"
              IsVisible="False">
-    <Border BackgroundColor="#1A1A24" StrokeThickness="0" Padding="8" Margin="0,6,0,8">
-        <Border.StrokeShape><RoundRectangle CornerRadius="14" /></Border.StrokeShape>
+    <Border BackgroundColor="#1A1424" Stroke="#3A2A5C" StrokeThickness="1" Padding="8" Margin="0,6,0,8">
+        <Border.StrokeShape><RoundRectangle CornerRadius="18" /></Border.StrokeShape>
+        <Border.Shadow><Shadow Brush="#8A3FFC" Radius="18" Opacity="0.35" Offset="0,0" /></Border.Shadow>
         <Grid ColumnDefinitions="44,*,44,36" ColumnSpacing="10">
             <Grid.GestureRecognizers><TapGestureRecognizer Tapped="OnOpen" /></Grid.GestureRecognizers>
             <Border x:Name="Cover" WidthRequest="44" HeightRequest="44" StrokeThickness="0">

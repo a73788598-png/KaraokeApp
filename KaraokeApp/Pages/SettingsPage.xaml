@@ -9,6 +9,23 @@
         <VerticalStackLayout Padding="20,24,20,24" Spacing="20">
             <Label Text="Настройки" Style="{StaticResource H1}" />
 
+            <Border Background="{StaticResource NeonBrush}" StrokeThickness="0" Padding="2">
+                <Border.StrokeShape><RoundRectangle CornerRadius="24" /></Border.StrokeShape>
+                <Border.Shadow><Shadow Brush="#FF2E93" Radius="22" Opacity="0.30" Offset="0,6" /></Border.Shadow>
+                <Border BackgroundColor="#14101F" StrokeThickness="0" Padding="16,14">
+                    <Border.StrokeShape><RoundRectangle CornerRadius="22" /></Border.StrokeShape>
+                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14">
+                        <Grid.GestureRecognizers><TapGestureRecognizer Tapped="OnAccount" /></Grid.GestureRecognizers>
+                        <c:AvatarButton Size="58" IsTappable="False" VerticalOptions="Center" HorizontalOptions="Start" />
+                        <VerticalStackLayout Grid.Column="1" VerticalOptions="Center" Spacing="3">
+                            <Label x:Name="ProfileName" FontSize="18" FontAttributes="Bold" LineBreakMode="TailTruncation" />
+                            <Label x:Name="ProfileSub" FontSize="13" TextColor="{StaticResource MutedColor}" LineBreakMode="TailTruncation" />
+                        </VerticalStackLayout>
+                        <Label Grid.Column="2" Text="›" FontSize="30" TextColor="{StaticResource AccentColor}" VerticalOptions="Center" />
+                    </Grid>
+                </Border>
+            </Border>
+
             <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
                 <Button Text="Воспроизведение"
                         ImageSource="icon_playback.png" ContentLayout="Left,8"
@@ -20,7 +37,7 @@
                         HeightRequest="60" FontSize="15" CornerRadius="16" Padding="10,0" />
             </Grid>
 
-            <Border x:Name="NeuralCard" BackgroundColor="{StaticResource SurfaceColor}" Stroke="#23232F" StrokeThickness="1" Padding="16">
+            <Border x:Name="NeuralCard" BackgroundColor="{StaticResource SurfaceColor}" Stroke="{StaticResource CardStrokeColor}" StrokeThickness="1" Padding="16">
                 <Border.StrokeShape><RoundRectangle CornerRadius="18" /></Border.StrokeShape>
                 <VerticalStackLayout Spacing="10">
                     <VerticalStackLayout Spacing="6">
@@ -35,16 +52,8 @@
                 </VerticalStackLayout>
             </Border>
 
-            <Border BackgroundColor="{StaticResource SurfaceColor}" Stroke="#23232F" StrokeThickness="1" Padding="16">
-                <Border.StrokeShape><RoundRectangle CornerRadius="18" /></Border.StrokeShape>
-                <VerticalStackLayout Spacing="8">
-                    <Label Text="Аккаунт KaraNova" FontSize="17" FontAttributes="Bold" />
-                    <Label x:Name="AccountStatus" FontSize="14" TextColor="{StaticResource MutedColor}" />
-                    <Button x:Name="AccountButton" Text="Войти или создать аккаунт" Clicked="OnAccount" />
-                </VerticalStackLayout>
-            </Border>
 
-            <Border BackgroundColor="{StaticResource SurfaceColor}" Stroke="#23232F" StrokeThickness="1" Padding="16">
+            <Border BackgroundColor="{StaticResource SurfaceColor}" Stroke="{StaticResource CardStrokeColor}" StrokeThickness="1" Padding="16">
                 <Border.StrokeShape><RoundRectangle CornerRadius="18" /></Border.StrokeShape>
                 <VerticalStackLayout Spacing="8">
                     <Label Text="Резервная копия" FontSize="17" FontAttributes="Bold" />
@@ -53,7 +62,7 @@
                 </VerticalStackLayout>
             </Border>
 
-            <Border BackgroundColor="{StaticResource SurfaceColor}" Stroke="#23232F" StrokeThickness="1" Padding="16">
+            <Border BackgroundColor="{StaticResource SurfaceColor}" Stroke="{StaticResource CardStrokeColor}" StrokeThickness="1" Padding="16">
                 <Border.StrokeShape><RoundRectangle CornerRadius="18" /></Border.StrokeShape>
                 <VerticalStackLayout Spacing="8">
                     <Label Text="Подпевки через Gemini" FontSize="17" FontAttributes="Bold" />
@@ -65,7 +74,7 @@
                 </VerticalStackLayout>
             </Border>
 
-            <Border BackgroundColor="{StaticResource SurfaceColor}" Stroke="#23232F" StrokeThickness="1" Padding="16">
+            <Border BackgroundColor="{StaticResource SurfaceColor}" Stroke="{StaticResource CardStrokeColor}" StrokeThickness="1" Padding="16">
                 <Border.StrokeShape><RoundRectangle CornerRadius="18" /></Border.StrokeShape>
                 <VerticalStackLayout Spacing="8">
                     <Label Text="Улучшение старых треков" FontSize="17" FontAttributes="Bold" />
@@ -76,7 +85,7 @@
                 </VerticalStackLayout>
             </Border>
 
-            <Border BackgroundColor="{StaticResource SurfaceColor}" Stroke="#23232F" StrokeThickness="1" Padding="16">
+            <Border BackgroundColor="{StaticResource SurfaceColor}" Stroke="{StaticResource CardStrokeColor}" StrokeThickness="1" Padding="16">
                 <Border.StrokeShape><RoundRectangle CornerRadius="18" /></Border.StrokeShape>
                 <VerticalStackLayout Spacing="6">
                     <Image Source="karanova_logo.png" HeightRequest="84" WidthRequest="84" HorizontalOptions="Start" Margin="0,0,0,4" />

@@ -9,12 +9,15 @@
     <Grid RowDefinitions="Auto,Auto,*,Auto" Padding="20,24,20,0" RowSpacing="14">
 
         <VerticalStackLayout Spacing="10">
-            <Label Text="Поиск" Style="{StaticResource H1}" />
+            <Grid ColumnDefinitions="*,Auto">
+                <Label Text="Поиск" Style="{StaticResource H1}" VerticalOptions="Center" />
+                <c:AvatarButton Grid.Column="1" Size="42" />
+            </Grid>
         </VerticalStackLayout>
 
-        <Border Grid.Row="1" BackgroundColor="{StaticResource SurfaceColor}" Stroke="{StaticResource BorderColor}"
-                StrokeThickness="1" Padding="14,0,4,0" HeightRequest="50">
-            <Border.StrokeShape><RoundRectangle CornerRadius="14" /></Border.StrokeShape>
+        <Border Grid.Row="1" BackgroundColor="{StaticResource SurfaceColor}" Stroke="{StaticResource CardStrokeColor}"
+                StrokeThickness="1" Padding="14,0,4,0" HeightRequest="52">
+            <Border.StrokeShape><RoundRectangle CornerRadius="26" /></Border.StrokeShape>
             <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
                 <Image Source="tab_search.png" WidthRequest="20" HeightRequest="20" Opacity="0.6" VerticalOptions="Center" />
                 <Entry x:Name="QueryEntry" Grid.Column="1" Placeholder="Название или исполнитель"

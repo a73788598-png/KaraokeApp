@@ -18,7 +18,13 @@ public partial class AccountPage : ContentPage
         InPanel.IsVisible = inn;
         OutPanel.IsVisible = !inn;
         HeadLabel.Text = inn ? "Ваш аккаунт" : "Вход в KaraNova";
-        if (inn) WhoLabel.Text = Account.Email;
+        TagLabel.IsVisible = !inn;
+        if (inn)
+        {
+            WhoLabel.Text = KaraokeApp.Controls.AvatarButton.NameFrom(Account.Email);
+            EmailLabel.Text = Account.Email;
+            MethodLabel.Text = "Сейчас вы входите по почте или через Google: " + Account.Email;
+        }
     }
 
     async Task Run(Func<Task> act, string ok = null)
@@ -62,5 +68,6 @@ public partial class AccountPage : ContentPage
     }
 
     void OnSignOut(object s, EventArgs e) { Haptic.Tap(); Account.SignOut(); Status.Text = "Вы вышли."; Show(); }
+    async void OnBackup(object s, EventArgs e) { Haptic.Tap(); await Shell.Current.GoToAsync("backup"); }
     async void OnBack(object s, EventArgs e) => await Shell.Current.GoToAsync("..");
 }
