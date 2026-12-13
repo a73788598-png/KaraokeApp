@@ -58,6 +58,96 @@ public static class LyricsAligner
             return result;
         }
 
+        // --- привязка строк к фразам голоса (динамическое программирование) ---
+        // Вместо деления «по слогам» на весь трек (ошибка копится, и текст уезжает на строку),
+        // ищем такую разбивку голоса на N фраз, где длина каждой ближе всего к числу слогов строки,
+        // а границы тянутся к настоящим паузам и вдохам.
+        var units = new List<(int s, int e, double gap)>();   // gap — пауза перед участком, сек
+        {
+            int lastEnd = -1;
+            foreach (var sg in segs.Where(x => x.e - x.s >= 2))
+            {
+                // сливаем совсем короткие провалы (< 0,15 c)
+                if (units.Count > 0 && sg.s - units[^1].e < 3) { var u = units[^1]; units[^1] = (u.s, sg.e, u.gap); lastEnd = sg.e; continue; }
+                units.Add((sg.s, sg.e, lastEnd < 0 ? 5 : (sg.s - lastEnd) * FrameSec));
+                lastEnd = sg.e;
+            }
+            // длинные участки без пауз (быстрый речитатив) режем по самым тихим местам
+            for (int pass = 0; pass < 6; pass++)
+            {
+                bool any = false;
+                for (int u = 0; u < units.Count; u++)
+                {
+                    var (us, ue, ug) = units[u];
+                    if ((ue - us) * FrameSec <= 2.4) continue;
+                    int lo = us + (int)(0.7 / FrameSec), hi = ue - (int)(0.7 / FrameSec);
+                    if (hi <= lo) continue;
+                    int m = lo;
+                    for (int f = lo; f < hi; f++) if (env[f] < env[m]) m = f;
+                    units[u] = (us, m, ug);
+                    units.Insert(u + 1, (m, ue, 0));
+                    any = true; u++;
+                }
+                if (!any) break;
+            }
+        }
+        int M = units.Count, N = lines.Count;
+        var cs = new double[M + 1];                              // накопленное «звучащее» время
+        for (int k = 0; k < M; k++) cs[k + 1] = cs[k] + (units[k].e - units[k].s) * FrameSec;
+        double voiced = cs[M];
+
+        if (M >= N && voiced > 1)
+        {
+            double sec = voiced / totalW;                        // секунд голоса на слог
+            const int MaxU = 14;
+            double skipPen = 0.6;                                // штраф за секунду неиспользованного голоса
+            var f = new double[N + 1, M + 1];
+            var from = new int[N + 1, M + 1];
+            for (int i = 0; i <= N; i++) for (int k = 0; k <= M; k++) f[i, k] = double.MaxValue / 4;
+            for (int k = 0; k <= M; k++) f[0, k] = skipPen * cs[k];
+            for (int i = 1; i <= N; i++)
+            {
+                double expect = sec * weights[i - 1] + 0.25;
+                for (int k = i; k <= M; k++)
+                {
+                    for (int j = k - 1; j >= Math.Max(i - 1, k - MaxU); j--)
+                    {
+                        if (f[i - 1, j] > 1e17) continue;
+                        double d = cs[k] - cs[j] + 0.25;
+                        double r = Math.Log(d / expect);
+                        double cost = r * r;
+                        // начало строки на настоящей паузе — хорошо
+                        double g = Math.Min(units[j].gap, 0.8) / 0.8;
+                        cost -= 0.7 * g;
+                        double v = f[i - 1, j] + cost;
+                        if (v < f[i, k]) { f[i, k] = v; from[i, k] = j; }
+                    }
+                }
+            }
+            double bestV = double.MaxValue; int bestK = -1;
+            for (int k = N; k <= M; k++)
+            {
+                double v = f[N, k] + skipPen * (voiced - cs[k]);
+                if (v < bestV) { bestV = v; bestK = k; }
+            }
+            if (bestK > 0)
+            {
+                var startUnit = new int[N];
+                int kk = bestK;
+                for (int i = N; i >= 1; i--) { int j = from[i, kk]; startUnit[i - 1] = j; kk = j; }
+                double pv = -1;
+                for (int i = 0; i < N; i++)
+                {
+                    double t = units[startUnit[i]].s * FrameSec;
+                    if (t <= pv + 0.3) t = pv + 0.3;
+                    result.Add(new LyricLine { Time = Math.Max(0, t - 0.1), Text = lines[i] });
+                    pv = t;
+                }
+                return result;
+            }
+        }
+
+        // запасной вариант: участков меньше, чем строк — делим по слогам
         double voicedTotal = merged.Sum(sg => (double)(sg.e - sg.s));
         var onsets = merged.Select(sg => sg.s * FrameSec).ToList();
 
@@ -76,8 +166,6 @@ public static class LyricsAligner
         for (int i = 0; i < lines.Count; i++)
         {
             double t = VoicedToReal(voicedTotal * cum / totalW);
-
-            // притягиваем к ближайшему началу фразы (вдохи между строками)
             double best = t, bestDist = double.MaxValue;
             foreach (var o in onsets)
             {
