@@ -56,6 +56,7 @@ async function cover(req, env, url) {
   if (!title) return json({ error: "no title" }, 400);
 
   const token = await spotifyToken(env);
+  const seen = [];
   const queries = [`track:${title} artist:${artist}`.trim(), `${artist} ${title}`.trim()];
   for (const q of queries) {
     const r = await fetch("https://api.spotify.com/v1/search?type=track&limit=10&q=" + encodeURIComponent(q), {
@@ -65,13 +66,14 @@ async function cover(req, env, url) {
     const j = await r.json();
     for (const t of (j.tracks?.items || [])) {
       const names = (t.artists || []).map(a => a.name);
+      if (seen.length < 8) seen.push(t.name + " — " + names.join(", "));
       if (!sameTitle(t.name, title) || !artistMatch(artist, names)) continue;
       const img = (t.album?.images || [])[0];
       if (!img) continue;
       return json({ url: img.url, title: t.name, artist: names.join(", "), album: t.album?.name || "" });
     }
   }
-  return json({ found: false }, 404);
+  return json({ found: false, seen }, 404);
 }
 
 function json(o, status = 200) {
