@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:c="clr-namespace:KaraokeApp.Controls"
              x:Class="KaraokeApp.Pages.PlayerPage"
              Shell.TabBarIsVisible="False"
              Shell.PresentationMode="ModalAnimated">
@@ -41,6 +42,7 @@
         <ScrollView Grid.Row="2" x:Name="LyricsScroll" VerticalScrollBarVisibility="Never">
             <VerticalStackLayout x:Name="LyricsStack" Spacing="2" />
         </ScrollView>
+        <c:LyricsCanvas Grid.Row="2" x:Name="Lyrics" IsVisible="False" />
 
         <!-- Предупреждение про подпевки (пока не началась первая строка) -->
         <Border Grid.Row="2" x:Name="BackNote" IsVisible="False" VerticalOptions="Start" Padding="14,10"

@@ -9,6 +9,8 @@ namespace KaraokeApp.Services;
 /// </summary>
 public static class Separator
 {
+    static string Fmt(System.Diagnostics.Stopwatch w) => $"{(int)w.Elapsed.TotalMinutes}:{w.Elapsed.Seconds:00}";
+
     public static async Task<TrackItem> RunAsync(ProcessingJob job, string mode,
         Action<int, double> report, CancellationToken ct)
     {
@@ -35,8 +37,12 @@ public static class Separator
             {
                 // 1. Две нейросети: одна выделяет вокал, другая — чистую музыку; результаты усредняем
                 bool light = Prefs.LightNeural;
+                var perf = System.Diagnostics.Stopwatch.StartNew();
+                string kimT = "", instT = "", karT = "";
                 var (vL, vR) = await Task.Run(() =>
                     MdxSeparator.ExtractVocals(ModelManager.ModelPath, left, right, p => report(1, light ? p : p * 0.5), ct), ct);
+                kimT = Fmt(perf);
+                perf.Restart();
                 float[] mL, mR;
                 if (Prefs.LightNeural)
                 {
@@ -49,6 +55,8 @@ public static class Separator
                 {
                     var (iL, iR) = await Task.Run(() =>
                         MdxSeparator.Run(ModelManager.PathOf(ModelManager.Kind.Inst), left, right, p => report(1, 0.5 + p * 0.5), ct, out _), ct);
+                    instT = Fmt(perf);
+                    perf.Restart();
                     mL = iL; mR = iR;
                     for (int i = 0; i < n; i++)
                     {
@@ -63,6 +71,9 @@ public static class Separator
                 // 2. Караоке-нейросеть: основной голос отдельно от подпевок — по звучанию
                 var (leadL, leadR) = await Task.Run(() =>
                     VocalSplit.LeadByKaraokeModel(left, right, p => report(2, p), ct), ct);
+
+                karT = Fmt(perf);
+                Prefs.LastPerf = $"Голос {kimT}, музыка {(light ? "—" : instT)}, подпевки {karT}";
 
                 // 3. Пишем три дорожки
                 await Task.Run(() =>

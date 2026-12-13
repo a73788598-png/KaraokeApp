@@ -29,6 +29,7 @@
                                Text="Нейросети работают прямо на телефоне: одна выделяет голос, вторая — чистую музыку, третья отделяет основной голос от подпевок. Сколько сетей использовать, выбирается в «Качество медиафайлов»." />
                     </VerticalStackLayout>
                     <Label x:Name="ModelStatus" FontSize="13" TextColor="{StaticResource DimColor}" />
+                    <Label x:Name="PerfLabel" FontSize="12" TextColor="{StaticResource DimColor}" IsVisible="False" />
                     <ProgressBar x:Name="ModelProgress" ProgressColor="{StaticResource AccentColor}" IsVisible="False" />
                     <Button x:Name="DownloadButton" Text="Скачать нейросети (~183 МБ)" Clicked="OnDownload" />
                 </VerticalStackLayout>

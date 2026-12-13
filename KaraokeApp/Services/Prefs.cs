@@ -17,6 +17,8 @@ public static class Prefs
 
     /// <summary>"" — ещё не выбрано, auto / low / mid / high.</summary>
     public static string Quality { get => Preferences.Get("quality", ""); set => Preferences.Set("quality", value ?? ""); }
+    /// <summary>Сколько заняла каждая нейросеть в последней обработке (для настройки скорости).</summary>
+    public static string LastPerf { get => Preferences.Get("last_perf", ""); set => Preferences.Set("last_perf", value ?? ""); }
     public static bool QualityChosen => Quality != "";
 
     public static readonly (string key, string title, string desc)[] Qualities =

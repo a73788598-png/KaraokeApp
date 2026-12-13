@@ -11,11 +11,14 @@
        Shell.TabBarTitleColor="#FF3EA5"
        Shell.TabBarUnselectedColor="#8A8AA0">
     <TabBar>
-        <ShellContent Title="Поиск" Icon="tab_search.png" Route="search"
-                      ContentTemplate="{DataTemplate pages:SearchPage}" />
-        <ShellContent Title="Библиотека" Icon="tab_library.png" Route="library"
-                      ContentTemplate="{DataTemplate pages:LibraryPage}" />
-        <ShellContent Title="Настройки" Icon="tab_settings.png" Route="settings"
-                      ContentTemplate="{DataTemplate pages:SettingsPage}" />
+        <ShellContent Title="Поиск" Icon="tab_search.png" Route="search">
+            <pages:SearchPage />
+        </ShellContent>
+        <ShellContent Title="Библиотека" Icon="tab_library.png" Route="library">
+            <pages:LibraryPage />
+        </ShellContent>
+        <ShellContent Title="Настройки" Icon="tab_settings.png" Route="settings">
+            <pages:SettingsPage />
+        </ShellContent>
     </TabBar>
 </Shell>

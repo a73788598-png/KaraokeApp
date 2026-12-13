@@ -33,9 +33,11 @@ public static class Playback
         set => Preferences.Set("crossfade", Math.Clamp(value, 0, 12));
     }
 
-    static StemPlayer fadeIn;
-    static TrackItem fadeTrack;
-    static double gainOld = 1, gainNew = 0;
+    /// <summary>Уходящий трек во время плавного перехода (новый уже главный: карточка и текст меняются сразу).</summary>
+    static StemPlayer outgoing;
+    static double fadeStart, fadeLen;
+    static double gainMain = 1, gainOut = 0;
+    static double NowSec => Environment.TickCount64 / 1000.0;
     static IDispatcherTimer fadeTimer;
 
     public static bool IsPlaying => Player?.IsPlaying ?? false;
@@ -204,7 +206,7 @@ public static class Playback
     public static void Toggle()
     {
         if (Player == null) return;
-        if (Player.IsPlaying) { Player.Pause(); fadeIn?.Pause(); } else { Player.Play(); fadeIn?.Play(); }
+        if (Player.IsPlaying) { Player.Pause(); outgoing?.Pause(); } else { Player.Play(); outgoing?.Play(); }
         Changed?.Invoke();
     }
 
@@ -212,7 +214,7 @@ public static class Playback
     {
         if (Player == null || !Player.IsPlaying) return;
         Player.Pause();
-        fadeIn?.Pause();
+        outgoing?.Pause();
         Changed?.Invoke();
     }
 
@@ -224,8 +226,8 @@ public static class Playback
 
     static void ApplyVolumes()
     {
-        Apply(Player, gainOld);
-        Apply(fadeIn, gainNew);
+        Apply(Player, gainMain);
+        Apply(outgoing, gainOut);
     }
 
     static void Apply(StemPlayer p, double gain)
@@ -266,59 +268,51 @@ public static class Playback
 
     static void CancelFade()
     {
-        if (fadeIn != null) { try { fadeIn.Dispose(); } catch { } }
-        fadeIn = null; fadeTrack = null;
-        gainOld = 1; gainNew = 0;
+        var o = outgoing;
+        outgoing = null;
+        if (o != null) _ = Task.Run(() => { try { o.Dispose(); } catch { } });
+        gainMain = 1; gainOut = 0;
         ApplyVolumes();
     }
 
     static void FadeTick()
     {
         var p = Player;
-        if (p == null || !p.IsPlaying) return;
-        int xf = (Prefs.Automix && Prefs.Gapless) ? CrossfadeSeconds : 0;
-        if (xf <= 0 || Repeat == 2) { if (fadeIn != null) CancelFade(); return; }
-        double remain = p.Duration - p.Position;
+        if (p == null) return;
 
-        if (fadeIn == null)
+        // идёт переход: новый трек нарастает, прежний затихает (равная мощность, без провала громкости)
+        if (outgoing != null)
         {
-            if (remain > xf || remain < 0.8) return;
-            var next = PeekNext();
-            if (next == null) return;
-            try
-            {
-                var np = new StemPlayer(Library.LeadPath(next.Id), Library.BackPath(next.Id), Library.MusicPath(next.Id));
-                np.Ended += () => { if (Player == np) OnEnded(); };
-                fadeIn = np; fadeTrack = next;
-                gainOld = 1; gainNew = 0;
-                ApplyVolumes();
-                np.Play();
-            }
-            catch { fadeIn = null; fadeTrack = null; return; }
-        }
-        else if (remain > xf + 1)
-        {
-            CancelFade(); // перемотали назад — отменяем переход
+            double f = Math.Clamp((NowSec - fadeStart) / fadeLen, 0, 1);
+            gainMain = Math.Sin(f * Math.PI / 2);
+            gainOut = Math.Cos(f * Math.PI / 2);
+            ApplyVolumes();
+            if (f >= 1) CancelFade();
             return;
         }
 
-        double f = Math.Clamp(1 - remain / xf, 0, 1);
-        gainOld = Math.Cos(f * Math.PI / 2);
-        gainNew = Math.Sin(f * Math.PI / 2);
-        ApplyVolumes();
-
-        if (remain <= 0.15)
+        if (!p.IsPlaying) return;
+        int xf = (Prefs.Automix && Prefs.Gapless) ? CrossfadeSeconds : 0;
+        if (xf <= 0 || Repeat == 2) return;
+        double remain = p.Duration - p.Position;
+        if (remain > xf || remain < 0.8) return;
+        var next = PeekNext();
+        if (next == null) return;
+        try
         {
-            var old = Player;
-            Player = fadeIn; Track = fadeTrack;
-            fadeIn = null; fadeTrack = null;
-            gainOld = 1; gainNew = 0;
+            var np = new StemPlayer(Library.LeadPath(next.Id), Library.BackPath(next.Id), Library.MusicPath(next.Id));
+            np.Ended += () => { if (Player == np) OnEnded(); };
+            outgoing = p;
+            fadeStart = NowSec; fadeLen = Math.Max(0.8, remain);
+            Player = np; Track = next;      // карточка, текст и отсчёт 3-2-1 переключаются сразу
+            gainMain = 0; gainOut = 1;
             ApplyVolumes();
-            _ = Task.Run(() => { try { old.Dispose(); } catch { } });
+            np.Play();
             RandomizeNext();
             Haptic.Tap();
             Changed?.Invoke();
         }
+        catch { outgoing = null; }
     }
 
     public static string ModeName => Mode switch

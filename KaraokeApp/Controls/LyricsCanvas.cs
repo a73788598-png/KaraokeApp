@@ -1,0 +1,258 @@
+using KaraokeApp.Models;
+using KaraokeApp.Services;
+
+namespace KaraokeApp.Controls;
+
+/// <summary>
+/// Текст песни, нарисованный напрямую на холсте: прокрутка, масштаб и заливка считаются
+/// на каждом кадре экрана (60–120 Гц) и не вызывают перерасчёта разметки — поэтому плавно.
+/// </summary>
+public sealed class LyricsCanvas : GraphicsView, IDrawable
+{
+    static readonly Color Accent = Color.FromArgb("#FF3EA5");
+    static readonly Color White = Color.FromArgb("#F4F4F8");
+    static readonly Color Dim = Color.FromArgb("#8A8AA0");
+    const float FontSize = 20f;
+    const float LineH = 28f;      // высота одной визуальной строки
+    const float Pad = 9f;         // отступ сверху и снизу строки текста
+
+    sealed class Seg { public string Text; public int Start; }
+    sealed class Item { public List<Seg> Segs = new(); public float Y, H; public float Act; }
+
+    List<LyricLine> lines = new();
+    List<VocalTiming.LineWords> words;
+    readonly List<Item> items = new();
+    float layoutW = -1;
+    bool dirty = true;
+
+    public Func<double> GetPos;
+    public Func<bool> IsPlaying;
+    public Action<double> OnSeek;
+
+    float scrollY;
+    bool scrollInit;
+    double manualUntil;
+    bool dragging, touching;
+    float touchStartY, touchStartScroll, touchLastY;
+    readonly System.Diagnostics.Stopwatch sw = System.Diagnostics.Stopwatch.StartNew();
+    double lastFrame, samplePos, sampleAt;
+    bool settled;
+    IDispatcherTimer timer;
+    int activeIdx = -1;
+    float W, H;
+
+    public LyricsCanvas()
+    {
+        Drawable = this;
+        StartInteraction += OnStart;
+        DragInteraction += OnDrag;
+        EndInteraction += OnEnd;
+        Loaded += (_, _) => StartLoop();
+        Unloaded += (_, _) => { timer?.Stop(); };
+    }
+
+    public void SetLines(List<LyricLine> l)
+    {
+        lines = l ?? new();
+        words = null;
+        items.Clear();
+        dirty = true;
+        scrollInit = false;
+        activeIdx = -1;
+        Invalidate();
+    }
+
+    public void SetWords(List<VocalTiming.LineWords> w) { words = w; Invalidate(); }
+
+    void StartLoop()
+    {
+        if (timer == null)
+        {
+            timer = Dispatcher.CreateTimer();
+            timer.Interval = TimeSpan.FromMilliseconds(8);
+            timer.Tick += (_, _) =>
+            {
+                if (lines.Count == 0) return;
+                if ((IsPlaying?.Invoke() ?? false) || !settled || touching) Invalidate();
+            };
+        }
+        timer.Start();
+    }
+
+    // ---------- касания: прокрутка пальцем и нажатие на строку ----------
+
+    void OnStart(object s, TouchEventArgs e)
+    {
+        var p = e.Touches.FirstOrDefault();
+        touching = true; dragging = false;
+        touchStartY = touchLastY = p.Y; touchStartScroll = scrollY;
+    }
+
+    void OnDrag(object s, TouchEventArgs e)
+    {
+        var p = e.Touches.FirstOrDefault();
+        touchLastY = p.Y;
+        if (!dragging && Math.Abs(p.Y - touchStartY) > 10) dragging = true;
+        if (dragging)
+        {
+            scrollY = touchStartScroll - (p.Y - touchStartY);
+            manualUntil = sw.Elapsed.TotalSeconds + 3;
+            settled = false;
+        }
+    }
+
+    void OnEnd(object s, TouchEventArgs e)
+    {
+        touching = false;
+        if (dragging) { dragging = false; return; }
+        float y = touchStartY + scrollY;
+        for (int i = 0; i < items.Count; i++)
+            if (y >= items[i].Y && y < items[i].Y + items[i].H) { OnSeek?.Invoke(lines[i].Time + 0.01); return; }
+    }
+
+    // ---------- разметка: перенос по словам ----------
+
+    void Layout(ICanvas c, float width)
+    {
+        items.Clear();
+        float y = 0;
+        var font = Microsoft.Maui.Graphics.Font.DefaultBold;
+        for (int i = 0; i < lines.Count; i++)
+        {
+            var it = new Item { Y = y };
+            string text = lines[i].Text ?? "";
+            int start = 0;
+            var cur = "";
+            int curStart = 0;
+            var parts = text.Split(' ');
+            int pos = 0;
+            foreach (var part in parts)
+            {
+                var test = cur.Length == 0 ? part : cur + " " + part;
+                float w = c.GetStringSize(test, font, FontSize).Width;
+                if (w > width && cur.Length > 0)
+                {
+                    it.Segs.Add(new Seg { Text = cur, Start = curStart });
+                    cur = part;
+                    curStart = pos;
+                }
+                else cur = test;
+                pos += part.Length + 1;
+            }
+            it.Segs.Add(new Seg { Text = cur, Start = curStart });
+            it.H = Pad * 2 + it.Segs.Count * LineH;
+            y += it.H + 2;
+            items.Add(it);
+            start++;
+        }
+        layoutW = width;
+        dirty = false;
+    }
+
+    static Color Lerp(Color a, Color b, float t)
+        => new(a.Red + (b.Red - a.Red) * t, a.Green + (b.Green - a.Green) * t, a.Blue + (b.Blue - a.Blue) * t, 1f);
+
+    // ---------- рисование ----------
+
+    public void Draw(ICanvas canvas, RectF rect)
+    {
+        W = rect.Width; H = rect.Height;
+        if (lines.Count == 0 || W <= 0) return;
+        if (dirty || Math.Abs(layoutW - W) > 1) Layout(canvas, W);
+
+        double now = sw.Elapsed.TotalSeconds;
+        float dt = (float)Math.Min(0.1, now - lastFrame);
+        lastFrame = now;
+        bool playing = IsPlaying?.Invoke() ?? false;
+
+        // позиция: раз в 100 мс спрашиваем плеер, между опросами считаем по часам — без «ступенек»
+        if (now - sampleAt > 0.1 || !playing) { samplePos = GetPos?.Invoke() ?? 0; sampleAt = now; }
+        double pos = playing ? samplePos + (now - sampleAt) : samplePos;
+
+        int idx = -1;
+        for (int i = 0; i < lines.Count; i++) { if (lines[i].Time <= pos + 0.1) idx = i; else break; }
+        activeIdx = idx;
+
+        // цель прокрутки: активная строка по центру
+        int ti = Math.Max(0, idx);
+        float target = items[ti].Y + items[ti].H / 2 - H / 2;
+        if (!scrollInit) { scrollY = target; scrollInit = true; }
+        if (now >= manualUntil && !touching)
+        {
+            float k = 1 - (float)Math.Exp(-dt * 8);
+            scrollY += (target - scrollY) * k;
+            settled = Math.Abs(target - scrollY) < 0.3f;
+            if (settled) scrollY = target;
+        }
+        else settled = false;
+
+        var font = Microsoft.Maui.Graphics.Font.DefaultBold;
+        canvas.Font = font;
+        canvas.FontSize = FontSize;
+
+        bool anyAnim = false;
+        for (int i = 0; i < items.Count; i++)
+        {
+            var it = items[i];
+            float y = it.Y - scrollY;
+            if (y + it.H < -30 || y > H + 30) continue;
+
+            float goal = i == idx ? 1f : 0f;
+            it.Act += (goal - it.Act) * Math.Min(1f, dt * 10f);
+            if (Math.Abs(goal - it.Act) > 0.01f) anyAnim = true; else it.Act = goal;
+
+            int dist = idx < 0 ? i + 1 : Math.Abs(i - idx);
+            float alpha = i == idx ? 1f : Math.Max(0.35f, 0.9f - dist * 0.12f);
+            var baseCol = Lerp(Dim, White, it.Act).WithAlpha(alpha);
+            float s = 1f + 0.08f * it.Act;
+
+            canvas.SaveState();
+            canvas.Translate(0, y + it.H / 2);
+            canvas.Scale(s, s);
+            canvas.Translate(0, -it.H / 2);
+
+            double frac = -1;
+            if (i == idx && words != null && i < words.Count)
+                frac = Math.Clamp(words[i].CharsSungF(pos), 0, (lines[i].Text ?? "").Length);
+
+            for (int sIdx = 0; sIdx < it.Segs.Count; sIdx++)
+            {
+                var seg = it.Segs[sIdx];
+                float sy = Pad + sIdx * LineH;
+                float boxW = W / s;
+                canvas.FontColor = baseCol;
+                canvas.DrawString(seg.Text, 0, sy, boxW, LineH, HorizontalAlignment.Left, VerticalAlignment.Center);
+
+                if (frac > seg.Start)
+                {
+                    double within = Math.Min(frac - seg.Start, seg.Text.Length);
+                    int k = (int)Math.Floor(within);
+                    float x = k > 0 ? canvas.GetStringSize(seg.Text.Substring(0, k), font, FontSize).Width : 0;
+                    if (k < seg.Text.Length)
+                    {
+                        float cw = canvas.GetStringSize(seg.Text.Substring(0, k + 1), font, FontSize).Width - x;
+                        x += cw * (float)(within - k);
+                    }
+                    // красная заливка спетой части
+                    canvas.SaveState();
+                    canvas.ClipRectangle(0, sy - 2, x, LineH + 4);
+                    canvas.FontColor = Accent;
+                    canvas.DrawString(seg.Text, 0, sy, boxW, LineH, HorizontalAlignment.Left, VerticalAlignment.Center);
+                    canvas.RestoreState();
+                    // мягкий край: красное плавно «забирает» белые буквы
+                    float[] fade = { 0.6f, 0.38f, 0.2f, 0.08f };
+                    for (int f = 0; f < fade.Length; f++)
+                    {
+                        canvas.SaveState();
+                        canvas.ClipRectangle(x + f * 5, sy - 2, 5, LineH + 4);
+                        canvas.FontColor = Accent.WithAlpha(fade[f]);
+                        canvas.DrawString(seg.Text, 0, sy, boxW, LineH, HorizontalAlignment.Left, VerticalAlignment.Center);
+                        canvas.RestoreState();
+                    }
+                }
+            }
+            canvas.RestoreState();
+        }
+        if (anyAnim) settled = false;
+    }
+}

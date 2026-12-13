@@ -28,6 +28,14 @@ public partial class PlayerPage : ContentPage
     public PlayerPage()
     {
         InitializeComponent();
+        Lyrics.GetPos = () => player?.Position ?? 0;
+        Lyrics.IsPlaying = () => player?.IsPlaying ?? false;
+        Lyrics.OnSeek = t =>
+        {
+            Haptic.Tap();
+            player?.Seek(t);
+            if (player != null && !player.IsPlaying) Playback.Toggle();
+        };
         LyricsScroll.SizeChanged += (_, _) =>
         {
             double half = Math.Max(0, LyricsScroll.Height / 2 - 24);
@@ -77,7 +85,7 @@ public partial class PlayerPage : ContentPage
         if (timer == null)
         {
             timer = Dispatcher.CreateTimer();
-            timer.Interval = TimeSpan.FromMilliseconds(50);
+            timer.Interval = TimeSpan.FromMilliseconds(100);
             timer.Tick += (_, _) => Tick();
         }
         timer.Start();
@@ -303,8 +311,6 @@ public partial class PlayerPage : ContentPage
     {
         LyricsStack.Children.Clear();
         lineLabels.Clear();
-        lineSpans.Clear();
-        lineGlow.Clear();
         words = null;
         activeIndex = -1;
         lastChars = -1;
@@ -312,6 +318,8 @@ public partial class PlayerPage : ContentPage
         countShown = 0;
         CountLabel.IsVisible = false;
 
+        LyricsScroll.IsVisible = true;
+        Lyrics.IsVisible = false;
         if (lines.Count == 0)
         {
             var text = string.IsNullOrWhiteSpace(track.PlainLyrics)
@@ -333,34 +341,10 @@ public partial class PlayerPage : ContentPage
             return;
         }
 
-        foreach (var line in lines)
-        {
-            var sung = new Span { Text = "", TextColor = Accent, FontSize = 20, FontAttributes = FontAttributes.Bold };
-            var rest = new Span { Text = line.Text, TextColor = Dim, FontSize = 20, FontAttributes = FontAttributes.Bold };
-            var g2 = new Span { Text = "", TextColor = Accent, FontSize = 20, FontAttributes = FontAttributes.Bold };
-            var g1 = new Span { Text = "", TextColor = Accent, FontSize = 20, FontAttributes = FontAttributes.Bold };
-            var g0 = new Span { Text = "", TextColor = White, FontSize = 20, FontAttributes = FontAttributes.Bold };
-            var label = new Label
-            {
-                FormattedText = new FormattedString { Spans = { sung, g2, g1, g0, rest } },
-                LineBreakMode = LineBreakMode.WordWrap,
-                Padding = new Thickness(0, 8),
-                AnchorX = 0,
-                AnchorY = 0.5
-            };
-            lineSpans.Add((sung, rest));
-            lineGlow.Add(new[] { g2, g1, g0 });
-            var t = line.Time;
-            var tap = new TapGestureRecognizer();
-            tap.Tapped += (_, _) =>
-            {
-                player?.Seek(t + 0.01);
-                if (player != null && !player.IsPlaying) Playback.Toggle();
-            };
-            label.GestureRecognizers.Add(tap);
-            LyricsStack.Children.Add(label);
-            lineLabels.Add(label);
-        }
+        // синхронный текст рисует холст: плавная прокрутка и заливка на каждом кадре
+        LyricsScroll.IsVisible = false;
+        Lyrics.IsVisible = true;
+        Lyrics.SetLines(lines);
     }
 
     void Tick()
@@ -373,75 +357,17 @@ public partial class PlayerPage : ContentPage
             TimeLabel.Text = CoverPalette.Time(pos);
         }
 
-        if (lines.Count == 0 || lineSpans.Count != lines.Count) return;
+        if (lines.Count == 0) return;
         int idx = -1;
         for (int i = 0; i < lines.Count; i++)
         {
             if (lines[i].Time <= pos + 0.1) idx = i; else break;
         }
+        activeIndex = idx;
 
         UpdateCountdown(pos, idx);
         bool showNote = (track?.Mode == "neural" || HasTextBacking) && BackSlider.Value > 0 && idx < 0 && pos < 20;
         if (BackNote.IsVisible != showNote) BackNote.IsVisible = showNote;
-
-        if (idx != activeIndex)
-        {
-            if (activeIndex >= 0 && activeIndex < lineLabels.Count)
-            {
-                var (oldSung, oldRest) = lineSpans[activeIndex];
-                oldSung.Text = "";
-                foreach (var gs in lineGlow[activeIndex]) gs.Text = "";
-                oldRest.Text = lines[activeIndex].Text;
-                oldRest.TextColor = Dim;
-                lineLabels[activeIndex].Shadow = null;
-                _ = lineLabels[activeIndex].ScaleTo(1, 250);
-            }
-            activeIndex = idx;
-            lastChars = -1;
-            lastFrac = -1;
-            if (idx >= 0)
-            {
-                lineSpans[idx].rest.TextColor = White;
-                lineLabels[idx].Shadow = new Shadow { Brush = new SolidColorBrush(Accent), Radius = 14, Opacity = 0.55f, Offset = new Point(0, 0) };
-                _ = lineLabels[idx].ScaleTo(1.1, 250);
-                _ = LyricsScroll.ScrollToAsync(lineLabels[idx], ScrollToPosition.Center, true);
-            }
-            else
-            {
-                _ = LyricsScroll.ScrollToAsync(0, 0, true);
-            }
-        }
-
-        // заливка спетой части: красное «забирает» белые буквы, у границы — плавное свечение
-        if (idx >= 0 && words != null && idx < words.Count)
-        {
-            var text = lines[idx].Text;
-            double frac = Math.Clamp(words[idx].CharsSungF(pos), 0, text.Length);
-            if (Math.Abs(frac - lastFrac) >= 0.04)
-            {
-                lastFrac = frac;
-                int k = (int)Math.Floor(frac);
-                double f = frac - k;
-                var (sung, rest) = lineSpans[idx];
-                var gl = lineGlow[idx];            // gl[0] — символ k-2, gl[1] — k-1, gl[2] — текущий k
-                int body = Math.Max(0, k - 2);
-                sung.Text = text.Substring(0, body);
-                gl[0].Text = k - 2 >= 0 && k - 2 < text.Length ? text.Substring(k - 2, 1) : "";
-                gl[1].Text = k - 1 >= 0 && k - 1 < text.Length ? text.Substring(k - 1, 1) : "";
-                gl[2].Text = k < text.Length ? text.Substring(k, 1) : "";
-                rest.Text = k + 1 <= text.Length ? text.Substring(Math.Min(text.Length, k + 1)) : "";
-                gl[0].TextColor = Mix(Accent, White, 0.12 * (1 - f));
-                gl[1].TextColor = Mix(Accent, White, 0.4 * (1 - f));
-                gl[2].TextColor = Mix(White, Accent, f);   // сейчас красится
-            }
-        }
-    }
-
-    static Color Mix(Color a, Color b, double t)
-    {
-        t = Math.Clamp(t, 0, 1);
-        return new Color((float)(a.Red + (b.Red - a.Red) * t), (float)(a.Green + (b.Green - a.Green) * t),
-                         (float)(a.Blue + (b.Blue - a.Blue) * t), 1f);
     }
 
     /// <summary>Анализ голоса: самоподстройка строк (один раз на трек) и пословная разметка.</summary>
@@ -485,6 +411,7 @@ public partial class PlayerPage : ContentPage
                 BuildLyrics();
             }
             words = w;
+            Lyrics.SetWords(w);
             // подпевки по скобкам в тексте отключены: скобки ставят не всегда, а время слов — лишь оценка
             Playback.SetBackSegments(t.Id, null);
         }

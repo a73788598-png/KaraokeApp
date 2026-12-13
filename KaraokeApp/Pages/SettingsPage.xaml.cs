@@ -52,6 +52,8 @@ public partial class SettingsPage : ContentPage
         ModelStatus.Text = ready ? "Нейросети скачаны и готовы к работе"
             : "Нейросети ещё не скачаны — скачаются сами при первой обработке";
         DownloadButton.IsVisible = !ready && !downloading;
+        PerfLabel.IsVisible = Prefs.LastPerf.Length > 0;
+        PerfLabel.Text = "Последняя обработка: " + Prefs.LastPerf;
     }
 
     async void OnSiteTapped(object sender, TappedEventArgs e)
