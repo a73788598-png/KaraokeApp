@@ -55,6 +55,8 @@ public class TrackItem
     public string PlainLyrics { get; set; }
     /// <summary>Ручные отметки подпевок по номерам строк: "3:1;7:0" (1 — подпевка, 0 — не подпевка).</summary>
     public string BackMarks { get; set; }
+    /// <summary>Подпевки по времени, вручную: "12.500-15.250;70-74.2" (секунды).</summary>
+    public string BackTimes { get; set; }
     /// <summary>Строки-подпевки, найденные Gemini (индексы через «;»).</summary>
     public string AiBack { get; set; }
     public bool AiBackDone { get; set; }

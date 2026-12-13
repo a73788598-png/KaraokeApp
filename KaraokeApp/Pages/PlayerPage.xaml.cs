@@ -613,6 +613,9 @@ public partial class PlayerPage : ContentPage
                 foreach (var i in ai) if (i >= 0 && i < auto.Length) auto[i] = true;
             }
             var sg = VocalTiming.AllBackSegments(ls, w, marks, auto, out var st, false);
+            // подпевки, добавленные вручную по времени (карандаш → настройки трека), главнее всего
+            var manual = VocalTiming.ParseTimes(t.BackTimes);
+            if (manual.Count > 0) { sg.AddRange(manual); sg = VocalTiming.MergeSegs(sg); }
             return (sg, st);
         });
         if (t != track) return;

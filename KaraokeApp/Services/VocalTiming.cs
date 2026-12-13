@@ -399,6 +399,59 @@ public static class VocalTiming
         return d;
     }
 
+    /// <summary>Время вида 1:23.456, 83.5 или 1:23 → секунды; -1, если не разобрали.</summary>
+    public static double ParseTime(string s)
+    {
+        if (string.IsNullOrWhiteSpace(s)) return -1;
+        s = s.Trim().Replace(',', '.');
+        var parts = s.Split(':');
+        double total = 0;
+        foreach (var p in parts)
+        {
+            if (!double.TryParse(p, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var v) || v < 0) return -1;
+            total = total * 60 + v;
+        }
+        return total;
+    }
+
+    public static string FormatTime(double sec)
+    {
+        int ms = (int)Math.Round(sec * 1000);
+        return $"{ms / 60000}:{ms / 1000 % 60:00}.{ms % 1000:000}";
+    }
+
+    /// <summary>"12.5-15.25;70-74" → отрезки в секундах.</summary>
+    public static List<(double s, double e)> ParseTimes(string raw)
+    {
+        var r = new List<(double s, double e)>();
+        if (string.IsNullOrEmpty(raw)) return r;
+        foreach (var part in raw.Split(';'))
+        {
+            var ab = part.Split('-');
+            if (ab.Length != 2) continue;
+            if (double.TryParse(ab[0], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var a) &&
+                double.TryParse(ab[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var b) && b > a)
+                r.Add((a, b));
+        }
+        return r;
+    }
+
+    public static string FormatTimes(IEnumerable<(double s, double e)> segs) =>
+        string.Join(";", segs.Select(x => x.s.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture) + "-" + x.e.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture)));
+
+    /// <summary>Сливает перекрывающиеся отрезки.</summary>
+    public static List<(double s, double e)> MergeSegs(IEnumerable<(double s, double e)> segs)
+    {
+        var l = segs.OrderBy(x => x.s).ToList();
+        var merged = new List<(double s, double e)>();
+        foreach (var sg in l)
+        {
+            if (merged.Count > 0 && sg.s <= merged[^1].e) merged[^1] = (merged[^1].s, Math.Max(merged[^1].e, sg.e));
+            else merged.Add(sg);
+        }
+        return merged;
+    }
+
     public static string FormatMarks(Dictionary<int, bool> d) => string.Join(";", d.Select(kv => kv.Key + ":" + (kv.Value ? "1" : "0")));
 
     /// <summary>Все подпевки: скобки в тексте + строки, найденные по дорожкам + ручные отметки (они главнее).</summary>
