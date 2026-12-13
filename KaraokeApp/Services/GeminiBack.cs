@@ -14,7 +14,10 @@ namespace KaraokeApp.Services;
 public static class GeminiBack
 {
     public static string Key { get => Preferences.Get("gemini_key", ""); set => Preferences.Set("gemini_key", (value ?? "").Trim()); }
-    public static bool Enabled => Key.Length > 20;
+    /// <summary>Адрес посредника (Cloudflare Worker) с общим ключом. Сам ключ в приложении не хранится.</summary>
+    public const string ProxyUrl = "https://karanova-gemini.a73788598.workers.dev";
+    public static bool UseProxy => Key.Length <= 20 && ProxyUrl.Length > 0;
+    public static bool Enabled => Key.Length > 20 || ProxyUrl.Length > 0;
     public static string Status { get => Preferences.Get("gemini_status", ""); private set => Preferences.Set("gemini_status", value ?? ""); }
 
     // первая модель, которую отдаёт API; если её нет — пробуем следующую
@@ -99,12 +102,12 @@ public static class GeminiBack
         string json = JsonSerializer.Serialize(body);
 
         using var http = new HttpClient { Timeout = TimeSpan.FromMinutes(6) };
-        http.DefaultRequestHeaders.Add("x-goog-api-key", Key);
+        if (!UseProxy) http.DefaultRequestHeaders.Add("x-goog-api-key", Key);
         string text = null; string lastErr = null;
         foreach (var model in ModelIds)
         {
             using var content = new StringContent(json, Encoding.UTF8, "application/json");
-            var resp = await Task.Run(() => http.PostAsync($"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent", content, ct), ct);
+            var resp = await Task.Run(() => http.PostAsync(UseProxy ? $"{ProxyUrl}/gemini?model={model}" : $"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent", content, ct), ct);
             var raw = await resp.Content.ReadAsStringAsync(ct);
             if (resp.StatusCode == System.Net.HttpStatusCode.NotFound) { lastErr = "модель " + model + " недоступна"; continue; }
             if (!resp.IsSuccessStatusCode)
