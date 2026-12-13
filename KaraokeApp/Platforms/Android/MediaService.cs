@@ -1,7 +1,9 @@
 using Android.App;
 using Android.Content;
 using Android.Content.PM;
+using Android.Graphics;
 using Android.Media;
+using Android.Media.Session;
 using Android.OS;
 using KaraokeApp.Services;
 
@@ -16,19 +18,26 @@ public class PlaybackService : Service
 {
     const string Channel = "karanova_playback";
     const int NotifId = 4711;
-    const string ActPrev = "kn.prev", ActToggle = "kn.toggle", ActNext = "kn.next", ActSync = "kn.sync";
+    const string ActPrev = "kn.prev", ActToggle = "kn.toggle", ActNext = "kn.next", ActSync = "kn.sync", ActShuffle = "kn.shuffle", ActRepeat = "kn.repeat";
 
     PowerManager.WakeLock wake;
     NoisyReceiver noisy;
     AudioManager audio;
     AudioFocusRequestClass focusReq;
     bool focusHeld, resumeOnGain;
+    MediaSession session;
+    Handler ticker;
+    Java.Lang.Runnable tickRun;
+    string metaTrackId;
+    Bitmap cover;
 
     public override IBinder OnBind(Intent intent) => null;
 
     public override StartCommandResult OnStartCommand(Intent intent, StartCommandFlags flags, int startId)
     {
         EnsureChannel();
+        EnsureSession();
+        UpdateSession();
         var n = MakeNotification();
         if (Build.VERSION.SdkInt >= BuildVersionCodes.Q)
             StartForeground(NotifId, n, ForegroundService.TypeMediaPlayback);
@@ -40,6 +49,8 @@ public class PlaybackService : Service
             case ActPrev: MainThread.BeginInvokeOnMainThread(Playback.Previous); break;
             case ActNext: MainThread.BeginInvokeOnMainThread(() => Playback.Next(auto: false)); break;
             case ActToggle: MainThread.BeginInvokeOnMainThread(Playback.Toggle); break;
+            case ActShuffle: MainThread.BeginInvokeOnMainThread(Playback.ToggleShuffle); break;
+            case ActRepeat: MainThread.BeginInvokeOnMainThread(Playback.CycleRepeat); break;
         }
 
         if (Playback.Track == null) { Release(); StopForeground(StopForegroundFlags.Remove); StopSelf(); return StartCommandResult.NotSticky; }
@@ -51,6 +62,7 @@ public class PlaybackService : Service
             RegisterReceiver(noisy, new IntentFilter(AudioManager.ActionAudioBecomingNoisy));
         }
         ((NotificationManager)GetSystemService(NotificationService)).Notify(NotifId, MakeNotification());
+        StartTicker();
         return StartCommandResult.NotSticky;
     }
 
@@ -87,7 +99,7 @@ public class PlaybackService : Service
         var contentPi = PendingIntent.GetActivity(this, 0, open, PendingIntentFlags.Immutable | PendingIntentFlags.UpdateCurrent);
 
         var b = Build.VERSION.SdkInt >= BuildVersionCodes.O ? new Notification.Builder(this, Channel) : new Notification.Builder(this);
-        b.SetSmallIcon(Android.Resource.Drawable.IcMediaPlay)
+        b.SetSmallIcon(Resource.Drawable.ic_stat_music)
          .SetContentTitle(t?.Title ?? "KaraNova")
          .SetContentText(t?.Artist ?? "")
          .SetContentIntent(contentPi)
@@ -98,8 +110,103 @@ public class PlaybackService : Service
          .AddAction(new Notification.Action.Builder(playing ? Android.Resource.Drawable.IcMediaPause : Android.Resource.Drawable.IcMediaPlay,
                     playing ? "Пауза" : "Играть", Act(ActToggle, 2)).Build())
          .AddAction(new Notification.Action.Builder(Android.Resource.Drawable.IcMediaNext, "Дальше", Act(ActNext, 3)).Build())
-         .SetStyle(new Notification.MediaStyle().SetShowActionsInCompactView(0, 1, 2));
+         .AddAction(new Notification.Action.Builder(Resource.Drawable.ic_shuffle, Playback.Shuffle ? "Перемешивание: вкл" : "Перемешать", Act(ActShuffle, 4)).Build())
+         .AddAction(new Notification.Action.Builder(Resource.Drawable.ic_repeat, Playback.Repeat switch { 1 => "Повтор: все", 2 => "Повтор: один", _ => "Повтор" }, Act(ActRepeat, 5)).Build());
+        if (cover != null) b.SetLargeIcon(cover);
+        var style = new Notification.MediaStyle().SetShowActionsInCompactView(0, 1, 2);
+        if (session != null) style.SetMediaSession(session.SessionToken);
+        b.SetStyle(style);
         return b.Build();
+    }
+
+    // ---------- системная медиасессия: плеер в шторке, на экране блокировки, в острове/мини-плеере ----------
+
+    sealed class SessionCallback : MediaSession.Callback
+    {
+        public override void OnPlay() { if (!Playback.IsPlaying) Playback.Toggle(); }
+        public override void OnPause() { if (Playback.IsPlaying) Playback.Toggle(); }
+        public override void OnStop() { Playback.Pause(); }
+        public override void OnSkipToNext() => Playback.Next(auto: false);
+        public override void OnSkipToPrevious() => Playback.Previous();
+        public override void OnSeekTo(long pos) { Playback.Player?.Seek(pos / 1000.0); }
+        public override void OnCustomAction(string action, Bundle extras)
+        {
+            if (action == ActShuffle) Playback.ToggleShuffle();
+            else if (action == ActRepeat) Playback.CycleRepeat();
+        }
+    }
+
+    void EnsureSession()
+    {
+        if (session != null) return;
+        session = new MediaSession(this, "KaraNova");
+        session.SetCallback(new SessionCallback());
+        session.Active = true;
+    }
+
+    static Bitmap LoadCover(string path)
+    {
+        try
+        {
+            if (path == null) return null;
+            var o = new BitmapFactory.Options { InJustDecodeBounds = true };
+            BitmapFactory.DecodeFile(path, o);
+            int ss = 1;
+            while (o.OutWidth / ss > 700 || o.OutHeight / ss > 700) ss *= 2;
+            return BitmapFactory.DecodeFile(path, new BitmapFactory.Options { InSampleSize = ss });
+        }
+        catch { return null; }
+    }
+
+    void UpdateSession()
+    {
+        if (session == null) return;
+        var t = Playback.Track;
+        if (t == null) return;
+        if (metaTrackId != t.Id)
+        {
+            metaTrackId = t.Id;
+            cover = LoadCover(t.CoverFile);
+            var m = new MediaMetadata.Builder()
+                .PutString(MediaMetadata.MetadataKeyTitle, t.Title ?? "")
+                .PutString(MediaMetadata.MetadataKeyArtist, t.Artist ?? "")
+                .PutString(MediaMetadata.MetadataKeyAlbum, "KaraNova")
+                .PutLong(MediaMetadata.MetadataKeyDuration, (long)((Playback.Player?.Duration ?? t.Duration) * 1000));
+            if (cover != null) m.PutBitmap(MediaMetadata.MetadataKeyAlbumArt, cover);
+            session.SetMetadata(m.Build());
+        }
+        UpdateState();
+    }
+
+    void UpdateState()
+    {
+        if (session == null) return;
+        var p = Playback.Player;
+        bool playing = Playback.IsPlaying;
+        long pos = p != null ? (long)(p.Position * 1000) : 0;
+        long actions = PlaybackState.ActionPlay | PlaybackState.ActionPause | PlaybackState.ActionPlayPause
+                     | PlaybackState.ActionSkipToNext | PlaybackState.ActionSkipToPrevious | PlaybackState.ActionSeekTo | PlaybackState.ActionStop;
+        var b = new PlaybackState.Builder()
+            .SetActions(actions)
+            .SetState(playing ? PlaybackStateCode.Playing : PlaybackStateCode.Paused, pos, playing ? 1f : 0f)
+            .AddCustomAction(new PlaybackState.CustomAction.Builder(ActShuffle, Playback.Shuffle ? "Перемешивание: вкл" : "Перемешать", Resource.Drawable.ic_shuffle).Build())
+            .AddCustomAction(new PlaybackState.CustomAction.Builder(ActRepeat, Playback.Repeat switch { 1 => "Повтор: все", 2 => "Повтор: один", _ => "Повтор" }, Resource.Drawable.ic_repeat).Build());
+        session.SetPlaybackState(b.Build());
+    }
+
+    // раз в секунду сверяем позицию, чтобы полоса перемотки в шторке не расходилась со звуком
+    void StartTicker()
+    {
+        if (ticker != null) return;
+        ticker = new Handler(Looper.MainLooper);
+        tickRun = new Java.Lang.Runnable(() =>
+        {
+            if (ticker == null) return;
+            if (Playback.Track == null) { ticker = null; return; }
+            UpdateSession();
+            ticker.PostDelayed(tickRun, 1000);
+        });
+        ticker.PostDelayed(tickRun, 1000);
     }
 
     void Hold()
@@ -158,6 +265,9 @@ public class PlaybackService : Service
 
     public override void OnDestroy()
     {
+        ticker?.RemoveCallbacks(tickRun); ticker = null;
+        try { session?.Release(); } catch { }
+        session = null;
         Release();
         if (noisy != null) { try { UnregisterReceiver(noisy); } catch { } noisy = null; }
         base.OnDestroy();
