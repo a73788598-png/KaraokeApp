@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="KaraokeApp.Pages.EqualizerPage"
+             Shell.TabBarIsVisible="False"
+             Shell.PresentationMode="ModalAnimated">
+  <Grid RowDefinitions="Auto,Auto,*" Padding="0,8,0,0">
+    <Grid ColumnDefinitions="44,*" Padding="20,0">
+        <ImageButton Source="chevron_left.png" WidthRequest="44" HeightRequest="44" Padding="10"
+                     BackgroundColor="Transparent" Clicked="OnBack" />
+        <Label Grid.Column="1" Text="Эквалайзер" FontSize="18" FontAttributes="Bold" HorizontalOptions="Center" VerticalOptions="Center" Margin="0,0,44,0" />
+    </Grid>
+    <GraphicsView Grid.Row="1" x:Name="Graph" HeightRequest="280" Margin="0,16,0,8"
+                  StartInteraction="OnTouchStart" DragInteraction="OnTouchDrag" EndInteraction="OnTouchEnd" />
+    <ScrollView Grid.Row="2">
+        <VerticalStackLayout Padding="20,0,20,40" Spacing="0">
+            <Grid ColumnDefinitions="*,Auto" Padding="0,12">
+                <Label Text="Эквалайзер" FontSize="17" VerticalOptions="Center" />
+                <Switch Grid.Column="1" x:Name="EqSwitch" OnColor="{StaticResource AccentColor}" Toggled="OnToggled" />
+            </Grid>
+            <VerticalStackLayout x:Name="PresetList" Spacing="0" />
+        </VerticalStackLayout>
+    </ScrollView>
+  </Grid>
+</ContentPage>

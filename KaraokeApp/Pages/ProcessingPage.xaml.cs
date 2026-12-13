@@ -30,7 +30,17 @@ public partial class ProcessingPage : ContentPage
         var job = AppState.Job;
         if (job == null) { await Shell.Current.GoToAsync(".."); return; }
 
-        string mode = AppState.SeparationMode;
+        if (!Prefs.QualityChosen)
+        {
+            var labels = new[] { "Авто", "Низкое — быстро, без подпевок", "Обычное — 2 нейросети", "Высокое — 3 нейросети (лучше всего)" };
+            var pick = await DisplayActionSheet(
+                "Качество обработки. От него зависит, сколько ждать. Поменять можно в Настройки → Качество медиафайлов",
+                null, null, labels);
+            int k = Array.IndexOf(labels, pick);
+            Prefs.Quality = k switch { 1 => "low", 2 => "mid", 3 => "high", _ => "auto" };
+        }
+        string mode = Prefs.ResolveMode();
+        AppState.ActiveMode = mode;
         bool neural = mode == "neural";
         names = new[]
         {
@@ -126,7 +136,7 @@ public partial class ProcessingPage : ContentPage
 
     string EtaText(int stage, double total)
     {
-        bool neural = AppState.SeparationMode == "neural";
+        bool neural = (AppState.ActiveMode ?? Prefs.ResolveMode()) == "neural";
         double eta;
         if (neural && (stage == 1 || stage == 2))
         {

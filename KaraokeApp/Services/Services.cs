@@ -12,7 +12,10 @@ public static class AppState
     public static ChartEntry ChartPick { get; set; }
     public static string ChartPickSource { get; set; }
 
-    /// <summary>"fast" или "neural"</summary>
+    /// <summary>Режим, с которым идёт текущая обработка: "fast" или "neural".</summary>
+    public static string ActiveMode { get; set; }
+
+    /// <summary>"fast" или "neural" (старая настройка, нужна как запасная)</summary>
     public static string SeparationMode
     {
         get => Preferences.Get("mode", "fast");

@@ -6,60 +6,40 @@
              Title="Настройки">
   <Grid RowDefinitions="*,Auto">
     <ScrollView>
-        <VerticalStackLayout Padding="20,24,20,24" Spacing="20">
-            <VerticalStackLayout Spacing="4">
-                <Label Text="Настройки" Style="{StaticResource H1}" />
-                <Label Text="Как разделять голос и музыку" Style="{StaticResource Sub}" />
-            </VerticalStackLayout>
+        <VerticalStackLayout Padding="20,24,20,24" Spacing="4">
+            <Label Text="Настройки" Style="{StaticResource H1}" Margin="0,0,0,12" />
 
-            <Border x:Name="FastCard" BackgroundColor="{StaticResource SurfaceColor}" StrokeThickness="1.5" Padding="16">
-                <Border.StrokeShape><RoundRectangle CornerRadius="18" /></Border.StrokeShape>
-                <Border.GestureRecognizers><TapGestureRecognizer Tapped="OnFastTapped" /></Border.GestureRecognizers>
-                <VerticalStackLayout Spacing="6">
-                    <Label Text="Быстрый режим" FontSize="17" FontAttributes="Bold" />
-                    <Label FontSize="14" TextColor="{StaticResource MutedColor}" LineHeight="1.25"
-                           Text="Обработка за несколько секунд, без интернета. Убирает голос, который стоит по центру. Качество попроще, бэк-вокал отдельно не выделяется." />
+            <Grid ColumnDefinitions="48,*,24" ColumnSpacing="14" Padding="0,12" BackgroundColor="Transparent">
+                <Grid.GestureRecognizers><TapGestureRecognizer Tapped="OnPlayback" /></Grid.GestureRecognizers>
+                <Label Text="♪" FontSize="26" HorizontalOptions="Center" VerticalOptions="Center" />
+                <VerticalStackLayout Grid.Column="1" VerticalOptions="Center" Spacing="2">
+                    <Label Text="Воспроизведение" FontSize="17" />
+                    <Label Text="Без пауз • Автомикс • Эквалайзер" FontSize="13" TextColor="{StaticResource MutedColor}" />
                 </VerticalStackLayout>
-            </Border>
+                <Label Grid.Column="2" Text="›" FontSize="26" TextColor="{StaticResource MutedColor}" VerticalOptions="Center" />
+            </Grid>
 
-            <Border x:Name="NeuralCard" BackgroundColor="{StaticResource SurfaceColor}" StrokeThickness="1.5" Padding="16">
-                <Border.StrokeShape><RoundRectangle CornerRadius="18" /></Border.StrokeShape>
-                <Border.GestureRecognizers><TapGestureRecognizer Tapped="OnNeuralTapped" /></Border.GestureRecognizers>
-                <VerticalStackLayout Spacing="10">
-                    <VerticalStackLayout Spacing="6">
-                        <Label Text="Нейросеть" FontSize="17" FontAttributes="Bold" />
-                        <Label FontSize="14" TextColor="{StaticResource MutedColor}" LineHeight="1.25"
-                               Text="Три нейросети: одна выделяет голос, вторая — чистую музыку, третья отделяет основной голос от подпевок. Работает прямо на телефоне, трек обычно обрабатывается 8–20 минут." />
-                    </VerticalStackLayout>
-                    <Label x:Name="ModelStatus" FontSize="13" TextColor="{StaticResource DimColor}" />
-                    <ProgressBar x:Name="ModelProgress" ProgressColor="{StaticResource AccentColor}" IsVisible="False" />
-                    <Button x:Name="DownloadButton" Text="Скачать нейросети (~183 МБ)" Clicked="OnDownload" />
+            <Grid ColumnDefinitions="48,*,24" ColumnSpacing="14" Padding="0,12" BackgroundColor="Transparent">
+                <Grid.GestureRecognizers><TapGestureRecognizer Tapped="OnQuality" /></Grid.GestureRecognizers>
+                <Label Text="▂▄▆" FontSize="20" HorizontalOptions="Center" VerticalOptions="Center" />
+                <VerticalStackLayout Grid.Column="1" VerticalOptions="Center" Spacing="2">
+                    <Label Text="Качество медиафайлов" FontSize="17" />
+                    <Label x:Name="QualitySub" FontSize="13" TextColor="{StaticResource MutedColor}" />
                 </VerticalStackLayout>
-            </Border>
+                <Label Grid.Column="2" Text="›" FontSize="26" TextColor="{StaticResource MutedColor}" VerticalOptions="Center" />
+            </Grid>
 
-            <Border BackgroundColor="{StaticResource SurfaceColor}" Stroke="#23232F" StrokeThickness="1" Padding="16">
-                <Border.StrokeShape><RoundRectangle CornerRadius="18" /></Border.StrokeShape>
-                <VerticalStackLayout Spacing="8">
-                    <Label Text="Плавные переходы" FontSize="17" FontAttributes="Bold" />
-                    <Label FontSize="14" TextColor="{StaticResource MutedColor}" LineHeight="1.25"
-                           Text="В конце трека следующий плавно вплывает, пока текущий затихает." />
-                    <Label x:Name="FadeLabel" FontSize="13" TextColor="{StaticResource DimColor}" />
-                    <Slider x:Name="FadeSlider" Minimum="0" Maximum="12" ValueChanged="OnFadeChanged" />
+            <Grid ColumnDefinitions="48,*,24" ColumnSpacing="14" Padding="0,12" BackgroundColor="Transparent">
+                <Grid.GestureRecognizers><TapGestureRecognizer Tapped="OnProcess" /></Grid.GestureRecognizers>
+                <Label Text="✦" FontSize="24" HorizontalOptions="Center" VerticalOptions="Center" />
+                <VerticalStackLayout Grid.Column="1" VerticalOptions="Center" Spacing="2">
+                    <Label Text="Нейросети и обновление треков" FontSize="17" />
+                    <Label Text="Скачивание моделей • Улучшение звука" FontSize="13" TextColor="{StaticResource MutedColor}" />
                 </VerticalStackLayout>
-            </Border>
+                <Label Grid.Column="2" Text="›" FontSize="26" TextColor="{StaticResource MutedColor}" VerticalOptions="Center" />
+            </Grid>
 
-            <Border BackgroundColor="{StaticResource SurfaceColor}" Stroke="#23232F" StrokeThickness="1" Padding="16">
-                <Border.StrokeShape><RoundRectangle CornerRadius="18" /></Border.StrokeShape>
-                <VerticalStackLayout Spacing="8">
-                    <Label Text="Улучшение старых треков" FontSize="17" FontAttributes="Bold" />
-                    <Label FontSize="14" TextColor="{StaticResource MutedColor}" LineHeight="1.25"
-                           Text="Тексты проверяются сами. Пересчёт звука (подпевки и чистая музыка) тяжёлый, около 8 минут на трек, поэтому запускается только по кнопке. Держите приложение открытым: экран не будет гаснуть." />
-                    <Label x:Name="MigStatus" FontSize="13" TextColor="{StaticResource DimColor}" />
-                    <Button x:Name="MigButton" Text="Улучшить звук" Clicked="OnMigrate" />
-                </VerticalStackLayout>
-            </Border>
-
-            <Border BackgroundColor="{StaticResource SurfaceColor}" Stroke="#23232F" StrokeThickness="1" Padding="16">
+            <Border BackgroundColor="{StaticResource SurfaceColor}" Stroke="#23232F" StrokeThickness="1" Padding="16" Margin="0,20,0,0">
                 <Border.StrokeShape><RoundRectangle CornerRadius="18" /></Border.StrokeShape>
                 <VerticalStackLayout Spacing="6">
                     <Label Text="О приложении" FontSize="17" FontAttributes="Bold" />

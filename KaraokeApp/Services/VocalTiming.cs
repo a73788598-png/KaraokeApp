@@ -26,6 +26,22 @@ public static class VocalTiming
         public int[] CharStart, CharEnd;
         public double[] Start, End;
 
+        /// <summary>То же, но дробное: плавное продвижение внутри слова.</summary>
+        public double CharsSungF(double pos)
+        {
+            if (Start.Length == 0 || pos < Start[0]) return 0;
+            for (int k = 0; k < Start.Length; k++)
+            {
+                if (pos < Start[k]) return CharEnd[k - 1];
+                if (pos < End[k])
+                {
+                    double f = (pos - Start[k]) / Math.Max(0.01, End[k] - Start[k]);
+                    return CharStart[k] + (CharEnd[k] - CharStart[k]) * f;
+                }
+            }
+            return CharEnd[^1];
+        }
+
         /// <summary>Сколько символов строки уже спето к моменту pos.</summary>
         public int CharsSung(double pos)
         {

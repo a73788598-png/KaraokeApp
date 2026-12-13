@@ -34,17 +34,30 @@ public static class Separator
             if (mode == "neural")
             {
                 // 1. Две нейросети: одна выделяет вокал, другая — чистую музыку; результаты усредняем
+                bool light = Prefs.LightNeural;
                 var (vL, vR) = await Task.Run(() =>
-                    MdxSeparator.ExtractVocals(ModelManager.ModelPath, left, right, p => report(1, p * 0.5), ct), ct);
-                var (mL, mR) = await Task.Run(() =>
-                    MdxSeparator.Run(ModelManager.PathOf(ModelManager.Kind.Inst), left, right, p => report(1, 0.5 + p * 0.5), ct, out _), ct);
-                for (int i = 0; i < n; i++)
+                    MdxSeparator.ExtractVocals(ModelManager.ModelPath, left, right, p => report(1, light ? p : p * 0.5), ct), ct);
+                float[] mL, mR;
+                if (Prefs.LightNeural)
                 {
-                    // музыка = среднее двух оценок; голос целиком = микс − музыка
-                    mL[i] = 0.5f * ((left[i] - vL[i]) + mL[i]);
-                    mR[i] = 0.5f * ((right[i] - vR[i]) + mR[i]);
-                    vL[i] = left[i] - mL[i];
-                    vR[i] = right[i] - mR[i];
+                    // «Обычное»: одна нейросеть для голоса, музыка = микс − голос
+                    var lmL = new float[n]; var lmR = new float[n];
+                    for (int i = 0; i < n; i++) { lmL[i] = left[i] - vL[i]; lmR[i] = right[i] - vR[i]; }
+                    mL = lmL; mR = lmR;
+                }
+                else
+                {
+                    var (iL, iR) = await Task.Run(() =>
+                        MdxSeparator.Run(ModelManager.PathOf(ModelManager.Kind.Inst), left, right, p => report(1, 0.5 + p * 0.5), ct, out _), ct);
+                    mL = iL; mR = iR;
+                    for (int i = 0; i < n; i++)
+                    {
+                        // музыка = среднее двух оценок; голос целиком = микс − музыка
+                        mL[i] = 0.5f * ((left[i] - vL[i]) + mL[i]);
+                        mR[i] = 0.5f * ((right[i] - vR[i]) + mR[i]);
+                        vL[i] = left[i] - mL[i];
+                        vR[i] = right[i] - mR[i];
+                    }
                 }
 
                 // 2. Караоке-нейросеть: основной голос отдельно от подпевок — по звучанию

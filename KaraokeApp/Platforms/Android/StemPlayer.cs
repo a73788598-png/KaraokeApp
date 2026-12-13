@@ -55,6 +55,8 @@ public sealed class StemPlayer : IDisposable
     }
 
     float gLead = 1, gBack = 1, gMusic = 1;
+    readonly EqFilter eq = new();
+    readonly AudioTimestamp ts = new();
 
     public double Duration => totalFrames / (double)Rate;
     public bool IsPlaying => playing;
@@ -67,7 +69,22 @@ public sealed class StemPlayer : IDisposable
             if (ps >= 0) return ps / (double)Rate;
             long head;
             try { head = track.PlaybackHeadPosition & 0xFFFFFFFFL; } catch { head = 0; }
-            long pos = Math.Min(baseFrame + head, totalFrames);
+            double frames = head;
+            if (playing)
+            {
+                // точная позиция по метке времени звукового тракта: без «ступенек» и с учётом задержки вывода
+                try
+                {
+                    if (track.GetTimestamp(ts) && ts.FramePosition > 0)
+                    {
+                        double el = (Java.Lang.JavaSystem.NanoTime() - ts.NanoTime) / 1e9;
+                        double est = ts.FramePosition + Math.Max(0, el) * Rate;
+                        if (el < 0.5 && Math.Abs(est - head) < 0.3 * Rate) frames = est;
+                    }
+                }
+                catch { }
+            }
+            long pos = Math.Min(baseFrame + (long)frames, totalFrames);
             return pos / (double)Rate;
         }
     }
@@ -200,6 +217,7 @@ public sealed class StemPlayer : IDisposable
             }
             gLead = tLead; gBack = tBack; gMusic = v2;
 
+            eq.Process(mix, frames);
             try { track.Write(mix, 0, samples); } catch { }
         }
     }

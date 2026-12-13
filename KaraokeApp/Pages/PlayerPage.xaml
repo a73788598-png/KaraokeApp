@@ -42,6 +42,19 @@
             <VerticalStackLayout x:Name="LyricsStack" Spacing="2" />
         </ScrollView>
 
+        <!-- Предупреждение про подпевки (пока не началась первая строка) -->
+        <Border Grid.Row="2" x:Name="BackNote" IsVisible="False" VerticalOptions="Start" Padding="14,10"
+                BackgroundColor="#14141C" Stroke="#23232F" StrokeThickness="1">
+            <Border.StrokeShape><RoundRectangle CornerRadius="14" /></Border.StrokeShape>
+            <VerticalStackLayout Spacing="8">
+                <Label FontSize="13" TextColor="{StaticResource MutedColor}" LineHeight="1.2"
+                       Text="(Функция подпевок может работать неточно и нечётко: из-за этого иногда слышен основной вокал. Если не нравится, подпевки можно полностью отключить — музыка будет идти без голоса и без подпевок.)" />
+                <Label Text="Отключить подпевки" FontSize="14" FontAttributes="Bold" TextColor="{StaticResource AccentColor}">
+                    <Label.GestureRecognizers><TapGestureRecognizer Tapped="OnBackOff" /></Label.GestureRecognizers>
+                </Label>
+            </VerticalStackLayout>
+        </Border>
+
         <!-- Обратный отсчёт до начала пения -->
         <Label Grid.Row="2" x:Name="CountLabel" IsVisible="False" InputTransparent="True" FontSize="110" FontAttributes="Bold"
                TextColor="{StaticResource AccentColor}" HorizontalOptions="Center" VerticalOptions="Center" Opacity="0.9" />

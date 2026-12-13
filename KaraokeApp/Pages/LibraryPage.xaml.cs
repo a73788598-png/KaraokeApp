@@ -10,11 +10,19 @@ public partial class LibraryPage : ContentPage
         InitializeComponent();
     }
 
+    string shownKey;
+    bool opening;
+
     protected override void OnAppearing()
     {
         base.OnAppearing();
-        Tracks.ItemsSource = null;
-        Tracks.ItemsSource = Library.Items.ToList();
+        // пересобираем список только если что-то поменялось — иначе экран каждый раз перерисовывается заново
+        var key = string.Join("|", Library.Items.Select(t => t.Id + t.Title + t.Artist + t.CoverName));
+        if (key != shownKey)
+        {
+            shownKey = key;
+            Tracks.ItemsSource = Library.Items.ToList();
+        }
         int n = Library.Items.Count;
         string word = (n % 10 == 1 && n % 100 != 11) ? "трек"
             : (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14)) ? "трека" : "треков";
@@ -24,7 +32,11 @@ public partial class LibraryPage : ContentPage
     async void OnTrackTapped(object sender, TappedEventArgs e)
     {
         if ((sender as BindableObject)?.BindingContext is not TrackItem t) return;
+        if (opening) return;
+        opening = true;
+        Haptic.Tap();
         AppState.Current = t;
-        await Shell.Current.GoToAsync("player");
+        try { await Shell.Current.GoToAsync("player"); }
+        finally { opening = false; }
     }
 }

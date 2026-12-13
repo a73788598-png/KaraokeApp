@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:c="clr-namespace:KaraokeApp.Controls"
+             x:Class="KaraokeApp.Pages.ProcessSettingsPage"
+             Title="Нейросети и обработка" Shell.PresentationMode="ModalAnimated" Shell.TabBarIsVisible="False">
+  <Grid RowDefinitions="*,Auto">
+    <ScrollView>
+        <VerticalStackLayout Padding="20,24,20,24" Spacing="20">
+            <Grid ColumnDefinitions="44,*">
+                <ImageButton Source="chevron_left.png" WidthRequest="44" HeightRequest="44" Padding="10"
+                             BackgroundColor="Transparent" Clicked="OnBack" />
+                <Label Grid.Column="1" Text="Нейросети" Style="{StaticResource H1}" VerticalOptions="Center" />
+            </Grid>
+
+            <Border x:Name="NeuralCard" BackgroundColor="{StaticResource SurfaceColor}" Stroke="#23232F" StrokeThickness="1" Padding="16">
+                <Border.StrokeShape><RoundRectangle CornerRadius="18" /></Border.StrokeShape>
+                <VerticalStackLayout Spacing="10">
+                    <VerticalStackLayout Spacing="6">
+                        <Label Text="Нейросеть" FontSize="17" FontAttributes="Bold" />
+                        <Label FontSize="14" TextColor="{StaticResource MutedColor}" LineHeight="1.25"
+                               Text="Нейросети работают прямо на телефоне: одна выделяет голос, вторая — чистую музыку, третья отделяет основной голос от подпевок. Сколько сетей использовать, выбирается в «Качество медиафайлов»." />
+                    </VerticalStackLayout>
+                    <Label x:Name="ModelStatus" FontSize="13" TextColor="{StaticResource DimColor}" />
+                    <ProgressBar x:Name="ModelProgress" ProgressColor="{StaticResource AccentColor}" IsVisible="False" />
+                    <Button x:Name="DownloadButton" Text="Скачать нейросети (~183 МБ)" Clicked="OnDownload" />
+                </VerticalStackLayout>
+            </Border>
+
+            <Border BackgroundColor="{StaticResource SurfaceColor}" Stroke="#23232F" StrokeThickness="1" Padding="16">
+                <Border.StrokeShape><RoundRectangle CornerRadius="18" /></Border.StrokeShape>
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="Улучшение старых треков" FontSize="17" FontAttributes="Bold" />
+                    <Label FontSize="14" TextColor="{StaticResource MutedColor}" LineHeight="1.25"
+                           Text="Тексты проверяются сами. Пересчёт звука (подпевки и чистая музыка) тяжёлый, около 8 минут на трек, поэтому запускается только по кнопке. Держите приложение открытым: экран не будет гаснуть." />
+                    <Label x:Name="MigStatus" FontSize="13" TextColor="{StaticResource DimColor}" />
+                    <Button x:Name="MigButton" Text="Улучшить звук" Clicked="OnMigrate" />
+                </VerticalStackLayout>
+            </Border>
+
+        </VerticalStackLayout>
+    </ScrollView>
+    <c:MiniPlayer Grid.Row="1" Margin="20,0" />
+  </Grid>
+</ContentPage>

@@ -50,13 +50,44 @@ public static class Playback
     {
         Stop(notify: false);
         EnsureTimer();
-        var p = new StemPlayer(Library.LeadPath(t.Id), Library.BackPath(t.Id), Library.MusicPath(t.Id));
+        Attach(new StemPlayer(Library.LeadPath(t.Id), Library.BackPath(t.Id), Library.MusicPath(t.Id)), t);
+    }
+
+    /// <summary>То же, но тяжёлое создание плеера идёт не в потоке интерфейса — экран не подвисает.</summary>
+    public static async Task OpenAsync(TrackItem t)
+    {
+        Stop(notify: false);
+        EnsureTimer();
+        var p = await Task.Run(() => new StemPlayer(Library.LeadPath(t.Id), Library.BackPath(t.Id), Library.MusicPath(t.Id)));
+        Attach(p, t);
+    }
+
+    static void Attach(StemPlayer p, TrackItem t)
+    {
         Player = p;
         Track = t;
         p.Ended += () => { if (Player == p) OnEnded(); };
         ApplyVolumes();
         Player.Play();
+        RandomizeNext();
         Changed?.Invoke();
+    }
+
+    /// <summary>Применить настройки громкости заново.</summary>
+    public static void Reapply() => ApplyVolumes();
+
+    /// <summary>«Стандартное» перемешивание: следующий трек выбирается случайно, повторы возможны.</summary>
+    static void RandomizeNext()
+    {
+        if (!Shuffle || Prefs.SmartShuffle || Track == null) return;
+        var order = Order();
+        if (order.Count < 3) return;
+        var rnd = new Random();
+        var cand = order.Where(t => t.Id != Track.Id).ToList();
+        var pick = cand[rnd.Next(cand.Count)];
+        shuffled.Remove(pick.Id);
+        int at = shuffled.IndexOf(Track.Id);
+        shuffled.Insert(at + 1, pick.Id);
     }
 
     // ----- очередь: скачанные треки в том же порядке, что и в библиотеке -----
@@ -101,6 +132,20 @@ public static class Playback
             Changed?.Invoke();
             return;
         }
+        if (!Prefs.Gapless)
+        {
+            // без «Без пауз» — две секунды тишины между треками
+            var cur = Track;
+            _ = Task.Run(async () =>
+            {
+                await Task.Delay(2000);
+                MainThread.BeginInvokeOnMainThread(() =>
+                {
+                    if (Track == cur && !(Player?.IsPlaying ?? false) && !Next(auto: true)) Changed?.Invoke();
+                });
+            });
+            return;
+        }
         if (!Next(auto: true)) Changed?.Invoke(); // плейлист кончился — просто пауза
     }
 
@@ -115,7 +160,14 @@ public static class Playback
             idx++;
             if (idx >= order.Count)
             {
-                if (auto && Repeat == 0) return false;
+                if (auto && Repeat == 0)
+                {
+                    if (!Prefs.Nonstop || order.Count < 2) return false;
+                    // нон-стоп: очередь кончилась — включаем случайный другой трек из библиотеки
+                    var rnd = new Random();
+                    var cand = order.Where(t => t.Id != Track?.Id).ToList();
+                    try { Open(cand[rnd.Next(cand.Count)]); return true; } catch { return false; }
+                }
                 idx = 0;
             }
             try { Open(order[idx]); return true; }
@@ -142,9 +194,10 @@ public static class Playback
     public static void Stop(bool notify = true)
     {
         CancelFade();
-        Player?.Dispose();
+        var old = Player;
         Player = null;
         Track = null;
+        if (old != null) _ = Task.Run(() => { try { old.Dispose(); } catch { } });
         if (notify) Changed?.Invoke();
     }
 
@@ -178,9 +231,9 @@ public static class Playback
     static void Apply(StemPlayer p, double gain)
     {
         if (p == null) return;
-        p.Volumes[0] = (float)(Volumes[0] / 100 * gain);
-        p.Volumes[1] = (float)(Volumes[1] / 100 * gain);
-        p.Volumes[2] = (float)(Volumes[2] / 100 * gain);
+        p.Volumes[0] = (float)(Volumes[0] / 100 * gain * Prefs.MasterGain);
+        p.Volumes[1] = (float)(Volumes[1] / 100 * gain * Prefs.MasterGain);
+        p.Volumes[2] = (float)(Volumes[2] / 100 * gain * Prefs.MasterGain);
     }
 
     // ----- плавный переход: следующий трек вплывает, пока текущий затихает -----
@@ -223,7 +276,7 @@ public static class Playback
     {
         var p = Player;
         if (p == null || !p.IsPlaying) return;
-        int xf = CrossfadeSeconds;
+        int xf = (Prefs.Automix && Prefs.Gapless) ? CrossfadeSeconds : 0;
         if (xf <= 0 || Repeat == 2) { if (fadeIn != null) CancelFade(); return; }
         double remain = p.Duration - p.Position;
 
@@ -261,7 +314,8 @@ public static class Playback
             fadeIn = null; fadeTrack = null;
             gainOld = 1; gainNew = 0;
             ApplyVolumes();
-            try { old.Dispose(); } catch { }
+            _ = Task.Run(() => { try { old.Dispose(); } catch { } });
+            RandomizeNext();
             Haptic.Tap();
             Changed?.Invoke();
         }
