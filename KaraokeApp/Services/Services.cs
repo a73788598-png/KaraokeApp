@@ -131,6 +131,30 @@ public static class Library
         Save();
     }
 
+    /// <summary>Полный сброс: удаляет треки и нейросети с телефона. Копии на ваших дисках НЕ трогает.</summary>
+    public static void ResetAll(bool alsoModels)
+    {
+        var ids = Items.Select(x => x.Id).ToList();
+        Items = new List<TrackItem>();
+        Save();
+        foreach (var id in ids) { try { Directory.Delete(TrackDir(id), true); } catch { } }
+        try { var root = Path.Combine(FileSystem.AppDataDirectory, "tracks"); if (Directory.Exists(root)) Directory.Delete(root, true); } catch { }
+        if (alsoModels) { try { var m = Path.Combine(FileSystem.AppDataDirectory, "models"); if (Directory.Exists(m)) Directory.Delete(m, true); } catch { } }
+    }
+
+    public static long BytesOf(string dir)
+    {
+        try
+        {
+            if (!Directory.Exists(dir)) return 0;
+            return new DirectoryInfo(dir).EnumerateFiles("*", SearchOption.AllDirectories).Sum(f => f.Length);
+        }
+        catch { return 0; }
+    }
+
+    public static long TracksBytes => BytesOf(Path.Combine(FileSystem.AppDataDirectory, "tracks"));
+    public static long ModelsBytes => BytesOf(Path.Combine(FileSystem.AppDataDirectory, "models"));
+
     public static void Remove(TrackItem t)
     {
         Items.RemoveAll(x => x.Id == t.Id);

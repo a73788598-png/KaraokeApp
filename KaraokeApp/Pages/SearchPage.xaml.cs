@@ -6,94 +6,85 @@ namespace KaraokeApp.Pages;
 public partial class SearchPage : ContentPage
 {
     CancellationTokenSource searchCts;
-    bool crashShown;
-    bool leftForOtherPage;
 
-    public SearchPage()
-    {
-        InitializeComponent();
-    }
+    public SearchPage() { InitializeComponent(); }
 
-    protected override async void OnAppearing()
+    protected override void OnAppearing()
     {
         base.OnAppearing();
-
-        // вернулись с другого экрана — поиск сбрасываем, чтобы текст не «застревал»
-        if (leftForOtherPage)
-        {
-            leftForOtherPage = false;
-            ResetSearch();
-        }
-
-        RefreshDownloaded();
-        _ = LoadChart(Charts.Source, false);
-
-        var news = Updater.TakeWhatsNew();
-        if (news != null)
-        {
-            updateShown = true;
-            Updater.Pending = null;
-            Updater.PendingNews = news;
-            await Shell.Current.GoToAsync("update");
-            return;
-        }
-        _ = CheckUpdate();
-
-        if (crashShown) return;
-        crashShown = true;
-        var crash = CrashLog.Take();
-        if (crash != null)
-            await DisplayAlert("Прошлый запуск завершился с ошибкой",
-                crash.Length > 1500 ? crash.Substring(0, 1500) : crash, "OK");
+        BuildIdle();
     }
 
-    static bool updateShown;
-
-    /// <summary>Вышла новая версия — полноэкранное окно (один раз за запуск).</summary>
-    async Task CheckUpdate()
+    void BuildIdle()
     {
-        if (updateShown) return;
-        var r = await Updater.CheckAsync();
-        if (r == null || updateShown) return;
-        updateShown = true;
-        Updater.Pending = r;
-        await Shell.Current.GoToAsync("update");
+        PopularFlex.Children.Clear();
+        var pop = HomeFeed.PopularQueries(10);
+        foreach (var q in pop) PopularFlex.Children.Add(Chip(q));
+        if (pop.Count == 0)
+            PopularFlex.Children.Add(new Label { Text = "Появятся, когда загрузятся чарты.", FontSize = 14, TextColor = (Color)Application.Current.Resources["MutedColor"] });
+
+        RecentList.Children.Clear();
+        var rec = HomeFeed.Recent;
+        RecentHeader.IsVisible = rec.Count > 0;
+        foreach (var q in rec)
+        {
+            var row = new Grid { ColumnDefinitions = new ColumnDefinitionCollection(new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Auto)), Padding = new Thickness(0, 8) };
+            var l = new Label { Text = "🕘  " + q, FontSize = 15, VerticalOptions = LayoutOptions.Center, LineBreakMode = LineBreakMode.TailTruncation };
+            var tap = new TapGestureRecognizer();
+            var qq = q;
+            tap.Tapped += (_, _) => { Haptic.Tap(); QueryEntry.Text = qq; _ = SearchDebounced(qq, 0); };
+            l.GestureRecognizers.Add(tap);
+            var x = new Label { Text = "✕", FontSize = 15, TextColor = (Color)Application.Current.Resources["DimColor"], Padding = new Thickness(12, 0), VerticalOptions = LayoutOptions.Center };
+            var tx = new TapGestureRecognizer();
+            tx.Tapped += (_, _) => { HomeFeed.RemoveRecent(qq); BuildIdle(); };
+            x.GestureRecognizers.Add(tx);
+            row.Add(l); row.Add(x, 1);
+            RecentList.Children.Add(row);
+        }
     }
 
-    async Task Go(string route)
+    View Chip(string q)
     {
-        leftForOtherPage = true;
-        await Shell.Current.GoToAsync(route);
+        var b = new Border
+        {
+            Margin = new Thickness(0, 0, 8, 8),
+            Padding = new Thickness(14, 8),
+            BackgroundColor = Color.FromArgb("#1E1B2B"),
+            Stroke = Color.FromArgb("#3A2A5C"),
+            StrokeThickness = 1,
+            StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = 18 },
+            Content = new Label { Text = q, FontSize = 14 }
+        };
+        var tap = new TapGestureRecognizer();
+        tap.Tapped += (_, _) => { Haptic.Tap(); QueryEntry.Text = q; _ = SearchDebounced(q, 0); };
+        b.GestureRecognizers.Add(tap);
+        return b;
     }
 
-    // ---------- поиск ----------
+    void OnClearRecent(object sender, TappedEventArgs e) { HomeFeed.ClearRecent(); BuildIdle(); }
 
     void ResetSearch()
     {
         searchCts?.Cancel();
         QueryEntry.Text = "";
         QueryEntry.Unfocus();
-        ShowHome();
+        ShowIdle();
     }
 
-    void ShowHome()
+    void ShowIdle()
     {
         ResultsPanel.IsVisible = false;
-        HomeList.IsVisible = true;
+        IdlePanel.IsVisible = true;
         ClearButton.IsVisible = false;
         Busy.IsVisible = Busy.IsRunning = false;
+        BuildIdle();
     }
 
     void OnClear(object sender, EventArgs e) => ResetSearch();
 
-    /// <summary>Жест «назад» при открытом поиске — закрывает поиск, а не приложение.</summary>
     protected override bool OnBackButtonPressed()
     {
-        if (!string.IsNullOrEmpty(QueryEntry.Text) || ResultsPanel.IsVisible)
-        {
-            ResetSearch();
-            return true;
-        }
+        if (!string.IsNullOrEmpty(QueryEntry.Text) || ResultsPanel.IsVisible) { ResetSearch(); return true; }
         return base.OnBackButtonPressed();
     }
 
@@ -114,7 +105,7 @@ public partial class SearchPage : ContentPage
         if (q.Length < 2)
         {
             ResultsPanel.IsVisible = false;
-            HomeList.IsVisible = true;
+            IdlePanel.IsVisible = true;
             Busy.IsVisible = Busy.IsRunning = false;
             return;
         }
@@ -122,13 +113,12 @@ public partial class SearchPage : ContentPage
         try
         {
             if (delayMs > 0) await Task.Delay(delayMs, cts.Token);
-            HomeList.IsVisible = false;
+            IdlePanel.IsVisible = false;
             ResultsPanel.IsVisible = true;
             HintLabel.IsVisible = false;
             Results.IsVisible = false;
             Busy.IsVisible = Busy.IsRunning = true;
 
-            // сверху — скачанные, ниже — каталог (без повторов и без уже скачанных)
             var mine = MusicSearch.Downloaded(q);
             var found = await MusicSearch.SearchAsync(q, cts.Token);
             if (cts.IsCancellationRequested) return;
@@ -138,9 +128,10 @@ public partial class SearchPage : ContentPage
             Busy.IsVisible = Busy.IsRunning = false;
             Results.ItemsSource = list;
             Results.IsVisible = list.Count > 0;
-            if (list.Count == 0)
+            if (list.Count > 0) HomeFeed.AddRecent(q);
+            else
             {
-                HintLabel.Text = "Ничего не нашли. Попробуйте другой запрос или загрузите свой файл.";
+                HintLabel.Text = "Ничего не нашли. Попробуйте другой запрос или загрузите свой файл на главной.";
                 HintLabel.IsVisible = true;
             }
         }
@@ -161,169 +152,10 @@ public partial class SearchPage : ContentPage
         if (c.IsDownloaded)
         {
             var t = Library.Items.FirstOrDefault(x => x.Id == c.TrackId);
-            if (t != null)
-            {
-                AppState.Current = t;
-                await Go("player");
-                return;
-            }
+            if (t != null) { AppState.Current = t; await Shell.Current.GoToAsync("player"); return; }
         }
         AppState.ChartPick = c;
-        AppState.ChartPickSource = null; // из поиска, не из чарта
-        await Go("chart-track");
-    }
-
-    async void OnUploadTapped(object sender, TappedEventArgs e)
-    {
-        var (path, fileName) = await PickAudio();
-        if (path == null) return;
-
-        var name = Path.GetFileNameWithoutExtension(fileName ?? path);
-        string title = name, artist = "";
-        var dash = name.IndexOf(" - ", StringComparison.Ordinal);
-        if (dash > 0)
-        {
-            artist = name.Substring(0, dash).Trim();
-            title = name.Substring(dash + 3).Trim();
-        }
-
-        // теги из самого файла: название, исполнитель, встроенная обложка
-        var tags = KaraokeApp.Audio.AudioDecoder.ReadTags(path);
-        if (!string.IsNullOrWhiteSpace(tags.title)) title = tags.title;
-        if (!string.IsNullOrWhiteSpace(tags.artist)) artist = tags.artist;
-
-        AppState.Job = new ProcessingJob
-        {
-            AudioPath = path,
-            Title = title,
-            Artist = artist,
-            LyricsQuery = $"{artist} {title}".Replace('_', ' ').Trim(),
-            CoverBytes = tags.cover
-        };
-        await Go("processing");
-    }
-
-    async Task<(string path, string name)> PickAudio()
-    {
-        try
-        {
-            return await AudioPick.PickAsync();
-        }
-        catch (Exception ex)
-        {
-            await DisplayAlert("Не получилось открыть файл", ex.Message, "OK");
-            return (null, null);
-        }
-    }
-
-    // ---------- главная: скачанные и чарты ----------
-
-    void RefreshDownloaded()
-    {
-        var items = Library.Items.ToList();
-        DownloadedSection.IsVisible = items.Count > 0;
-        BindableLayout.SetItemsSource(DownloadedList, items);
-    }
-
-    async void OnDownloadedTapped(object sender, TappedEventArgs e)
-    {
-        if ((sender as BindableObject)?.BindingContext is not TrackItem t) return;
-        AppState.Current = t;
-        await Go("player");
-    }
-
-    void OnYandex(object sender, EventArgs e) => _ = LoadChart(Charts.Yandex, false);
-    void OnApple(object sender, EventArgs e) => _ = LoadChart(Charts.Apple, false);
-    void OnSpotify(object sender, EventArgs e) => _ = LoadChart(Charts.Spotify, false);
-
-    async void OnChartRefresh(object sender, EventArgs e)
-    {
-        Haptic.Tap();
-        try { await LoadChart(Charts.Source, true); }
-        catch { }
-        finally { ChartRefresh.IsRefreshing = false; }
-    }
-
-    string shownChart;
-    DateTime shownAt;
-    CancellationTokenSource chartCts;
-
-    async Task LoadChart(string src, bool force)
-    {
-        Charts.Source = src;
-        StyleChartButtons(src);
-        ChartTitle.Text = Charts.TitleOf(src);
-
-        chartCts?.Cancel();
-        var cts = chartCts = new CancellationTokenSource();
-
-        var cached = await Task.Run(() => Charts.Cached(src));
-        if (cts.IsCancellationRequested) return;
-        bool hasCache = cached.HasValue;
-        if (hasCache)
-        {
-            if (shownChart != src || shownAt != cached.Value.updated)
-                ShowChart(src, cached.Value.items, cached.Value.updated, cts.Token);
-        }
-        else
-        {
-            HomeList.ItemsSource = null;
-            shownChart = null;
-            ChartUpdated.Text = "";
-        }
-        if (hasCache && !force && Charts.IsFresh(cached.Value.updated)) return;
-
-        ChartError.IsVisible = false;
-        if (!hasCache) ChartBusy.IsVisible = ChartBusy.IsRunning = true;
-        try
-        {
-            var items = await Task.Run(() => Charts.FetchAsync(src, cts.Token));
-            if (cts.IsCancellationRequested || Charts.Source != src) return;
-            ShowChart(src, items, DateTime.Now, cts.Token);
-        }
-        catch (OperationCanceledException) { }
-        catch
-        {
-            if (cts.IsCancellationRequested || Charts.Source != src) return;
-            if (hasCache && force) ChartUpdated.Text = "не удалось обновить";
-            if (!hasCache)
-            {
-                ChartError.Text = $"Не удалось загрузить чарт {Charts.NameOf(src)}. Проверьте интернет или выберите другой.";
-                ChartError.IsVisible = true;
-            }
-        }
-        finally
-        {
-            if (cts == chartCts) ChartBusy.IsVisible = ChartBusy.IsRunning = false;
-        }
-    }
-
-    void ShowChart(string src, List<ChartEntry> items, DateTime updated, CancellationToken ct)
-    {
-        shownChart = src;
-        shownAt = updated;
-        HomeList.ItemsSource = items;
-        ChartUpdated.Text = (DateTime.Now - updated).TotalSeconds < 90 ? "обновлено только что" : "обновлено " + updated.ToString("HH:mm");
-        // у Spotify нет обложек — догружаем в фоне
-        if (items.Any(i => !i.HasCover))
-            _ = Task.Run(() => CoverCache.FillAsync(items, ct));
-    }
-
-    void StyleChartButtons(string src)
-    {
-        var accent = Color.FromArgb("#FF3EA5");
-        foreach (var (b, id) in new[] { (YandexButton, Charts.Yandex), (AppleButton, Charts.Apple), (SpotifyButton, Charts.Spotify) })
-        {
-            b.BackgroundColor = src == id ? accent : Colors.Transparent;
-            b.TextColor = src == id ? Color.FromArgb("#0A0A0F") : Color.FromArgb("#C8C8D6");
-        }
-    }
-
-    async void OnChartTapped(object sender, TappedEventArgs e)
-    {
-        if ((sender as BindableObject)?.BindingContext is not ChartEntry c) return;
-        AppState.ChartPick = c;
-        AppState.ChartPickSource = Charts.Source;
-        await Go("chart-track");
+        AppState.ChartPickSource = null;
+        await Shell.Current.GoToAsync("chart-track");
     }
 }

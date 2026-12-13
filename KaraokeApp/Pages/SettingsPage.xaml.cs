@@ -15,12 +15,39 @@ public partial class SettingsPage : ContentPage
     {
         base.OnAppearing();
         VersionLabel.Text = "Версия " + Updater.CurrentVersion;
-        ProfileName.Text = Account.IsSignedIn ? KaraokeApp.Controls.AvatarButton.NameFrom(Account.Email) : "Войти в KaraNova";
+        ProfileName.Text = Account.IsSignedIn ? Profile.DisplayName : "Войти в KaraNova";
         ProfileSub.Text = Account.IsSignedIn ? Account.Email + " · управление аккаунтом" : "Треки не потеряются, а чарты станут общими";
         BackupStatus.Text = CloudBackup.HasStores ? "Треки копируются на ваши диски: " + CloudBackup.Stores.Count + " шт. Файлы лежат только у вас, не на нашем сервере." : "Сохраняйте треки на свой Google Диск, чтобы не потерять их при смене телефона.";
+        NotifySwitch.IsToggled = Preferences.Get("notify_on", true);
+        ShowStorage();
         Refresh();
         ShowMig();
         Dispatcher.StartTimer(TimeSpan.FromSeconds(2), () => { ShowMig(); return IsLoaded && Window != null; });
+    }
+
+    static string Size(long b) => b >= 1L << 30 ? $"{b / (double)(1L << 30):0.0} ГБ" : b >= 1L << 20 ? $"{b / (double)(1L << 20):0} МБ" : $"{b / 1024} КБ";
+
+    void ShowStorage()
+    {
+        int n = Library.Items.Count;
+        var tracks = Task.Run(() => (Library.TracksBytes, Library.ModelsBytes));
+        StorageText.Text = "Считаем…";
+        _ = tracks.ContinueWith(t => MainThread.BeginInvokeOnMainThread(() =>
+            StorageText.Text = $"Скачано треков: {n}\nЗанимают: {Size(t.Result.Item1)}\nНейросети: {Size(t.Result.Item2)}"));
+    }
+
+    void OnNotifyToggled(object sender, ToggledEventArgs e) => Preferences.Set("notify_on", e.Value);
+
+    async void OnBack(object sender, EventArgs e) { Haptic.Tap(); await Shell.Current.GoToAsync(".."); }
+
+    async void OnResetAll(object sender, EventArgs e)
+    {
+        Haptic.Tap();
+        if (!await DisplayAlert("Сбросить всё?", "Все треки и нейросети будут удалены с телефона, их придётся скачивать заново. Копии на вашем Google Диске или Яндекс Диске останутся.", "Сбросить", "Отмена")) return;
+        Library.ResetAll(true); // событие удаления не вызывается — копии на дисках целы
+        ShowStorage();
+        Refresh();
+        await DisplayAlert("Готово", "Всё удалено с телефона.", "OK");
     }
 
     async void OnAccount(object sender, EventArgs e) { Haptic.Tap(); await Shell.Current.GoToAsync("account"); }

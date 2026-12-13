@@ -30,95 +30,19 @@
         </Border>
 
         <!-- Главная: один прокручиваемый список (чарты), сверху — загрузка и скачанные -->
-        <RefreshView Grid.Row="2" x:Name="ChartRefresh" Refreshing="OnChartRefresh" RefreshColor="{StaticResource AccentColor}">
-        <CollectionView x:Name="HomeList" SelectionMode="None">
-            <CollectionView.Header>
-                <VerticalStackLayout Spacing="14" Padding="0,0,0,4">
-                    <Border Stroke="{StaticResource AccentColor}" StrokeThickness="1.5" StrokeDashArray="4,3"
-                            BackgroundColor="Transparent" Padding="14">
-                        <Border.StrokeShape><RoundRectangle CornerRadius="16" /></Border.StrokeShape>
-                        <Border.GestureRecognizers><TapGestureRecognizer Tapped="OnUploadTapped" /></Border.GestureRecognizers>
-                        <Grid ColumnDefinitions="44,*" ColumnSpacing="14">
-                            <Border BackgroundColor="{StaticResource AccentSoftColor}" StrokeThickness="0" WidthRequest="44" HeightRequest="44">
-                                <Border.StrokeShape><RoundRectangle CornerRadius="12" /></Border.StrokeShape>
-                                <Image Source="upload_icon.png" WidthRequest="22" HeightRequest="22" />
-                            </Border>
-                            <VerticalStackLayout Grid.Column="1" VerticalOptions="Center" Spacing="2">
-                                <Label Text="Загрузить свой файл" FontSize="16" FontAttributes="Bold" />
-                                <Label Text="MP3, M4A, WAV, FLAC или OGG" FontSize="13" TextColor="{StaticResource MutedColor}" />
-                            </VerticalStackLayout>
-                        </Grid>
-                    </Border>
-
-                    <VerticalStackLayout x:Name="DownloadedSection" Spacing="4">
-                        <Label Text="СКАЧАННЫЕ" Style="{StaticResource Caps}" Margin="0,8,0,4" />
-                        <VerticalStackLayout x:Name="DownloadedList">
-                            <BindableLayout.ItemTemplate>
-                                <DataTemplate x:DataType="m:TrackItem">
-                                    <Grid Padding="0,6" ColumnDefinitions="52,*" ColumnSpacing="12">
-                                        <Grid.GestureRecognizers><TapGestureRecognizer Tapped="OnDownloadedTapped" /></Grid.GestureRecognizers>
-                                        <Border WidthRequest="52" HeightRequest="52" StrokeThickness="0" BackgroundColor="{Binding CoverColor}">
-                                            <Border.StrokeShape><RoundRectangle CornerRadius="10" /></Border.StrokeShape>
-                                            <Grid>
-                                                <Label Text="{Binding Initial}" FontSize="22" FontAttributes="Bold" TextColor="#0A0A0F"
-                                                       HorizontalOptions="Center" VerticalOptions="Center" />
-                                                <Image Source="{Binding CoverFile}" Aspect="AspectFill" />
-                                            </Grid>
-                                        </Border>
-                                        <VerticalStackLayout Grid.Column="1" VerticalOptions="Center" Spacing="2">
-                                            <Label Text="{Binding Title}" FontSize="15" FontAttributes="Bold" LineBreakMode="TailTruncation" />
-                                            <Label Text="{Binding Artist}" FontSize="13" TextColor="{StaticResource MutedColor}" LineBreakMode="TailTruncation" />
-                                        </VerticalStackLayout>
-                                    </Grid>
-                                </DataTemplate>
-                            </BindableLayout.ItemTemplate>
-                        </VerticalStackLayout>
-                    </VerticalStackLayout>
-
-                    <Grid ColumnDefinitions="*,Auto" Margin="0,8,0,0">
-                        <Label x:Name="ChartTitle" Text="ТОП-100 ЯНДЕКС МУЗЫКИ" Style="{StaticResource Caps}" VerticalOptions="Center" />
-                        <Label Grid.Column="1" x:Name="ChartUpdated" FontSize="11" TextColor="{StaticResource DimColor}" VerticalOptions="Center" />
-                    </Grid>
-                    <Border BackgroundColor="{StaticResource SurfaceColor}" StrokeThickness="0" Padding="4">
-                        <Border.StrokeShape><RoundRectangle CornerRadius="12" /></Border.StrokeShape>
-                        <Grid ColumnDefinitions="*,*,*" ColumnSpacing="4">
-                            <Button x:Name="YandexButton" Text="Яндекс" Clicked="OnYandex" FontSize="13" HeightRequest="38" CornerRadius="9" Padding="0" />
-                            <Button Grid.Column="1" x:Name="AppleButton" Text="Apple Music" Clicked="OnApple" FontSize="13" HeightRequest="38" CornerRadius="9" Padding="0" />
-                            <Button Grid.Column="2" x:Name="SpotifyButton" Text="Spotify" Clicked="OnSpotify" FontSize="13" HeightRequest="38" CornerRadius="9" Padding="0" />
-                        </Grid>
-                    </Border>
-                    <ActivityIndicator x:Name="ChartBusy" IsVisible="False" IsRunning="False" />
-                    <Label x:Name="ChartError" IsVisible="False" FontSize="14" TextColor="{StaticResource MutedColor}" />
-                </VerticalStackLayout>
-            </CollectionView.Header>
-            <CollectionView.ItemTemplate>
-                <DataTemplate x:DataType="s:ChartEntry">
-                    <Grid Padding="0,6" ColumnDefinitions="40,52,*" ColumnSpacing="12">
-                        <Grid.GestureRecognizers><TapGestureRecognizer Tapped="OnChartTapped" /></Grid.GestureRecognizers>
-                        <VerticalStackLayout VerticalOptions="Center" Spacing="1">
-                            <Label Text="{Binding PositionText}" FontSize="17" FontAttributes="Bold" HorizontalOptions="Center" />
-                            <Label Text="{Binding TrendText}" FontSize="10" FontAttributes="Bold" TextColor="{Binding TrendColor}" HorizontalOptions="Center" />
-                        </VerticalStackLayout>
-                        <Border Grid.Column="1" WidthRequest="52" HeightRequest="52" StrokeThickness="0" BackgroundColor="{Binding CoverColor}">
-                            <Border.StrokeShape><RoundRectangle CornerRadius="10" /></Border.StrokeShape>
-                            <Grid>
-                                <Label Text="{Binding Initial}" FontSize="22" FontAttributes="Bold" TextColor="#0A0A0F"
-                                       HorizontalOptions="Center" VerticalOptions="Center" />
-                                <Image Source="{Binding CoverUrl}" Aspect="AspectFill" IsVisible="{Binding HasCover}" />
-                            </Grid>
-                        </Border>
-                        <VerticalStackLayout Grid.Column="2" VerticalOptions="Center" Spacing="2">
-                            <Label Text="{Binding Title}" FontSize="15" FontAttributes="Bold" LineBreakMode="TailTruncation" />
-                            <Label Text="{Binding Artist}" FontSize="13" TextColor="{StaticResource MutedColor}" LineBreakMode="TailTruncation" />
-                        </VerticalStackLayout>
-                    </Grid>
-                </DataTemplate>
-            </CollectionView.ItemTemplate>
-            <CollectionView.Footer>
-                <BoxView HeightRequest="12" Color="Transparent" />
-            </CollectionView.Footer>
-        </CollectionView>
-        </RefreshView>
+        <ScrollView Grid.Row="2" x:Name="IdlePanel">
+            <VerticalStackLayout Spacing="14" Padding="0,0,0,12">
+                <Label Text="Популярные запросы" FontSize="18" FontAttributes="Bold" />
+                <FlexLayout x:Name="PopularFlex" Wrap="Wrap" JustifyContent="Start" />
+                <Grid ColumnDefinitions="*,Auto" Margin="0,10,0,0" x:Name="RecentHeader">
+                    <Label Text="Недавние поиски" FontSize="18" FontAttributes="Bold" VerticalOptions="Center" />
+                    <Label Grid.Column="1" Text="Очистить" FontSize="14" TextColor="{StaticResource AccentColor}" VerticalOptions="Center">
+                        <Label.GestureRecognizers><TapGestureRecognizer Tapped="OnClearRecent" /></Label.GestureRecognizers>
+                    </Label>
+                </Grid>
+                <VerticalStackLayout x:Name="RecentList" Spacing="2" />
+            </VerticalStackLayout>
+        </ScrollView>
 
         <!-- Результаты поиска -->
         <Grid Grid.Row="2" x:Name="ResultsPanel" IsVisible="False">

@@ -9,8 +9,18 @@ public partial class AccountPage : ContentPage
     protected override void OnAppearing()
     {
         base.OnAppearing();
+        Profile.Changed += OnProfileChanged;
         Show();
+        _ = Profile.RestoreAsync();
     }
+
+    protected override void OnDisappearing()
+    {
+        base.OnDisappearing();
+        Profile.Changed -= OnProfileChanged;
+    }
+
+    void OnProfileChanged() => Show();
 
     void Show()
     {
@@ -21,7 +31,7 @@ public partial class AccountPage : ContentPage
         TagLabel.IsVisible = !inn;
         if (inn)
         {
-            WhoLabel.Text = KaraokeApp.Controls.AvatarButton.NameFrom(Account.Email);
+            WhoLabel.Text = Profile.DisplayName;
             EmailLabel.Text = Account.Email;
             MethodLabel.Text = "Сейчас вы входите по почте или через Google: " + Account.Email;
         }
@@ -68,6 +78,43 @@ public partial class AccountPage : ContentPage
     }
 
     void OnSignOut(object s, EventArgs e) { Haptic.Tap(); Account.SignOut(); Status.Text = "Вы вышли."; Show(); }
+    void OnVk(object s, EventArgs e)
+    {
+        Haptic.Tap();
+        Status.Text = "Вход через ВК появится в ближайшем обновлении: сейчас заканчиваем безопасное подключение. Пока можно войти через Google или почту.";
+    }
+
+    async void OnEditProfile(object s, EventArgs e)
+    {
+        Haptic.Tap();
+        string pick = await DisplayActionSheet("Профиль", "Отмена", null, "Выбрать фото", "Изменить имя", Profile.HasAvatar ? "Убрать фото" : null);
+        try
+        {
+            if (pick == "Выбрать фото")
+            {
+                var f = await MediaPicker.Default.PickPhotoAsync(new MediaPickerOptions { Title = "Аватарка" });
+                if (f == null) return;
+                using var st = await f.OpenReadAsync();
+                await Profile.SetAvatarAsync(st);
+                Status.Text = CloudBackup.HasStores ? "Аватарка сохранена и скопирована на ваш диск." : "Аватарка сохранена. Подключите диск в «Резервной копии», чтобы она не потерялась.";
+            }
+            else if (pick == "Изменить имя")
+            {
+                var n = await DisplayPromptAsync("Ваше имя", "Так вас будут видеть в приложении.", "Сохранить", "Отмена", "Имя", 40, Keyboard.Text, Profile.Name);
+                if (n == null) return;
+                Profile.SetName(n);
+                Status.Text = "Имя сохранено.";
+            }
+            else if (pick == "Убрать фото")
+            {
+                Profile.RemoveAvatar();
+                Status.Text = "Фото убрано.";
+            }
+        }
+        catch (Exception ex) { Status.Text = "Не получилось: " + ex.Message; }
+        Show();
+    }
+
     async void OnBackup(object s, EventArgs e) { Haptic.Tap(); await Shell.Current.GoToAsync("backup"); }
     async void OnBack(object s, EventArgs e) => await Shell.Current.GoToAsync("..");
 }

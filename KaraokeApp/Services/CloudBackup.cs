@@ -480,14 +480,28 @@ public sealed class YandexDiskStore : IBackupStore
 
     static string P(string name) => Uri.EscapeDataString("app:/" + name);
 
+    /// <summary>Условное «место неизвестно»: очень большое число, чтобы выбор диска не считал его заполненным.</summary>
+    public const long UnknownSpace = 1L << 52;
+
     public async Task<long> FreeBytesAsync(CancellationToken ct)
     {
-        using var r = await SendAsync(HttpMethod.Get, Api + "/?fields=total_space,used_space", ct);
-        await Check(r);
-        using var d = JsonDocument.Parse(await r.Content.ReadAsStringAsync(ct));
-        long total = d.RootElement.GetProperty("total_space").GetInt64();
-        long used = d.RootElement.GetProperty("used_space").GetInt64();
-        return Math.Max(0, total - used);
+        // У приложения доступ только к своей папке, а общие сведения о месте на Диске требуют отдельного права.
+        // Если Яндекс его не даёт, место узнать нельзя: это не ошибка, копирование идёт, а нехватку места покажет сама загрузка (507).
+        try
+        {
+            using var r = await SendAsync(HttpMethod.Get, Api + "/?fields=total_space,used_space", ct);
+            int code = (int)r.StatusCode;
+            if (code == 401) { access = null; throw new ReauthException("Яндекс не подтвердил доступ. Подключите диск заново."); }
+            if (!r.IsSuccessStatusCode) return UnknownSpace;
+            using var d = JsonDocument.Parse(await r.Content.ReadAsStringAsync(ct));
+            long total = d.RootElement.GetProperty("total_space").GetInt64();
+            long used = d.RootElement.GetProperty("used_space").GetInt64();
+            return Math.Max(0, total - used);
+        }
+        catch (ReauthException) { throw; }
+        catch (HttpRequestException) { throw; }
+        catch (TaskCanceledException) { throw; }
+        catch (Exception) { return UnknownSpace; }
     }
 
     public async Task<Dictionary<string, RemoteFile>> ListAsync(CancellationToken ct)
@@ -782,7 +796,8 @@ public static class CloudBackup
             try
             {
                 long b = await s.FreeBytesAsync(ct);
-                text = b > (1L << 50) ? "без ограничений" : "свободно " + (b / 1073741824.0).ToString("0.0") + " ГБ";
+                if (s is YandexDiskStore && b >= YandexDiskStore.UnknownSpace) text = "копируется в папку приложения (свободное место Яндекс не сообщает)";
+                else text = b > (1L << 50) ? "без ограничений" : "свободно " + (b / 1073741824.0).ToString("0.0") + " ГБ";
             }
             catch (ReauthException ex) { text = ex.Message; }
             catch (Exception) { text = "не удалось проверить"; }

@@ -1,3 +1,4 @@
+using KaraokeApp.Audio;
 using KaraokeApp.Services;
 
 namespace KaraokeApp.Controls;
@@ -40,5 +41,21 @@ public partial class MiniPlayer : ContentView
 
     void OnToggle(object sender, EventArgs e) => Playback.Toggle();
 
-    void OnClose(object sender, EventArgs e) => Playback.Stop();
+    void OnNext(object sender, EventArgs e) { Haptic.Tap(); Playback.Next(auto: false); }
+
+    async void OnDevices(object sender, EventArgs e)
+    {
+        Haptic.Tap();
+        try
+        {
+            var list = OutputRoute.List(Playback.Player?.RoutedId ?? 0).ToList();
+            var names = list.Select(d => (d.Active ? "✓ " : "") + d.Name).ToArray();
+            var pick = await Shell.Current.DisplayActionSheet("Устройство вывода звука", "Отмена", null, names);
+            var i = Array.IndexOf(names, pick);
+            if (i < 0) return;
+            OutputRoute.PreferredId = list[i].Id;
+            Playback.Player?.ReapplyOutput();
+        }
+        catch { }
+    }
 }

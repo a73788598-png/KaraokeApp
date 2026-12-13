@@ -3,11 +3,15 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:c="clr-namespace:KaraokeApp.Controls"
              x:Class="KaraokeApp.Pages.SettingsPage"
-             Title="Настройки">
+             Title="Настройки"
+             Shell.TabBarIsVisible="False">
   <Grid RowDefinitions="*,Auto">
     <ScrollView>
         <VerticalStackLayout Padding="20,24,20,24" Spacing="20">
-            <Label Text="Настройки" Style="{StaticResource H1}" />
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                <ImageButton Source="chevron_left.png" WidthRequest="40" HeightRequest="40" Padding="8" BackgroundColor="Transparent" Clicked="OnBack" />
+                <Label Grid.Column="1" Text="Настройки" Style="{StaticResource H1}" VerticalOptions="Center" />
+            </Grid>
 
             <Border Background="{StaticResource NeonBrush}" StrokeThickness="0" Padding="2">
                 <Border.StrokeShape><RoundRectangle CornerRadius="24" /></Border.StrokeShape>
@@ -75,7 +79,29 @@
             </Border>
 
             <Border BackgroundColor="{StaticResource SurfaceColor}" Stroke="{StaticResource CardStrokeColor}" StrokeThickness="1" Padding="16">
-                <Border.StrokeShape><RoundRectangle CornerRadius="18" /></Border.StrokeShape>
+                <Border BackgroundColor="{StaticResource SurfaceColor}" Stroke="{StaticResource CardStrokeColor}" StrokeThickness="1" Padding="16">
+                <Border.StrokeShape><RoundRectangle CornerRadius="20" /></Border.StrokeShape>
+                <VerticalStackLayout Spacing="10">
+                    <Label Text="Данные и хранилище" FontSize="17" FontAttributes="Bold" />
+                    <Label x:Name="StorageText" FontSize="14" TextColor="{StaticResource MutedColor}" LineHeight="1.3" />
+                    <Button Text="Сбросить всё" Clicked="OnResetAll" HeightRequest="46"
+                            BackgroundColor="#33FF4D4D" TextColor="#FF6B6B" />
+                </VerticalStackLayout>
+            </Border>
+
+            <Border BackgroundColor="{StaticResource SurfaceColor}" Stroke="{StaticResource CardStrokeColor}" StrokeThickness="1" Padding="16">
+                <Border.StrokeShape><RoundRectangle CornerRadius="20" /></Border.StrokeShape>
+                <VerticalStackLayout Spacing="10">
+                    <Label Text="Уведомления" FontSize="17" FontAttributes="Bold" />
+                    <Grid ColumnDefinitions="*,Auto">
+                        <Label Text="Новости и обновления KaraNova" FontSize="14" VerticalOptions="Center" />
+                        <Switch x:Name="NotifySwitch" Grid.Column="1" Toggled="OnNotifyToggled" />
+                    </Grid>
+                    <Label Text="Выбор сохраняется. Сами уведомления подключим в одном из ближайших обновлений." FontSize="12" TextColor="{StaticResource DimColor}" />
+                </VerticalStackLayout>
+            </Border>
+
+            <Border.StrokeShape><RoundRectangle CornerRadius="18" /></Border.StrokeShape>
                 <VerticalStackLayout Spacing="8">
                     <Label Text="Улучшение старых треков" FontSize="17" FontAttributes="Bold" />
                     <Label FontSize="14" TextColor="{StaticResource MutedColor}" LineHeight="1.25"

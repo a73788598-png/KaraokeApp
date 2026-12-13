@@ -4,11 +4,11 @@
              xmlns:m="clr-namespace:KaraokeApp.Models"
              xmlns:c="clr-namespace:KaraokeApp.Controls"
              x:Class="KaraokeApp.Pages.LibraryPage"
-             Title="Библиотека">
+             Title="Медиатека">
     <Grid RowDefinitions="Auto,*,Auto" Padding="20,24,20,0" RowSpacing="20">
         <VerticalStackLayout Spacing="4">
             <Grid ColumnDefinitions="*,Auto">
-                <Label Text="Библиотека" Style="{StaticResource H1}" VerticalOptions="Center" />
+                <Label Text="Медиатека" Style="{StaticResource H1}" VerticalOptions="Center" />
                 <c:AvatarButton Grid.Column="1" Size="42" />
             </Grid>
             <Label x:Name="CountLabel" Style="{StaticResource Sub}" />
@@ -39,40 +39,42 @@
             </Border>
         </VerticalStackLayout>
 
-        <CollectionView Grid.Row="1" x:Name="Tracks" SelectionMode="None">
-            <CollectionView.ItemsLayout>
-                <GridItemsLayout Orientation="Vertical" Span="2" HorizontalItemSpacing="14" VerticalItemSpacing="18" />
-            </CollectionView.ItemsLayout>
-            <CollectionView.EmptyView>
-                <Label Text="Здесь появятся треки, которые вы обработали. Найдите песню во вкладке «Поиск»."
-                       FontSize="15" TextColor="{StaticResource MutedColor}" Margin="0,8,0,0" />
-            </CollectionView.EmptyView>
-            <CollectionView.ItemTemplate>
-                <DataTemplate x:DataType="m:TrackItem">
-                    <VerticalStackLayout Spacing="8">
-                        <VerticalStackLayout.GestureRecognizers><TapGestureRecognizer Tapped="OnTrackTapped" /></VerticalStackLayout.GestureRecognizers>
-                        <Border HeightRequest="160" StrokeThickness="0" BackgroundColor="{Binding CoverColor}">
-                            <Border.StrokeShape><RoundRectangle CornerRadius="20" /></Border.StrokeShape>
-                            <Border.Shadow><Shadow Brush="#FF2E93" Radius="16" Opacity="0.22" Offset="0,4" /></Border.Shadow>
-                            <Grid>
-                                <Label Text="{Binding Initial}" FontSize="64" FontAttributes="Bold" TextColor="#0A0A0F"
-                                       HorizontalOptions="Center" VerticalOptions="Center" />
-                                <Image Source="{Binding CoverFile}" Aspect="AspectFill" />
-                                <Border Background="{StaticResource NeonBrush}" StrokeThickness="0" Padding="9,4" Margin="8"
-                                        HorizontalOptions="Start" VerticalOptions="End">
-                                    <Border.StrokeShape><RoundRectangle CornerRadius="8" /></Border.StrokeShape>
-                                    <Label Text="Минус готов" FontSize="11" FontAttributes="Bold" TextColor="#F4F4F8" />
-                                </Border>
-                            </Grid>
+        <ScrollView Grid.Row="1">
+            <VerticalStackLayout Spacing="14" Padding="0,0,0,12">
+                <Border Padding="16" BackgroundColor="{StaticResource SurfaceColor}" Stroke="{StaticResource CardStrokeColor}" StrokeThickness="1">
+                    <Border.StrokeShape><RoundRectangle CornerRadius="20" /></Border.StrokeShape>
+                    <Border.GestureRecognizers><TapGestureRecognizer Tapped="OnFavorites" /></Border.GestureRecognizers>
+                    <Grid ColumnDefinitions="52,*,Auto" ColumnSpacing="14">
+                        <Border Background="{StaticResource NeonBrush}" StrokeThickness="0" WidthRequest="52" HeightRequest="52">
+                            <Border.StrokeShape><RoundRectangle CornerRadius="16" /></Border.StrokeShape>
+                            <Label Text="♥" FontSize="24" TextColor="White" HorizontalOptions="Center" VerticalOptions="Center" />
                         </Border>
-                        <VerticalStackLayout Spacing="2">
-                            <Label Text="{Binding Title}" FontSize="15" FontAttributes="Bold" LineBreakMode="TailTruncation" />
-                            <Label Text="{Binding Artist}" FontSize="13" TextColor="{StaticResource MutedColor}" LineBreakMode="TailTruncation" />
+                        <VerticalStackLayout Grid.Column="1" VerticalOptions="Center" Spacing="2">
+                            <Label Text="Избранное" FontSize="17" FontAttributes="Bold" />
+                            <Label x:Name="FavCount" FontSize="13" TextColor="{StaticResource MutedColor}" />
                         </VerticalStackLayout>
-                    </VerticalStackLayout>
-                </DataTemplate>
-            </CollectionView.ItemTemplate>
-        </CollectionView>
+                        <Label Grid.Column="2" Text="›" FontSize="26" TextColor="{StaticResource DimColor}" VerticalOptions="Center" />
+                    </Grid>
+                </Border>
+                <Border Padding="16" BackgroundColor="{StaticResource SurfaceColor}" Stroke="{StaticResource CardStrokeColor}" StrokeThickness="1">
+                    <Border.StrokeShape><RoundRectangle CornerRadius="20" /></Border.StrokeShape>
+                    <Border.GestureRecognizers><TapGestureRecognizer Tapped="OnDownloaded" /></Border.GestureRecognizers>
+                    <Grid ColumnDefinitions="52,*,Auto" ColumnSpacing="14">
+                        <Border Background="{StaticResource NeonBrush}" StrokeThickness="0" WidthRequest="52" HeightRequest="52">
+                            <Border.StrokeShape><RoundRectangle CornerRadius="16" /></Border.StrokeShape>
+                            <Label Text="⬇" FontSize="24" TextColor="White" HorizontalOptions="Center" VerticalOptions="Center" />
+                        </Border>
+                        <VerticalStackLayout Grid.Column="1" VerticalOptions="Center" Spacing="2">
+                            <Label Text="Загруженные треки" FontSize="17" FontAttributes="Bold" />
+                            <Label x:Name="DownCount" FontSize="13" TextColor="{StaticResource MutedColor}" />
+                        </VerticalStackLayout>
+                        <Label Grid.Column="2" Text="›" FontSize="26" TextColor="{StaticResource DimColor}" VerticalOptions="Center" />
+                    </Grid>
+                </Border>
+                <Label x:Name="EmptyHint" FontSize="15" TextColor="{StaticResource MutedColor}" Margin="0,8,0,0"
+                       Text="Здесь появятся треки, которые вы обработали. Найдите песню во вкладке «Поиск» или выберите в чартах." />
+            </VerticalStackLayout>
+        </ScrollView>
         <c:MiniPlayer Grid.Row="2" />
     </Grid>
 </ContentPage>

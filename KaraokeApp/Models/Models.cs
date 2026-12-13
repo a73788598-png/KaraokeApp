@@ -66,6 +66,8 @@ public class TrackItem
     /// <summary>"fast" или "neural"</summary>
     public string Mode { get; set; }
     public DateTime Created { get; set; }
+    /// <summary>Отмечен сердечком в плеере.</summary>
+    public bool Favorite { get; set; }
 
     [JsonIgnore] public string Initial => CoverPalette.Initial(Title);
     [JsonIgnore] public Color CoverColor => CoverPalette.For(Title + Artist);

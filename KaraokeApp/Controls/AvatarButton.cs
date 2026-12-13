@@ -23,6 +23,9 @@ public class AvatarButton : ContentView
     bool tappable = true;
     readonly TapGestureRecognizer tap = new();
 
+    /// <summary>Куда ведёт нажатие: «settings» — настройки (там карточка профиля), «account» — аккаунт.</summary>
+    public string Route { get; set; } = "settings";
+
     public double Size { get => size; set { size = value; Build(); } }
 
     public bool IsTappable
@@ -35,7 +38,7 @@ public class AvatarButton : ContentView
     {
         tap.Tapped += async (s, e) =>
         {
-            try { Haptic.Tap(); await Shell.Current.GoToAsync("account"); } catch { }
+            try { Haptic.Tap(); await Shell.Current.GoToAsync(Route); } catch { }
         };
         HorizontalOptions = LayoutOptions.End;
         VerticalOptions = LayoutOptions.Center;
@@ -50,7 +53,8 @@ public class AvatarButton : ContentView
         base.OnHandlerChanged();
         // отписываемся, когда элемент убран с экрана, чтобы не копились подписки
         Account.Changed -= OnAccountChanged;
-        if (Handler != null) Account.Changed += OnAccountChanged;
+        Profile.Changed -= OnAccountChanged;
+        if (Handler != null) { Account.Changed += OnAccountChanged; Profile.Changed += OnAccountChanged; }
     }
 
     void ApplyTap()
@@ -81,11 +85,21 @@ public class AvatarButton : ContentView
         var (a, b) = inn ? ColorsFor(Account.Email) : ("#FF2E93", "#8A3FFC");
 
         var inner = new Grid();
-        if (inn && !string.IsNullOrEmpty(Account.Email))
+        string shown = Profile.DisplayName;
+        if (Profile.HasAvatar)
+        {
+            string path = Profile.AvatarPath;
+            inner.Children.Add(new Image
+            {
+                Aspect = Aspect.AspectFill,
+                Source = ImageSource.FromStream(() => new MemoryStream(File.ReadAllBytes(path))),
+            });
+        }
+        else if (!string.IsNullOrEmpty(shown) && (inn || !string.IsNullOrWhiteSpace(Profile.Name)))
         {
             inner.Children.Add(new Label
             {
-                Text = NameFrom(Account.Email).Substring(0, 1),
+                Text = shown.Trim().Substring(0, 1).ToUpperInvariant(),
                 FontSize = Math.Max(12, size * 0.44),
                 FontAttributes = FontAttributes.Bold,
                 TextColor = Colors.White,

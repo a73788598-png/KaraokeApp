@@ -10,24 +10,19 @@ public partial class LibraryPage : ContentPage
         InitializeComponent();
     }
 
-    string shownKey;
-    bool opening;
 
     protected override void OnAppearing()
     {
         base.OnAppearing();
-        // пересобираем список только если что-то поменялось — иначе экран каждый раз перерисовывается заново
-        var key = string.Join("|", Library.Items.Select(t => t.Id + t.Title + t.Artist + t.CoverName));
-        if (key != shownKey)
-        {
-            shownKey = key;
-            Tracks.ItemsSource = Library.Items.ToList();
-        }
         LoginBanner.IsVisible = !Account.IsSignedIn && DateTimeOffset.UtcNow.ToUnixTimeSeconds() >= Preferences.Get("login_next", 0L);
         int n = Library.Items.Count;
         string word = (n % 10 == 1 && n % 100 != 11) ? "трек"
             : (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14)) ? "трека" : "треков";
         CountLabel.Text = $"{n} {word} · вокал и минус уже разделены";
+        int fav = Library.Items.Count(t => t.Favorite);
+        FavCount.Text = fav == 0 ? "Отмечайте треки сердечком в плеере" : $"{fav} шт.";
+        DownCount.Text = $"{n} шт.";
+        EmptyHint.IsVisible = n == 0;
         _ = CheckBackupAsync();
     }
 
@@ -80,7 +75,6 @@ public partial class LibraryPage : ContentPage
             int ok = await CloudBackup.RestoreAsync(found, s => MainThread.BeginInvokeOnMainThread(() => BackupText.Text = s));
             BackupBanner.IsVisible = false;
             found = null;
-            shownKey = null;
             OnAppearing();
         }
         catch (Exception ex) { BackupText.Text = ex.Message; }
@@ -108,14 +102,17 @@ public partial class LibraryPage : ContentPage
         LoginBanner.IsVisible = false;
     }
 
-    async void OnTrackTapped(object sender, TappedEventArgs e)
+    async void OnFavorites(object sender, TappedEventArgs e)
     {
-        if ((sender as BindableObject)?.BindingContext is not TrackItem t) return;
-        if (opening) return;
-        opening = true;
         Haptic.Tap();
-        AppState.Current = t;
-        try { await Shell.Current.GoToAsync("player"); }
-        finally { opening = false; }
+        TracksPage.Favorites = true;
+        await Shell.Current.GoToAsync("tracks");
+    }
+
+    async void OnDownloaded(object sender, TappedEventArgs e)
+    {
+        Haptic.Tap();
+        TracksPage.Favorites = false;
+        await Shell.Current.GoToAsync("tracks");
     }
 }

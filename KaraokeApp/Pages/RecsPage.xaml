@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:s="clr-namespace:KaraokeApp.Services"
+             xmlns:c="clr-namespace:KaraokeApp.Controls"
+             x:Class="KaraokeApp.Pages.RecsPage">
+  <Grid RowDefinitions="Auto,*,Auto" Padding="20,24,20,0" RowSpacing="16">
+    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+      <ImageButton Source="chevron_left.png" WidthRequest="40" HeightRequest="40" Padding="8" BackgroundColor="Transparent" Clicked="OnBack" />
+      <Label Grid.Column="1" Text="Рекомендации" Style="{StaticResource H1}" VerticalOptions="Center" />
+      <c:AvatarButton Grid.Column="2" Size="42" />
+    </Grid>
+    <CollectionView Grid.Row="1" x:Name="Grid" SelectionMode="None">
+      <CollectionView.ItemsLayout>
+        <GridItemsLayout Orientation="Vertical" Span="3" HorizontalItemSpacing="10" VerticalItemSpacing="14" />
+      </CollectionView.ItemsLayout>
+      <CollectionView.ItemTemplate>
+        <DataTemplate x:DataType="s:ChartEntry">
+          <VerticalStackLayout Spacing="5">
+            <VerticalStackLayout.GestureRecognizers><TapGestureRecognizer Tapped="OnTapped" /></VerticalStackLayout.GestureRecognizers>
+            <Border HeightRequest="104" StrokeThickness="0" BackgroundColor="{Binding CoverColor}">
+              <Border.StrokeShape><RoundRectangle CornerRadius="16" /></Border.StrokeShape>
+              <Grid>
+                <Label Text="{Binding Initial}" FontSize="40" FontAttributes="Bold" TextColor="#0A0A0F" HorizontalOptions="Center" VerticalOptions="Center" />
+                <Image Source="{Binding CoverUrl}" Aspect="AspectFill" IsVisible="{Binding HasCover}" />
+              </Grid>
+            </Border>
+            <Label Text="{Binding Title}" FontSize="12" FontAttributes="Bold" LineBreakMode="TailTruncation" />
+            <Label Text="{Binding Artist}" FontSize="11" TextColor="{StaticResource MutedColor}" LineBreakMode="TailTruncation" Margin="0,-3,0,0" />
+          </VerticalStackLayout>
+        </DataTemplate>
+      </CollectionView.ItemTemplate>
+    </CollectionView>
+    <c:MiniPlayer Grid.Row="2" />
+  </Grid>
+</ContentPage>

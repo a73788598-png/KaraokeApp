@@ -28,6 +28,7 @@ public partial class PlayerPage : ContentPage
     public PlayerPage()
     {
         InitializeComponent();
+        MixerBox.IsVisible = Preferences.Get("mixer_open", true);
         SizeChanged += (_, _) =>
         {
             double side = Math.Max(120, Math.Min(Width - 40, Height * 0.44));
@@ -94,7 +95,7 @@ public partial class PlayerPage : ContentPage
             if (player != null)
             {
                 PosSlider.Maximum = Math.Max(1, player.Duration);
-                DurLabel.Text = CoverPalette.Time(player.Duration);
+                DurLabel.Text = "-" + CoverPalette.Time(player.Duration);
             }
         }
         else LoadTrack(t);
@@ -133,7 +134,7 @@ public partial class PlayerPage : ContentPage
         if (player != null)
         {
             PosSlider.Maximum = Math.Max(1, player.Duration);
-            DurLabel.Text = CoverPalette.Time(player.Duration);
+            DurLabel.Text = "-" + CoverPalette.Time(player.Duration);
         }
         if (QueueOverlay.IsVisible) BuildQueue();
     }
@@ -155,13 +156,34 @@ public partial class PlayerPage : ContentPage
         Glow(RepeatButton, Playback.Repeat > 0);
         Glow(TextToggle, !showCover);
         Glow(DevicesButton, OutputRoute.PreferredId != 0);
+        Glow(MixerToggle, MixerBox.IsVisible);
+        if (track != null) HeartButton.Source = track.Favorite ? "heart_on.png" : "heart_off.png";
     }
 
     /// <summary>Включённая кнопка подсвечивается мягкой розовой заливкой, выключенная — прозрачная.</summary>
     static void Glow(ImageButton b, bool on)
     {
-        b.CornerRadius = 22;
+        b.CornerRadius = (int)(b.HeightRequest / 2);
         b.BackgroundColor = on ? Accent.WithAlpha(0.24f) : Colors.Transparent;
+    }
+
+    // ---------- избранное и микшер ----------
+
+    void OnHeart(object sender, EventArgs e)
+    {
+        if (track == null) return;
+        Haptic.Tap();
+        track.Favorite = !track.Favorite;
+        Library.Save();
+        UpdateOptions();
+    }
+
+    void OnMixerToggle(object sender, EventArgs e)
+    {
+        Haptic.Tap();
+        MixerBox.IsVisible = !MixerBox.IsVisible;
+        Preferences.Set("mixer_open", MixerBox.IsVisible);
+        UpdateOptions();
     }
 
     // ---------- обложка / текст ----------
@@ -487,6 +509,8 @@ public partial class PlayerPage : ContentPage
         Lyrics.SetLines(lines);
     }
 
+    int lastLeft = -1;
+
     void Tick()
     {
         if (player == null) return;
@@ -495,6 +519,8 @@ public partial class PlayerPage : ContentPage
         {
             PosSlider.Value = pos;
             TimeLabel.Text = CoverPalette.Time(pos);
+            int left = (int)Math.Max(0, Math.Ceiling(player.Duration - pos));
+            if (left != lastLeft) { lastLeft = left; DurLabel.Text = "-" + CoverPalette.Time(left); }
         }
 
         if (lines.Count == 0) return;
