@@ -48,16 +48,8 @@
                     </Border>
                 </VerticalStackLayout>
 
-                <VerticalStackLayout Spacing="6">
-                    <Label Text="ПОДПЕВКИ ПО ВРЕМЕНИ" Style="{StaticResource Caps}" />
-                    <Label FontSize="12" TextColor="{StaticResource MutedColor}" LineHeight="1.2"
-                           Text="Каждая подпевка с новой строки: начало - конец, в формате минуты:секунды.миллисекунды. Например: 0:45.200 - 0:48.750. Можно без миллисекунд (0:45 - 0:48). В этих местах весь голос играет громкостью подпевок." />
-                    <Border BackgroundColor="{StaticResource SurfaceColor}" Stroke="{StaticResource BorderColor}" StrokeThickness="1" Padding="14,6">
-                        <Border.StrokeShape><RoundRectangle CornerRadius="14" /></Border.StrokeShape>
-                        <Editor x:Name="BackTimesEditor" Placeholder="0:45.200 - 0:48.750" AutoSize="TextChanges" MinimumHeightRequest="90" />
-                    </Border>
-                    <Label x:Name="BackTimesHint" FontSize="12" TextColor="#E57373" IsVisible="False" />
-                </VerticalStackLayout>
+                <Button x:Name="BackButton" Text="Изменить подпевки" Clicked="OnBackEdit"
+                        BackgroundColor="Transparent" TextColor="{StaticResource AccentColor}" />
 
                 <Button x:Name="LyricsButton" Text="Добавить текст песни" Clicked="OnLyrics"
                         BackgroundColor="Transparent" TextColor="{StaticResource AccentColor}" />

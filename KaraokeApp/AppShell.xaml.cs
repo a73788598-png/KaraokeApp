@@ -9,6 +9,7 @@ public partial class AppShell : Shell
         Routing.RegisterRoute("player", typeof(Pages.PlayerPage));
         Routing.RegisterRoute("lyrics", typeof(Pages.LyricsPage));
         Routing.RegisterRoute("edit", typeof(Pages.TrackEditPage));
+        Routing.RegisterRoute("backedit", typeof(Pages.BackEditPage));
         Routing.RegisterRoute("update", typeof(Pages.UpdatePage));
         Routing.RegisterRoute("playback-settings", typeof(Pages.PlaybackSettingsPage));
         Routing.RegisterRoute("quality", typeof(Pages.QualityPage));

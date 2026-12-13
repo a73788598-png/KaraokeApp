@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="KaraokeApp.Pages.BackEditPage"
+             Shell.TabBarIsVisible="False"
+             Shell.PresentationMode="ModalAnimated">
+    <Grid RowDefinitions="Auto,*,Auto" Padding="14,8,14,12" RowSpacing="8">
+        <Grid ColumnDefinitions="44,*,Auto">
+            <ImageButton Source="chevron_left.png" WidthRequest="44" HeightRequest="44" Padding="10"
+                         BackgroundColor="Transparent" Clicked="OnBack" SemanticProperties.Description="Назад" />
+            <Label Grid.Column="1" Text="ПОДПЕВКИ" Style="{StaticResource Caps}" HorizontalOptions="Center" VerticalOptions="Center" />
+            <Button Grid.Column="2" Text="Сбросить" Clicked="OnReset" FontSize="13" HeightRequest="38" Padding="14,0"
+                    BackgroundColor="{StaticResource Surface2Color}" TextColor="{StaticResource TextColor}" />
+        </Grid>
+
+        <!-- Полный текст: фиолетовым выделены строки, где сейчас стоят подпевки -->
+        <ScrollView Grid.Row="1" x:Name="LinesScroll" VerticalScrollBarVisibility="Never">
+            <VerticalStackLayout x:Name="LinesStack" Spacing="4" />
+        </ScrollView>
+
+        <Border Grid.Row="2" BackgroundColor="#14141C" Stroke="#23232F" StrokeThickness="1" Padding="12,10">
+            <Border.StrokeShape><RoundRectangle CornerRadius="18" /></Border.StrokeShape>
+            <VerticalStackLayout Spacing="8">
+                <Label x:Name="TimeLabel" Text="0:00:00" FontSize="34" FontAttributes="Bold" HorizontalOptions="Center"
+                       TextColor="{StaticResource TextColor}" />
+                <Slider x:Name="PosSlider" Minimum="0" Maximum="1" DragStarted="OnDragStarted" DragCompleted="OnDragCompleted" />
+                <Grid ColumnDefinitions="*,*,1.4*,*,*" ColumnSpacing="6">
+                    <Button Text="−5с" Clicked="OnBack5" FontSize="13" Padding="0" BackgroundColor="{StaticResource Surface2Color}" TextColor="{StaticResource TextColor}" />
+                    <Button Grid.Column="1" Text="−1с" Clicked="OnBack1" FontSize="13" Padding="0" BackgroundColor="{StaticResource Surface2Color}" TextColor="{StaticResource TextColor}" />
+                    <Button Grid.Column="2" x:Name="PlayBtn" Text="Пауза" Clicked="OnPlay" FontSize="14" />
+                    <Button Grid.Column="3" Text="+1с" Clicked="OnFwd1" FontSize="13" Padding="0" BackgroundColor="{StaticResource Surface2Color}" TextColor="{StaticResource TextColor}" />
+                    <Button Grid.Column="4" Text="+5с" Clicked="OnFwd5" FontSize="13" Padding="0" BackgroundColor="{StaticResource Surface2Color}" TextColor="{StaticResource TextColor}" />
+                </Grid>
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                    <Button Text="Подпевка начинается здесь" Clicked="OnMarkStart" FontSize="12" Padding="4,0"
+                            BackgroundColor="{StaticResource Surface2Color}" TextColor="{StaticResource TextColor}" />
+                    <Button Grid.Column="1" Text="Подпевка заканчивается здесь" Clicked="OnMarkEnd" FontSize="12" Padding="4,0" />
+                </Grid>
+                <Label x:Name="PendingLabel" FontSize="12" TextColor="{StaticResource MutedColor}" HorizontalOptions="Center"
+                       Text="Поставьте на паузу в нужном месте, нажмите «начинается», дослушайте до конца подпевки и нажмите «заканчивается»." />
+                <Label x:Name="SegHeader" Text="СПИСОК ПОДПЕВОК" Style="{StaticResource Caps}" />
+                <ScrollView HeightRequest="120">
+                    <VerticalStackLayout x:Name="SegStack" Spacing="4" />
+                </ScrollView>
+            </VerticalStackLayout>
+        </Border>
+    </Grid>
+</ContentPage>

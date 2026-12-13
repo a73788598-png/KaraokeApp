@@ -399,25 +399,25 @@ public static class VocalTiming
         return d;
     }
 
-    /// <summary>Время вида 1:23.456, 83.5 или 1:23 → секунды; -1, если не разобрали.</summary>
+    /// <summary>Время «м:сс:сс» (сотые доли), также «м:сс» и «м:сс.сс» → секунды; -1, если не разобрали.</summary>
     public static double ParseTime(string s)
     {
         if (string.IsNullOrWhiteSpace(s)) return -1;
-        s = s.Trim().Replace(',', '.');
-        var parts = s.Split(':');
-        double total = 0;
-        foreach (var p in parts)
-        {
-            if (!double.TryParse(p, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var v) || v < 0) return -1;
-            total = total * 60 + v;
-        }
-        return total;
+        var parts = s.Trim().Replace(',', '.').Replace('.', ':').Split(':', StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length < 1 || parts.Length > 3) return -1;
+        foreach (var p in parts) foreach (var ch in p) if (!char.IsDigit(ch)) return -1;
+        double m = 0, sec = 0, frac = 0;
+        if (parts.Length == 1) sec = double.Parse(parts[0]);
+        else { m = double.Parse(parts[0]); sec = double.Parse(parts[1]); }
+        if (parts.Length == 3) frac = double.Parse("0." + parts[2], System.Globalization.CultureInfo.InvariantCulture);
+        return m * 60 + sec + frac;
     }
 
+    /// <summary>Секунды → «м:сс:сс» (сотые доли, 00–99).</summary>
     public static string FormatTime(double sec)
     {
-        int ms = (int)Math.Round(sec * 1000);
-        return $"{ms / 60000}:{ms / 1000 % 60:00}.{ms % 1000:000}";
+        int cs = (int)Math.Round(Math.Max(0, sec) * 100);
+        return $"{cs / 6000}:{cs / 100 % 60:00}:{cs % 100:00}";
     }
 
     /// <summary>"12.5-15.25;70-74" → отрезки в секундах.</summary>

@@ -1,0 +1,265 @@
+using KaraokeApp.Audio;
+using KaraokeApp.Models;
+using KaraokeApp.Services;
+
+namespace KaraokeApp.Pages;
+
+/// <summary>
+/// Редактор подпевок: звучит оригинал, виден весь текст и точное время (м:сс:сс — сотые доли секунды).
+/// Список по умолчанию — то, что нашла нейросеть и отметки; «Сбросить» возвращает его.
+/// </summary>
+public partial class BackEditPage : ContentPage
+{
+    TrackItem track;
+    List<LyricLine> lines = new();
+    List<(double s, double e)> segs = new();
+    readonly List<Label> labels = new();
+    readonly List<Border> boxes = new();
+    IDispatcherTimer timer;
+    bool dragging, ready;
+    double? pending;
+    int curLine = -1;
+    string prevMode;
+    double[] prevVol;
+
+    public BackEditPage()
+    {
+        InitializeComponent();
+    }
+
+    protected override async void OnAppearing()
+    {
+        base.OnAppearing();
+        if (ready) return;
+        track = AppState.Current;
+        if (track == null) { _ = Shell.Current.GoToAsync(".."); return; }
+        try
+        {
+            if (Playback.Track?.Id != track.Id || Playback.Player == null)
+                await Playback.OpenAsync(track);
+        }
+        catch (Exception ex)
+        {
+            _ = DisplayAlert("Не удалось открыть трек", ex.Message, "OK");
+            _ = Shell.Current.GoToAsync("..");
+            return;
+        }
+        ready = true;
+
+        // пока редактируем — звучит оригинал целиком, без подмены голоса подпевками
+        prevMode = Playback.Mode;
+        prevVol = Playback.Volumes.ToArray();
+        Playback.Mode = "original";
+        for (int i = 0; i < 3; i++) Playback.Volumes[i] = 100;
+        Playback.Reapply();
+        Playback.SetBackSegments(track.Id, Array.Empty<(double, double)>());
+
+        lines = LyricLine.ParseLrc(track.SyncedLyrics);
+        PosSlider.Maximum = Math.Max(1, Playback.Player.Duration);
+        segs = await LoadSegsAsync(false);
+        BuildLines();
+        RefreshAll();
+
+        timer = Dispatcher.CreateTimer();
+        timer.Interval = TimeSpan.FromMilliseconds(80);
+        timer.Tick += (_, _) => Tick();
+        timer.Start();
+    }
+
+    protected override void OnDisappearing()
+    {
+        base.OnDisappearing();
+        timer?.Stop();
+        if (!ready) return;
+        ready = false;
+        if (prevMode != null)
+        {
+            Playback.Mode = prevMode;
+            for (int i = 0; i < 3; i++) Playback.Volumes[i] = prevVol[i];
+            Playback.Reapply();
+        }
+        Playback.SetBackSegments(track.Id, VocalTiming.MergeSegs(segs));
+    }
+
+    /// <summary>Подпевки по умолчанию (нейросеть + отметки) либо уже сохранённый ручной список.</summary>
+    async Task<List<(double s, double e)>> LoadSegsAsync(bool forceDefault)
+    {
+        var t = track;
+        if (!forceDefault && t.BackTimes != null) return VocalTiming.ParseTimes(t.BackTimes);
+        return await Task.Run(() =>
+        {
+            try
+            {
+                var ls = LyricLine.ParseLrc(t.SyncedLyrics);
+                var voice = VocalTiming.Load(t.Id);
+                var w = VocalTiming.Words(ls, voice);
+                bool[] auto = null;
+                if (t.AiBackDone && t.AiBackLines == ls.Count)
+                {
+                    auto = new bool[ls.Count];
+                    foreach (var i in GeminiBack.Parse(t.AiBack)) if (i >= 0 && i < auto.Length) auto[i] = true;
+                }
+                var marks = forceDefault ? new Dictionary<int, bool>() : VocalTiming.ParseMarks(t.BackMarks);
+                return VocalTiming.AllBackSegments(ls, w, marks, auto, out _, false);
+            }
+            catch { return new List<(double s, double e)>(); }
+        });
+    }
+
+    void BuildLines()
+    {
+        LinesStack.Children.Clear();
+        labels.Clear(); boxes.Clear();
+        for (int i = 0; i < lines.Count; i++)
+        {
+            int idx = i;
+            var text = string.IsNullOrWhiteSpace(lines[i].Text) ? "…" : lines[i].Text;
+            var lab = new Label
+            {
+                Text = text, FontSize = 17, LineBreakMode = LineBreakMode.WordWrap,
+                FontAttributes = text.Contains('(') ? FontAttributes.Italic : FontAttributes.None
+            };
+            var tm = new Label { Text = VocalTiming.FormatTime(lines[i].Time), FontSize = 11, TextColor = Color.FromArgb("#8A8A99"), VerticalOptions = LayoutOptions.Center };
+            var g = new Grid { ColumnDefinitions = { new ColumnDefinition(62), new ColumnDefinition(GridLength.Star) } };
+            g.Add(tm, 0); g.Add(lab, 1);
+            var b = new Border { Padding = new Thickness(8, 6), StrokeThickness = 0, Content = g };
+            b.StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = 10 };
+            b.GestureRecognizers.Add(new TapGestureRecognizer
+            {
+                Command = new Command(() => { Playback.Player?.Seek(Math.Max(0, lines[idx].Time)); })
+            });
+            LinesStack.Children.Add(b);
+            labels.Add(lab); boxes.Add(b);
+        }
+        curLine = -1;
+    }
+
+    bool LineInSeg(int i)
+    {
+        double a = lines[i].Time, nx = i + 1 < lines.Count ? lines[i + 1].Time : a + 4;
+        double mid = a + Math.Min(0.8, (nx - a) / 2);
+        foreach (var sg in segs) if (mid >= sg.s && mid <= sg.e) return true;
+        return false;
+    }
+
+    void StyleLines()
+    {
+        for (int i = 0; i < labels.Count; i++)
+        {
+            bool back = LineInSeg(i), cur = i == curLine;
+            boxes[i].BackgroundColor = back ? Color.FromArgb("#2A2350") : Colors.Transparent;
+            labels[i].TextColor = cur ? Color.FromArgb("#FF5A5F") : (back ? Color.FromArgb("#C9BEFF") : Color.FromArgb("#B8B8C6"));
+        }
+    }
+
+    void RefreshAll()
+    {
+        StyleLines();
+        SegStack.Children.Clear();
+        SegHeader.Text = $"СПИСОК ПОДПЕВОК ({segs.Count})";
+        if (segs.Count == 0)
+            SegStack.Children.Add(new Label { Text = "Подпевок нет. Отметьте их кнопками выше.", FontSize = 12, TextColor = Color.FromArgb("#8A8A99") });
+        for (int i = 0; i < segs.Count; i++)
+        {
+            int idx = i;
+            var sg = segs[i];
+            var row = new Grid { ColumnDefinitions = { new ColumnDefinition(GridLength.Star), new ColumnDefinition(44), new ColumnDefinition(44) } };
+            var lab = new Label
+            {
+                Text = $"{VocalTiming.FormatTime(sg.s)}  —  {VocalTiming.FormatTime(sg.e)}",
+                FontSize = 15, VerticalOptions = LayoutOptions.Center, TextColor = Color.FromArgb("#C9BEFF")
+            };
+            lab.GestureRecognizers.Add(new TapGestureRecognizer { Command = new Command(async () => await EditSeg(idx)) });
+            var play = new Button { Text = "▶", FontSize = 14, Padding = 0, HeightRequest = 36, BackgroundColor = Colors.Transparent, TextColor = Color.FromArgb("#B8B8C6") };
+            play.Clicked += (_, _) => { Playback.Player?.Seek(Math.Max(0, segs[idx].s - 1)); if (Playback.Player?.IsPlaying == false) Playback.Toggle(); };
+            var del = new Button { Text = "✕", FontSize = 14, Padding = 0, HeightRequest = 36, BackgroundColor = Colors.Transparent, TextColor = Color.FromArgb("#E57373") };
+            del.Clicked += (_, _) => { segs.RemoveAt(idx); SaveAll(); };
+            row.Add(lab, 0); row.Add(play, 1); row.Add(del, 2);
+            SegStack.Children.Add(row);
+        }
+    }
+
+    void SaveAll()
+    {
+        segs = VocalTiming.MergeSegs(segs);
+        track.BackTimes = VocalTiming.FormatTimes(segs);   // непустое значение = ручной список вместо автоматики
+        _ = Task.Run(Library.Save);
+        RefreshAll();
+    }
+
+    async Task EditSeg(int idx)
+    {
+        var sg = segs[idx];
+        var res = await DisplayPromptAsync("Подпевка", "Начало — конец в формате м:сс:сс (сотые доли секунды), например 0:45:20 - 0:48:75",
+            "Сохранить", "Отмена", initialValue: $"{VocalTiming.FormatTime(sg.s)} - {VocalTiming.FormatTime(sg.e)}");
+        if (res == null) return;
+        var ab = res.Split(new[] { '-', '–', '—' }, StringSplitOptions.RemoveEmptyEntries);
+        double a = ab.Length == 2 ? VocalTiming.ParseTime(ab[0]) : -1;
+        double b = ab.Length == 2 ? VocalTiming.ParseTime(ab[1]) : -1;
+        if (a < 0 || b <= a) { await DisplayAlert("Не понял", "Нужно два времени через тире: начало меньше конца.", "OK"); return; }
+        segs[idx] = (a, b);
+        SaveAll();
+    }
+
+    void Tick()
+    {
+        var p = Playback.Player;
+        if (p == null) return;
+        double pos = p.Position;
+        TimeLabel.Text = VocalTiming.FormatTime(pos);
+        if (!dragging) PosSlider.Value = Math.Min(PosSlider.Maximum, pos);
+        PlayBtn.Text = p.IsPlaying ? "Пауза" : "Играть";
+        int c = -1;
+        for (int i = 0; i < lines.Count; i++) { if (lines[i].Time <= pos + 0.05) c = i; else break; }
+        if (c != curLine)
+        {
+            curLine = c;
+            StyleLines();
+            if (c >= 0 && c < boxes.Count) _ = LinesScroll.ScrollToAsync(boxes[c], ScrollToPosition.Center, true);
+        }
+    }
+
+    void OnDragStarted(object s, EventArgs e) => dragging = true;
+    void OnDragCompleted(object s, EventArgs e) { dragging = false; Playback.Player?.Seek(PosSlider.Value); }
+    void OnPlay(object s, EventArgs e) => Playback.Toggle();
+    void Jump(double d) { var p = Playback.Player; if (p != null) p.Seek(Math.Clamp(p.Position + d, 0, p.Duration)); }
+    void OnBack5(object s, EventArgs e) => Jump(-5);
+    void OnBack1(object s, EventArgs e) => Jump(-1);
+    void OnFwd1(object s, EventArgs e) => Jump(1);
+    void OnFwd5(object s, EventArgs e) => Jump(5);
+
+    void OnMarkStart(object s, EventArgs e)
+    {
+        var p = Playback.Player; if (p == null) return;
+        pending = p.Position;
+        PendingLabel.Text = $"Начало: {VocalTiming.FormatTime(pending.Value)}. Теперь дойдите до конца подпевки и нажмите «заканчивается».";
+        Haptic.Tap();
+    }
+
+    async void OnMarkEnd(object s, EventArgs e)
+    {
+        var p = Playback.Player; if (p == null) return;
+        if (pending == null) { await DisplayAlert("Сначала начало", "Нажмите «Подпевка начинается здесь» в нужном месте.", "OK"); return; }
+        double end = p.Position;
+        if (end <= pending.Value + 0.05) { await DisplayAlert("Конец раньше начала", "Конец должен быть позже начала.", "OK"); return; }
+        segs.Add((pending.Value, end));
+        PendingLabel.Text = $"Добавлено: {VocalTiming.FormatTime(pending.Value)} — {VocalTiming.FormatTime(end)}";
+        pending = null;
+        Haptic.Press();
+        SaveAll();
+    }
+
+    async void OnReset(object s, EventArgs e)
+    {
+        if (!await DisplayAlert("Сбросить подпевки?", "Список вернётся к тому, что нашла нейросеть. Ваши правки пропадут.", "Сбросить", "Отмена")) return;
+        track.BackTimes = null;
+        track.BackMarks = null;
+        _ = Task.Run(Library.Save);
+        segs = await LoadSegsAsync(true);
+        pending = null;
+        PendingLabel.Text = "Сброшено до значений по умолчанию.";
+        RefreshAll();
+    }
+
+    async void OnBack(object s, EventArgs e) => await Shell.Current.GoToAsync("..");
+}
