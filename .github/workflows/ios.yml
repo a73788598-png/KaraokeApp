@@ -1,47 +1,62 @@
-name: iOS build
+name: iOS build (unsigned .ipa)
 
-# Ручной запуск: Actions -> iOS build -> Run workflow.
-# Собирает неподписанный .ipa (для установки через AltStore/Sideloadly) и кладёт его в артефакты запуска.
+# Запускается вручную: Actions -> iOS build -> Run workflow.
+# Собирает неподписанный .ipa (для установки через Sideloadly) и кладёт его в артефакты запуска.
 on:
   workflow_dispatch:
 
 jobs:
-  build:
-    runs-on: macos-15-intel
+  build-ios:
+    runs-on: macos-15
+    timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout
+        uses: actions/checkout@v4
 
-      - name: Xcode
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Select latest Xcode 26
         run: |
           ls /Applications | grep -i '^Xcode' || true
-          XC=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
-          if [ -n "$XC" ]; then sudo xcode-select -s "$XC"; fi
+          XC=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | grep -v '\.0\.app$' | sort -V | tail -n 1)
+          echo "Selected: $XC"
+          if [ -z "$XC" ]; then echo "Xcode 26 not found, using default"; else sudo xcode-select -s "$XC"; fi
           xcodebuild -version
+          dotnet --version
 
-      - uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: '10.0.x'
+      - name: Install MAUI workload (iOS)
+        run: dotnet workload install maui-ios
 
-      - name: Workloads
-        run: dotnet workload install maui ios
+      - name: Restore + build (unsigned)
+        run: >
+          dotnet build KaraokeApp/KaraokeApp.csproj
+          -f net10.0-ios -c Release
+          -p:TargetFrameworks=net10.0-ios
+          -p:PublishTrimmed=true
+          -p:MtouchLink=None
+          -p:ValidateXcodeVersion=false
+          -p:RuntimeIdentifier=ios-arm64
+          -p:EnableCodeSigning=false
+          -p:CodesignRequireProvisioningProfile=false
+          -p:ArchiveOnBuild=false
+          -p:BuildIpa=false
 
-      - name: Build (unsigned)
+      - name: Pack .ipa (Payload/*.app)
         run: |
-          dotnet build KaraokeApp/KaraokeApp.csproj -f net10.0-ios -c Release \
-            -p:RuntimeIdentifier=ios-arm64 \
-            -p:EnableCodeSigning=false -p:CodesignRequireProvisioningProfile=false \
-            -p:ApplicationDisplayVersion=3.0.0
-
-      - name: Pack ipa
-        run: |
-          APP=$(find KaraokeApp/bin/Release -name '*.app' -maxdepth 6 | head -1)
+          APP=$(find KaraokeApp/bin/Release -type d -name '*.app' | head -n 1)
           echo "APP=$APP"
+          test -n "$APP"
           mkdir -p out/Payload
           cp -R "$APP" out/Payload/
-          (cd out && zip -qry KaraNova-ios-unsigned.ipa Payload)
-          ls -lh out
+          cd out && zip -qry KaraNova-unsigned.ipa Payload
+          ls -lh KaraNova-unsigned.ipa
 
-      - uses: actions/upload-artifact@v4
+      - name: Upload .ipa
+        uses: actions/upload-artifact@v4
         with:
-          name: KaraNova-ios
-          path: out/KaraNova-ios-unsigned.ipa
+          name: KaraNova-unsigned-ipa
+          path: out/KaraNova-unsigned.ipa
+          retention-days: 7
