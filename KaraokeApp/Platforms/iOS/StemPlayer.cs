@@ -73,7 +73,7 @@ public sealed class StemPlayer : IDisposable
             try
             {
                 var lt = node.LastRenderTime;
-                var pt = lt != null ? node.PlayerTimeFor(lt) : null;
+                var pt = lt != null ? node.PlayerTimeForNodeTime(lt) : null;
                 if (pt != null) played = Math.Max(0, pt.SampleTime);
             }
             catch { }
