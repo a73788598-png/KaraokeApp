@@ -11,16 +11,16 @@
        Shell.TabBarTitleColor="#FF3EA5"
        Shell.TabBarUnselectedColor="#8A8AA0">
     <TabBar>
-        <ShellContent Title="Главная" Icon="tab_home.png" Route="home">
+        <ShellContent Title="Главная" Icon="i_home.png" Route="home">
             <pages:HomePage />
         </ShellContent>
-        <ShellContent Title="Чарты" Icon="tab_charts.png" Route="charts">
+        <ShellContent Title="Чарты" Icon="i_charts.png" Route="charts">
             <pages:ChartsPage />
         </ShellContent>
-        <ShellContent Title="Поиск" Icon="tab_search.png" Route="search">
+        <ShellContent Title="Поиск" Icon="i_search.png" Route="search">
             <pages:SearchPage />
         </ShellContent>
-        <ShellContent Title="Медиатека" Icon="tab_library.png" Route="library">
+        <ShellContent Title="Медиатека" Icon="i_library.png" Route="library">
             <pages:LibraryPage />
         </ShellContent>
     </TabBar>

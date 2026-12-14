@@ -13,13 +13,13 @@
                          BackgroundColor="Transparent" Clicked="OnBack" SemanticProperties.Description="Назад" />
             <Label Grid.Column="1" x:Name="ModeTitle" Text="КАРАОКЕ" Style="{StaticResource Caps}"
                    HorizontalOptions="Center" VerticalOptions="Center" />
-            <ImageButton Grid.Column="2" x:Name="TextToggle" Source="textview_icon.png" WidthRequest="44" HeightRequest="44" Padding="11"
+            <ImageButton Grid.Column="2" x:Name="TextToggle" Source="i_text.png" WidthRequest="44" HeightRequest="44" Padding="11"
                          CornerRadius="22" BackgroundColor="Transparent" Clicked="OnToggleView" SemanticProperties.Description="Показать текст или обложку" />
             <ImageButton Grid.Column="3" Source="lyrics_icon.png" WidthRequest="44" HeightRequest="44" Padding="10"
                          BackgroundColor="Transparent" Clicked="OnEditLyrics" SemanticProperties.Description="Редактировать текст песни" />
-            <ImageButton Grid.Column="4" Source="queue_icon.png" WidthRequest="44" HeightRequest="44" Padding="10"
+            <ImageButton Grid.Column="4" Source="i_queue.png" WidthRequest="44" HeightRequest="44" Padding="10"
                          BackgroundColor="Transparent" Clicked="OnQueue" SemanticProperties.Description="Очередь" />
-            <ImageButton Grid.Column="5" Source="trash_icon.png" WidthRequest="44" HeightRequest="44" Padding="11"
+            <ImageButton Grid.Column="5" Source="i_trash.png" WidthRequest="44" HeightRequest="44" Padding="11"
                          BackgroundColor="Transparent" Clicked="OnDelete" SemanticProperties.Description="Удалить трек" />
         </Grid>
 
@@ -39,7 +39,7 @@
                 <Label x:Name="TitleLabel" FontSize="19" FontAttributes="Bold" LineBreakMode="TailTruncation" />
                 <Label x:Name="ArtistLabel" FontSize="14" TextColor="{StaticResource MutedColor}" LineBreakMode="TailTruncation" />
             </VerticalStackLayout>
-            <ImageButton Grid.Column="2" Source="edit_icon.png" WidthRequest="44" HeightRequest="44" Padding="11"
+            <ImageButton Grid.Column="2" Source="i_pencil.png" WidthRequest="44" HeightRequest="44" Padding="11"
                          BackgroundColor="Transparent" Clicked="OnEditTrack" SemanticProperties.Description="Изменить название и обложку" />
         </Grid>
 
@@ -107,23 +107,23 @@
 
         <!-- Перемешивание, предыдущий/следующий, повтор, избранное, устройства, микшер -->
         <Grid Grid.Row="5" ColumnDefinitions="40,40,40,40,40,40,40" HorizontalOptions="Center" ColumnSpacing="4">
-            <ImageButton x:Name="ShuffleButton" Source="shuffle_off.png" WidthRequest="40" HeightRequest="40" Padding="9"
+            <ImageButton x:Name="ShuffleButton" Source="i_shuffle.png" WidthRequest="40" HeightRequest="40" Padding="9"
                          BackgroundColor="Transparent" Clicked="OnShuffle" SemanticProperties.Description="Перемешать" />
-            <ImageButton Grid.Column="1" Source="prev_icon.png" WidthRequest="40" HeightRequest="40" Padding="9"
+            <ImageButton Grid.Column="1" Source="i_prev.png" WidthRequest="40" HeightRequest="40" Padding="9"
                          BackgroundColor="Transparent" Clicked="OnPrev" SemanticProperties.Description="Предыдущий трек" />
-            <ImageButton Grid.Column="2" Source="next_icon.png" WidthRequest="40" HeightRequest="40" Padding="9"
+            <ImageButton Grid.Column="2" Source="i_next.png" WidthRequest="40" HeightRequest="40" Padding="9"
                          BackgroundColor="Transparent" Clicked="OnNext" SemanticProperties.Description="Следующий трек" />
             <Grid Grid.Column="3" WidthRequest="40" HeightRequest="40">
-                <ImageButton x:Name="RepeatButton" Source="repeat_off.png" Padding="9" BackgroundColor="Transparent"
+                <ImageButton x:Name="RepeatButton" Source="i_repeat.png" Padding="9" BackgroundColor="Transparent"
                              Clicked="OnRepeat" SemanticProperties.Description="Повтор" />
                 <Label x:Name="RepeatOne" Text="1" IsVisible="False" InputTransparent="True" FontSize="11" FontAttributes="Bold"
                        TextColor="{StaticResource AccentColor}" HorizontalOptions="Center" VerticalOptions="Center" />
             </Grid>
-            <ImageButton Grid.Column="4" x:Name="HeartButton" Source="heart_off.png" WidthRequest="40" HeightRequest="40" Padding="9"
+            <ImageButton Grid.Column="4" x:Name="HeartButton" Source="i_heart_off.png" WidthRequest="40" HeightRequest="40" Padding="9"
                          BackgroundColor="Transparent" Clicked="OnHeart" SemanticProperties.Description="В избранное" />
-            <ImageButton Grid.Column="5" x:Name="DevicesButton" Source="devices_icon.png" WidthRequest="40" HeightRequest="40" Padding="9"
+            <ImageButton Grid.Column="5" x:Name="DevicesButton" Source="i_devices.png" WidthRequest="40" HeightRequest="40" Padding="9"
                          CornerRadius="20" BackgroundColor="Transparent" Clicked="OnDevices" SemanticProperties.Description="Устройства вывода звука" />
-            <ImageButton Grid.Column="6" x:Name="MixerToggle" Source="sliders_icon.png" WidthRequest="40" HeightRequest="40" Padding="9"
+            <ImageButton Grid.Column="6" x:Name="MixerToggle" Source="i_mixer.png" WidthRequest="40" HeightRequest="40" Padding="9"
                          CornerRadius="20" BackgroundColor="Transparent" Clicked="OnMixerToggle" SemanticProperties.Description="Показать или скрыть микшер" />
         </Grid>
 

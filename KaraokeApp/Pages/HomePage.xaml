@@ -49,40 +49,22 @@
         <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="10">
           <VerticalStackLayout Spacing="6">
             <VerticalStackLayout.GestureRecognizers><TapGestureRecognizer Tapped="OnYandex" /></VerticalStackLayout.GestureRecognizers>
-            <Border HeightRequest="62" WidthRequest="62" BackgroundColor="#FFD23E" StrokeThickness="0" HorizontalOptions="Center">
-              <Border.StrokeShape><RoundRectangle CornerRadius="18" /></Border.StrokeShape>
-              <Label Text="Я" FontSize="30" FontAttributes="Bold" TextColor="#0A0A0F" HorizontalOptions="Center" VerticalOptions="Center" />
-            </Border>
+            <Image Source="logo_yandexmusic.png" HeightRequest="62" WidthRequest="62" HorizontalOptions="Center" />
             <Label Text="Яндекс Музыка" FontSize="11" HorizontalOptions="Center" HorizontalTextAlignment="Center" TextColor="{StaticResource MutedColor}" />
           </VerticalStackLayout>
           <VerticalStackLayout Grid.Column="1" Spacing="6">
             <VerticalStackLayout.GestureRecognizers><TapGestureRecognizer Tapped="OnSpotify" /></VerticalStackLayout.GestureRecognizers>
-            <Border HeightRequest="62" WidthRequest="62" BackgroundColor="#1ED760" StrokeThickness="0" HorizontalOptions="Center">
-              <Border.StrokeShape><RoundRectangle CornerRadius="31" /></Border.StrokeShape>
-              <Label Text="S" FontSize="30" FontAttributes="Bold" TextColor="#0A0A0F" HorizontalOptions="Center" VerticalOptions="Center" />
-            </Border>
+            <Image Source="logo_spotify.png" HeightRequest="62" WidthRequest="62" HorizontalOptions="Center" />
             <Label Text="Spotify" FontSize="11" HorizontalOptions="Center" TextColor="{StaticResource MutedColor}" />
           </VerticalStackLayout>
           <VerticalStackLayout Grid.Column="2" Spacing="6">
             <VerticalStackLayout.GestureRecognizers><TapGestureRecognizer Tapped="OnApple" /></VerticalStackLayout.GestureRecognizers>
-            <Border HeightRequest="62" WidthRequest="62" StrokeThickness="0" HorizontalOptions="Center">
-              <Border.Background>
-                <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                  <GradientStop Color="#FF5A7A" Offset="0" />
-                  <GradientStop Color="#FF2D55" Offset="1" />
-                </LinearGradientBrush>
-              </Border.Background>
-              <Border.StrokeShape><RoundRectangle CornerRadius="18" /></Border.StrokeShape>
-              <Label Text="♪" FontSize="32" FontAttributes="Bold" TextColor="White" HorizontalOptions="Center" VerticalOptions="Center" />
-            </Border>
+            <Image Source="logo_applemusic.png" HeightRequest="62" WidthRequest="62" HorizontalOptions="Center" />
             <Label Text="Apple Music" FontSize="11" HorizontalOptions="Center" TextColor="{StaticResource MutedColor}" />
           </VerticalStackLayout>
-          <VerticalStackLayout Grid.Column="3" Spacing="6" Opacity="0.55">
+          <VerticalStackLayout Grid.Column="3" Spacing="6">
             <VerticalStackLayout.GestureRecognizers><TapGestureRecognizer Tapped="OnVk" /></VerticalStackLayout.GestureRecognizers>
-            <Border HeightRequest="62" WidthRequest="62" BackgroundColor="#0077FF" StrokeThickness="0" HorizontalOptions="Center">
-              <Border.StrokeShape><RoundRectangle CornerRadius="18" /></Border.StrokeShape>
-              <Label Text="VK" FontSize="24" FontAttributes="Bold" TextColor="White" HorizontalOptions="Center" VerticalOptions="Center" />
-            </Border>
+            <Image Source="logo_vk.png" HeightRequest="62" WidthRequest="62" HorizontalOptions="Center" />
             <Label Text="VK Музыка" FontSize="11" HorizontalOptions="Center" TextColor="{StaticResource MutedColor}" />
           </VerticalStackLayout>
         </Grid>

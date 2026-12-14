@@ -40,10 +40,10 @@ public partial class AccountPage : ContentPage
             bool vk = SocialLogin.Has("vk"), ya = SocialLogin.Has("yandex");
             LinkVk.Text = vk ? "Отвязать ВКонтакте" : "Добавить вход через ВК";
             LinkVk.BackgroundColor = vk ? Color.FromArgb("#2A2A38") : Color.FromArgb("#0077FF");
-            LinkVk.ImageSource = vk ? null : "vk_icon.svg";
+            LinkVk.ImageSource = vk ? null : "btn_vk.png";
             LinkYandex.Text = ya ? "Отвязать Яндекс ID" : "Добавить вход через Яндекс";
             LinkYandex.BackgroundColor = ya ? Color.FromArgb("#2A2A38") : Color.FromArgb("#FC3F1D");
-            LinkYandex.ImageSource = ya ? null : "yandex_icon.svg";
+            LinkYandex.ImageSource = ya ? null : "btn_yandex.png";
         }
     }
 

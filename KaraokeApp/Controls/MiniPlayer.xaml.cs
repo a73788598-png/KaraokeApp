@@ -22,7 +22,7 @@ public partial class MiniPlayer : ContentView
         var t = Playback.Track;
         IsVisible = t != null;
         if (t == null) { shownId = null; return; }
-        PlayButton.Source = Playback.IsPlaying ? "pause_white.png" : "play_white.png";
+        PlayButton.Source = Playback.IsPlaying ? "i_pause.png" : "i_play.png";
         SubLabel.Text = $"{t.Artist} · {Playback.ModeName}";
         if (shownId == t.Id && TitleLabel.Text == t.Title) return;
         shownId = t.Id;

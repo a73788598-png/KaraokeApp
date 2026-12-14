@@ -149,15 +149,15 @@ public partial class PlayerPage : ContentPage
 
     void UpdateOptions()
     {
-        ShuffleButton.Source = Playback.Shuffle ? "shuffle_on.png" : "shuffle_off.png";
-        RepeatButton.Source = Playback.Repeat > 0 ? "repeat_on.png" : "repeat_off.png";
+        ShuffleButton.Source = "i_shuffle.png"; ShuffleButton.Opacity = Playback.Shuffle ? 1 : 0.45;
+        RepeatButton.Source = "i_repeat.png"; RepeatButton.Opacity = Playback.Repeat > 0 ? 1 : 0.45;
         RepeatOne.IsVisible = Playback.Repeat == 2;
         Glow(ShuffleButton, Playback.Shuffle);
         Glow(RepeatButton, Playback.Repeat > 0);
         Glow(TextToggle, !showCover);
         Glow(DevicesButton, OutputRoute.PreferredId != 0);
         Glow(MixerToggle, MixerBox.IsVisible);
-        if (track != null) HeartButton.Source = track.Favorite ? "heart_on.png" : "heart_off.png";
+        if (track != null) HeartButton.Source = track.Favorite ? "i_heart_on.png" : "i_heart_off.png";
     }
 
     /// <summary>Включённая кнопка подсвечивается мягкой розовой заливкой, выключенная — прозрачная.</summary>

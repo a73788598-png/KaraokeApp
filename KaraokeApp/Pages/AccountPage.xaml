@@ -30,11 +30,11 @@
                   BackgroundColor="White" TextColor="#1F1F1F" FontAttributes="Bold"
                   HeightRequest="54" CornerRadius="18" />
 
-          <Button x:Name="VkButton" Text="Войти через ВК" Clicked="OnVk" ImageSource="vk_icon.svg" ContentLayout="Left,12"
+          <Button x:Name="VkButton" Text="Войти через ВК" Clicked="OnVk" ImageSource="btn_vk.png" ContentLayout="Left,12"
                   BackgroundColor="#0077FF" TextColor="White" FontAttributes="Bold"
                   HeightRequest="54" CornerRadius="18" />
 
-          <Button x:Name="YandexButton" Text="Войти через Яндекс" Clicked="OnYandex" ImageSource="yandex_icon.svg" ContentLayout="Left,12"
+          <Button x:Name="YandexButton" Text="Войти через Яндекс" Clicked="OnYandex" ImageSource="btn_yandex.png" ContentLayout="Left,12"
                   BackgroundColor="#FC3F1D" TextColor="White" FontAttributes="Bold"
                   HeightRequest="54" CornerRadius="18" />
 
@@ -89,8 +89,8 @@
               <Label Text="Способы входа" FontSize="17" FontAttributes="Bold" />
               <Label x:Name="MethodLabel" FontSize="14" TextColor="{StaticResource MutedColor}" LineHeight="1.25" />
               <Label Text="Добавьте запасной вход: если потеряете один способ, зайдёте другим в тот же аккаунт с теми же треками." FontSize="13" TextColor="{StaticResource DimColor}" LineHeight="1.25" />
-              <Button x:Name="LinkVk" Text="Добавить вход через ВК" Clicked="OnLinkVk" ImageSource="vk_icon.svg" ContentLayout="Left,10" BackgroundColor="#0077FF" TextColor="White" HeightRequest="46" CornerRadius="14" />
-              <Button x:Name="LinkYandex" Text="Добавить вход через Яндекс" Clicked="OnLinkYandex" ImageSource="yandex_icon.svg" ContentLayout="Left,10" BackgroundColor="#FC3F1D" TextColor="White" HeightRequest="46" CornerRadius="14" />
+              <Button x:Name="LinkVk" Text="Добавить вход через ВК" Clicked="OnLinkVk" ImageSource="btn_vk.png" ContentLayout="Left,10" BackgroundColor="#0077FF" TextColor="White" HeightRequest="46" CornerRadius="14" />
+              <Button x:Name="LinkYandex" Text="Добавить вход через Яндекс" Clicked="OnLinkYandex" ImageSource="btn_yandex.png" ContentLayout="Left,10" BackgroundColor="#FC3F1D" TextColor="White" HeightRequest="46" CornerRadius="14" />
             </VerticalStackLayout>
           </Border>
 

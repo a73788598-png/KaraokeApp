@@ -20,11 +20,11 @@
                 <Label x:Name="TitleLabel" FontSize="14" FontAttributes="Bold" LineBreakMode="TailTruncation" />
                 <Label x:Name="SubLabel" FontSize="12" TextColor="#9A9AB0" LineBreakMode="TailTruncation" />
             </VerticalStackLayout>
-            <ImageButton Grid.Column="2" Source="devices_icon.png" Padding="9" WidthRequest="40" HeightRequest="44"
+            <ImageButton Grid.Column="2" Source="i_devices.png" Padding="9" WidthRequest="40" HeightRequest="44"
                          BackgroundColor="Transparent" Clicked="OnDevices" SemanticProperties.Description="Устройство вывода звука" />
-            <ImageButton Grid.Column="3" x:Name="PlayButton" Source="pause_white.png" Padding="11" WidthRequest="44" HeightRequest="44"
+            <ImageButton Grid.Column="3" x:Name="PlayButton" Source="i_pause.png" Padding="11" WidthRequest="44" HeightRequest="44"
                          BackgroundColor="Transparent" Clicked="OnToggle" SemanticProperties.Description="Играть или пауза" />
-            <ImageButton Grid.Column="4" Source="next_icon.png" Padding="9" WidthRequest="40" HeightRequest="44"
+            <ImageButton Grid.Column="4" Source="i_next.png" Padding="9" WidthRequest="40" HeightRequest="44"
                          BackgroundColor="Transparent" Clicked="OnNext" SemanticProperties.Description="Следующий трек" />
         </Grid>
     </Border>
