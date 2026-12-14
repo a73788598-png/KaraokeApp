@@ -162,23 +162,41 @@
             <BoxView x:Name="QueueDim" Color="#B8000000" Opacity="0">
                 <BoxView.GestureRecognizers><TapGestureRecognizer Tapped="OnQueueClose" /></BoxView.GestureRecognizers>
             </BoxView>
-            <Border x:Name="QueuePanel" Grid.Row="1" BackgroundColor="#171722" Stroke="{StaticResource CardStrokeColor}" StrokeThickness="1"
-                    Padding="18,10,18,22" HeightRequest="540" TranslationY="540">
-                <Border.StrokeShape><RoundRectangle CornerRadius="30,30,0,0" /></Border.StrokeShape>
+            <Border x:Name="QueuePanel" Grid.Row="1" BackgroundColor="#1A1A24" Stroke="{StaticResource CardStrokeColor}" StrokeThickness="1"
+                    Padding="20,10,20,18" HeightRequest="620" TranslationY="620">
+                <Border.StrokeShape><RoundRectangle CornerRadius="28,28,0,0" /></Border.StrokeShape>
                 <Border.Shadow><Shadow Brush="#000000" Radius="30" Opacity="0.6" Offset="0,-6" /></Border.Shadow>
-                <Grid RowDefinitions="Auto,Auto,*" RowSpacing="12">
-                    <BoxView WidthRequest="44" HeightRequest="5" CornerRadius="3" Color="#3A3A4A" HorizontalOptions="Center" />
+                <Grid RowDefinitions="Auto,Auto,*,Auto" RowSpacing="12">
+                    <BoxView WidthRequest="44" HeightRequest="5" CornerRadius="3" Color="#4A4A5A" HorizontalOptions="Center" />
                     <Grid Grid.Row="1" ColumnDefinitions="*,Auto">
-                        <VerticalStackLayout>
-                            <Label Text="Очередь" FontSize="24" FontAttributes="Bold" />
-                            <Label x:Name="QueueCount" FontSize="13" TextColor="{StaticResource MutedColor}" />
+                        <VerticalStackLayout Spacing="2">
+                            <Label Text="Очередь" FontSize="26" FontAttributes="Bold" />
+                            <Label x:Name="QueueCount" FontSize="15" TextColor="{StaticResource MutedColor}" />
                         </VerticalStackLayout>
-                        <ImageButton Grid.Column="1" Source="close_icon.png" WidthRequest="40" HeightRequest="40" Padding="10"
-                                     BackgroundColor="#23232F" CornerRadius="20" Clicked="OnQueueClose" VerticalOptions="Center" />
+                        <Button Grid.Column="1" Text="Готово" Clicked="OnQueueClose" BackgroundColor="#2A2A38" TextColor="#F4F4F8"
+                                FontAttributes="Bold" CornerRadius="22" HeightRequest="44" Padding="22,0" VerticalOptions="Center" />
                     </Grid>
                     <ScrollView Grid.Row="2" VerticalScrollBarVisibility="Never">
-                        <VerticalStackLayout x:Name="QueueStack" Spacing="8" />
+                        <VerticalStackLayout x:Name="QueueStack" Spacing="0" />
                     </ScrollView>
+                    <Grid Grid.Row="3" ColumnDefinitions="*,*" ColumnSpacing="12" Margin="0,4,0,0">
+                        <Border x:Name="QShuffle" BackgroundColor="#2A2A38" StrokeThickness="0" Padding="0,12">
+                            <Border.StrokeShape><RoundRectangle CornerRadius="14" /></Border.StrokeShape>
+                            <Border.GestureRecognizers><TapGestureRecognizer Tapped="OnQueueShuffle" /></Border.GestureRecognizers>
+                            <VerticalStackLayout Spacing="6" HorizontalOptions="Center">
+                                <Image Source="i_shuffle.png" WidthRequest="26" HeightRequest="26" HorizontalOptions="Center" />
+                                <Label Text="Вперемешку" FontSize="14" HorizontalOptions="Center" />
+                            </VerticalStackLayout>
+                        </Border>
+                        <Border x:Name="QRepeat" Grid.Column="1" BackgroundColor="#2A2A38" StrokeThickness="0" Padding="0,12">
+                            <Border.StrokeShape><RoundRectangle CornerRadius="14" /></Border.StrokeShape>
+                            <Border.GestureRecognizers><TapGestureRecognizer Tapped="OnQueueRepeat" /></Border.GestureRecognizers>
+                            <VerticalStackLayout Spacing="6" HorizontalOptions="Center">
+                                <Image Source="i_repeat.png" WidthRequest="26" HeightRequest="26" HorizontalOptions="Center" />
+                                <Label x:Name="QRepeatLabel" Text="Повторять" FontSize="14" HorizontalOptions="Center" />
+                            </VerticalStackLayout>
+                        </Border>
+                    </Grid>
                 </Grid>
             </Border>
         </Grid>

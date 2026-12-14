@@ -737,7 +737,8 @@ public static class CloudBackup
         }
         catch (Exception ex) { System.Diagnostics.Debug.WriteLine("Reschedule: " + ex); }
     }
-    public static bool WifiOnly { get => Preferences.Get("backup_wifi", true); set => Preferences.Set("backup_wifi", value); }
+    public static bool UseWifi { get => Preferences.Get("backup_use_wifi", true); set => Preferences.Set("backup_use_wifi", value); }
+    public static bool UseMobile { get => Preferences.Get("backup_use_mobile", !Preferences.Get("backup_wifi", true)); set => Preferences.Set("backup_use_mobile", value); }
 
     static T Read<T>(string key, T def)
     {
@@ -936,9 +937,10 @@ public static class CloudBackup
         {
             var infos = Infos;
             if (infos.Count == 0) { if (manual) SetStatus("Сначала подключите диск."); return; }
-            if (WifiOnly && !OnWifi())
+            bool wifi = OnWifi();
+            if (wifi ? !UseWifi : !UseMobile)
             {
-                if (manual) SetStatus("Включён режим «Только Wi-Fi». Подключитесь к Wi-Fi или выключите его.");
+                if (manual) SetStatus(wifi ? "Копирование по Wi-Fi выключено в настройках." : "Копирование по мобильной сети выключено. Включите его или подключитесь к Wi-Fi.");
                 return;
             }
             var stores = infos.Select(GetStore).ToList();

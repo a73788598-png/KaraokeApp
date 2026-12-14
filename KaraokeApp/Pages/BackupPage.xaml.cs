@@ -20,7 +20,8 @@ public partial class BackupPage : ContentPage
         TimePick.Time = TimeSpan.FromMinutes(CloudBackup.TimeMin);
         TimeRow.IsVisible = CloudBackup.Freq != "never";
         ShowNext();
-        WifiSwitch.IsToggled = CloudBackup.WifiOnly;
+        WifiSwitch.IsToggled = CloudBackup.UseWifi;
+        MobileSwitch.IsToggled = CloudBackup.UseMobile;
         loading = false;
         Status.Text = CloudBackup.Status;
         ShowStores();
@@ -139,7 +140,8 @@ public partial class BackupPage : ContentPage
         ShowStores();
     }
 
-    void OnWifiToggled(object sender, ToggledEventArgs e) { if (!loading) CloudBackup.WifiOnly = e.Value; }
+    void OnWifiToggled(object sender, ToggledEventArgs e) { if (!loading) CloudBackup.UseWifi = e.Value; }
+    void OnMobileToggled(object sender, ToggledEventArgs e) { if (!loading) CloudBackup.UseMobile = e.Value; }
 
     void OnRunNow(object sender, EventArgs e) { Haptic.Tap(); _ = CloudBackup.RunAsync(true); }
     void OnStop(object sender, EventArgs e) { Haptic.Tap(); CloudBackup.Stop(); }

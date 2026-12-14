@@ -123,6 +123,23 @@ public static class Playback
         shuffled.AddRange(Library.Items.Where(t => t.Id != Track?.Id).OrderBy(_ => rnd.Next()).Select(t => t.Id));
     }
 
+    /// <summary>Перетащить трек в очереди с позиции from на позицию to (индексы по Order()).</summary>
+    public static void MoveInQueue(int from, int to)
+    {
+        var order = Order();
+        if (from < 0 || to < 0 || from >= order.Count || to >= order.Count || from == to) return;
+        if (Shuffle)
+        {
+            var id = shuffled[from]; shuffled.RemoveAt(from); shuffled.Insert(to, id);
+        }
+        else
+        {
+            var t = Library.Items[from]; Library.Items.RemoveAt(from); Library.Items.Insert(to, t);
+            Library.Save();
+        }
+        Changed?.Invoke();
+    }
+
     /// <summary>Порядок воспроизведения: как в библиотеке или перемешанный.</summary>
     public static List<TrackItem> Order()
     {

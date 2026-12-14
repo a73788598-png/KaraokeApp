@@ -33,8 +33,12 @@
             </Grid>
             <Label x:Name="NextLabel" FontSize="13" TextColor="{StaticResource MutedColor}" />
             <Grid ColumnDefinitions="*,Auto">
-              <Label Text="Только по Wi-Fi" FontSize="15" VerticalOptions="Center" />
+              <Label Text="Копировать по Wi-Fi" FontSize="15" VerticalOptions="Center" />
               <Switch x:Name="WifiSwitch" Grid.Column="1" Toggled="OnWifiToggled" />
+            </Grid>
+            <Grid ColumnDefinitions="*,Auto">
+              <Label Text="Копировать по мобильной сети" FontSize="15" VerticalOptions="Center" />
+              <Switch x:Name="MobileSwitch" Grid.Column="1" Toggled="OnMobileToggled" />
             </Grid>
           </VerticalStackLayout>
         </Border>
