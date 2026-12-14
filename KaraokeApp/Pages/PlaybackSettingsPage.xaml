@@ -7,7 +7,7 @@
   <ScrollView>
     <VerticalStackLayout Padding="20,8,20,40" Spacing="6">
         <Grid ColumnDefinitions="44,*">
-            <ImageButton Source="chevron_left.png" WidthRequest="44" HeightRequest="44" Padding="10"
+            <ImageButton Source="i_chevron.png" WidthRequest="44" HeightRequest="44" Padding="10"
                          BackgroundColor="Transparent" Clicked="OnBack" />
             <Label Grid.Column="1" Text="Воспроизведение" FontSize="18" FontAttributes="Bold" HorizontalOptions="Center" VerticalOptions="Center" Margin="0,0,44,0" />
         </Grid>

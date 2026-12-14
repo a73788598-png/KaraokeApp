@@ -6,7 +6,7 @@
              Shell.PresentationMode="ModalAnimated">
     <Grid RowDefinitions="Auto,*" Padding="20,8,20,20" RowSpacing="12">
         <Grid ColumnDefinitions="44,*,44">
-            <ImageButton Source="chevron_left.png" WidthRequest="44" HeightRequest="44" Padding="10"
+            <ImageButton Source="i_chevron.png" WidthRequest="44" HeightRequest="44" Padding="10"
                          BackgroundColor="Transparent" Clicked="OnBack" SemanticProperties.Description="Назад" />
             <Label Grid.Column="1" Text="ТЕКСТ ПЕСНИ" Style="{StaticResource Caps}" HorizontalOptions="Center" VerticalOptions="Center" />
         </Grid>

@@ -6,7 +6,7 @@
              Shell.NavBarIsVisible="False">
   <Grid RowDefinitions="Auto,*">
     <Grid Padding="8,8,8,0" ColumnDefinitions="Auto,*">
-      <ImageButton Source="chevron_left.png" WidthRequest="44" HeightRequest="44" Padding="10"
+      <ImageButton Source="i_chevron.png" WidthRequest="44" HeightRequest="44" Padding="10"
                    BackgroundColor="Transparent" Clicked="OnBack" />
     </Grid>
     <ScrollView Grid.Row="1">

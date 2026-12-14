@@ -8,7 +8,7 @@
     <ScrollView>
         <VerticalStackLayout Padding="20,24,20,24" Spacing="20">
             <Grid ColumnDefinitions="44,*">
-                <ImageButton Source="chevron_left.png" WidthRequest="44" HeightRequest="44" Padding="10"
+                <ImageButton Source="i_chevron.png" WidthRequest="44" HeightRequest="44" Padding="10"
                              BackgroundColor="Transparent" Clicked="OnBack" />
                 <Label Grid.Column="1" Text="Нейросети" Style="{StaticResource H1}" VerticalOptions="Center" />
             </Grid>

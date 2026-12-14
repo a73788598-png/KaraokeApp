@@ -6,7 +6,7 @@
              Shell.PresentationMode="ModalAnimated">
   <Grid RowDefinitions="Auto,Auto,*" Padding="0,8,0,0">
     <Grid ColumnDefinitions="44,*" Padding="20,0">
-        <ImageButton Source="chevron_left.png" WidthRequest="44" HeightRequest="44" Padding="10"
+        <ImageButton Source="i_chevron.png" WidthRequest="44" HeightRequest="44" Padding="10"
                      BackgroundColor="Transparent" Clicked="OnBack" />
         <Label Grid.Column="1" Text="Эквалайзер" FontSize="18" FontAttributes="Bold" HorizontalOptions="Center" VerticalOptions="Center" Margin="0,0,44,0" />
     </Grid>

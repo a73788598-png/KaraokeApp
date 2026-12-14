@@ -673,7 +673,70 @@ public static class CloudBackup
     public static Func<string, string, Task> Tell;
 
     // ---------- настройки ----------
-    public static bool Auto { get => Preferences.Get("backup_auto", true); set { Preferences.Set("backup_auto", value); if (value) ScheduleRun(5); } }
+    /// <summary>Как часто копировать: daily, weekly, monthly, yearly, never.</summary>
+    public static string Freq
+    {
+        get => Preferences.Get("backup_freq", "daily");
+        set { Preferences.Set("backup_freq", value); Reschedule(); Changed?.Invoke(); }
+    }
+    /// <summary>Время суток для копии, минут от полуночи (по умолчанию 4:30).</summary>
+    public static int TimeMin
+    {
+        get => Preferences.Get("backup_time", 270);
+        set { Preferences.Set("backup_time", value); Reschedule(); Changed?.Invoke(); }
+    }
+    public static bool Auto => Freq != "never";
+    public static DateTime? LastOk
+    {
+        get { long t = Preferences.Get("backup_last", 0L); return t == 0 ? null : new DateTime(t, DateTimeKind.Local); }
+    }
+    static void MarkOk() { Preferences.Set("backup_last", DateTime.Now.Ticks); Reschedule(); }
+
+    public static string FreqTitle(string f) => f switch
+    {
+        "weekly" => "Еженедельно", "monthly" => "Ежемесячно", "yearly" => "Ежегодно", "never" => "Никогда", _ => "Ежедневно"
+    };
+
+    /// <summary>Когда по расписанию пора делать следующую копию (null — никогда).</summary>
+    public static DateTime? NextDue()
+    {
+        if (Freq == "never") return null;
+        var at = TimeSpan.FromMinutes(TimeMin);
+        var last = LastOk;
+        if (last == null) return DateTime.Now.Date + at;
+        var d = last.Value.Date;
+        d = Freq switch { "weekly" => d.AddDays(7), "monthly" => d.AddMonths(1), "yearly" => d.AddYears(1), _ => d.AddDays(1) };
+        return d + at;
+    }
+
+    /// <summary>Пора ли делать копию прямо сейчас (например, телефон был выключен в назначенное время).</summary>
+    public static void RunIfDue()
+    {
+        var n = NextDue();
+        if (n == null || !HasStores || n.Value > DateTime.Now) return;
+        _ = Task.Run(() => RunAsync(false));
+    }
+
+    /// <summary>Переставить будильник Android на ближайшее время копии.</summary>
+    public static void Reschedule()
+    {
+        try
+        {
+#if ANDROID
+            var n = NextDue();
+            if (n == null || !HasStores) { KaraokeApp.BackupAlarm.Cancel(); return; }
+            var t = n.Value;
+            var now = DateTime.Now;
+            if (t <= now.AddMinutes(1))
+            {
+                t = now.Date + TimeSpan.FromMinutes(TimeMin);
+                if (t <= now.AddMinutes(1)) t = t.AddDays(1);
+            }
+            KaraokeApp.BackupAlarm.Set(t);
+#endif
+        }
+        catch (Exception ex) { System.Diagnostics.Debug.WriteLine("Reschedule: " + ex); }
+    }
     public static bool WifiOnly { get => Preferences.Get("backup_wifi", true); set => Preferences.Set("backup_wifi", value); }
 
     static T Read<T>(string key, T def)
@@ -711,9 +774,9 @@ public static class CloudBackup
     {
         if (initialized) return;
         initialized = true;
-        Library.Saved += () => ScheduleRun(20);
         Library.Removed += OnRemoved;
-        ScheduleRun(40);
+        Reschedule();
+        _ = Task.Run(async () => { await Task.Delay(30000); RunIfDue(); });
     }
 
     public static void ScheduleRun(int seconds)
@@ -756,6 +819,7 @@ public static class CloudBackup
         lock (L) cache[st.Slot] = st;
         var full = Full; full.Remove(st.Slot); Write("backup_full", full);
         SetStatus("Подключено: " + st.Email);
+        Reschedule();
         ScheduleRun(3);
         return st;
     }
@@ -769,6 +833,7 @@ public static class CloudBackup
         lock (L) cache[st.Slot] = st;
         var full = Full; full.Remove(st.Slot); Write("backup_full", full);
         SetStatus("Подключено: " + st.Login);
+        Reschedule();
         ScheduleRun(3);
         return st;
     }
@@ -785,6 +850,7 @@ public static class CloudBackup
         SaveStates(s);
         var f = Full; f.Remove(slot); Write("backup_full", f);
         SetStatus("Диск отключён. Файлы на нём остались нетронутыми.");
+        Reschedule();
     }
 
     public static async Task<List<(IBackupStore store, string free)>> FreeSpaceAsync(CancellationToken ct = default)
@@ -881,7 +947,7 @@ public static class CloudBackup
 
             var states = States;
             var todo = Library.Items.ToList().Where(t => NeedsWork(t, states, stores)).ToList();
-            if (todo.Count == 0) { if (manual) SetStatus("Все треки уже сохранены."); return; }
+            if (todo.Count == 0) { MarkOk(); SetStatus(manual ? "Готово! Все треки уже сохранены." : "Копия актуальна."); return; }
             int done = 0;
             bool warnedFull = false;
             foreach (var t in todo)
@@ -901,7 +967,8 @@ public static class CloudBackup
                 if (res == 1) break;
                 done++;
             }
-            SetStatus($"Готово: сохранено {done} из {todo.Count}.");
+            if (done == todo.Count) MarkOk();
+            SetStatus($"Готово! Сохранено {done} из {todo.Count}.");
         }
         catch (OperationCanceledException) { SetStatus("Остановлено."); }
         catch (ReauthException ex) { SetStatus(ex.Message); }

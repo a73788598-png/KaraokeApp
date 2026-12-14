@@ -9,13 +9,13 @@
 
         <!-- Верхняя панель -->
         <Grid ColumnDefinitions="44,*,44,44,44,44">
-            <ImageButton Source="chevron_left.png" WidthRequest="44" HeightRequest="44" Padding="10"
+            <ImageButton Source="i_chevron.png" WidthRequest="44" HeightRequest="44" Padding="10"
                          BackgroundColor="Transparent" Clicked="OnBack" SemanticProperties.Description="Назад" />
             <Label Grid.Column="1" x:Name="ModeTitle" Text="КАРАОКЕ" Style="{StaticResource Caps}"
                    HorizontalOptions="Center" VerticalOptions="Center" />
             <ImageButton Grid.Column="2" x:Name="TextToggle" Source="i_text.png" WidthRequest="44" HeightRequest="44" Padding="11"
                          CornerRadius="22" BackgroundColor="Transparent" Clicked="OnToggleView" SemanticProperties.Description="Показать текст или обложку" />
-            <ImageButton Grid.Column="3" Source="lyrics_icon.png" WidthRequest="44" HeightRequest="44" Padding="10"
+            <ImageButton Grid.Column="3" Source="i_pencil.png" WidthRequest="44" HeightRequest="44" Padding="10"
                          BackgroundColor="Transparent" Clicked="OnEditLyrics" SemanticProperties.Description="Редактировать текст песни" />
             <ImageButton Grid.Column="4" Source="i_queue.png" WidthRequest="44" HeightRequest="44" Padding="10"
                          BackgroundColor="Transparent" Clicked="OnQueue" SemanticProperties.Description="Очередь" />
@@ -92,7 +92,7 @@
 
         <!-- Кнопки -->
         <HorizontalStackLayout Grid.Row="4" HorizontalOptions="Center" Spacing="40">
-            <ImageButton Source="back10.png" WidthRequest="48" HeightRequest="48" Padding="8" BackgroundColor="Transparent"
+            <ImageButton Source="i_back10.png" WidthRequest="48" HeightRequest="48" Padding="8" BackgroundColor="Transparent"
                          VerticalOptions="Center" Clicked="OnBack10" SemanticProperties.Description="Назад на 10 секунд" />
             <ImageButton x:Name="PlayButton" Source="pause_icon.png" WidthRequest="70" HeightRequest="70" Padding="20"
                          CornerRadius="35" Background="{StaticResource NeonBrush}" Clicked="OnPlayPause"
@@ -101,7 +101,7 @@
                     <Shadow Brush="#FF3EA5" Radius="24" Opacity="0.55" Offset="0,0" />
                 </ImageButton.Shadow>
             </ImageButton>
-            <ImageButton Source="fwd10.png" WidthRequest="48" HeightRequest="48" Padding="8" BackgroundColor="Transparent"
+            <ImageButton Source="i_fwd10.png" WidthRequest="48" HeightRequest="48" Padding="8" BackgroundColor="Transparent"
                          VerticalOptions="Center" Clicked="OnFwd10" SemanticProperties.Description="Вперёд на 10 секунд" />
         </HorizontalStackLayout>
 

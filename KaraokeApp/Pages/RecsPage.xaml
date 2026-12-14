@@ -6,7 +6,7 @@
              x:Class="KaraokeApp.Pages.RecsPage">
   <Grid RowDefinitions="Auto,*,Auto" Padding="20,24,20,0" RowSpacing="16">
     <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
-      <ImageButton Source="chevron_left.png" WidthRequest="40" HeightRequest="40" Padding="8" BackgroundColor="Transparent" Clicked="OnBack" />
+      <ImageButton Source="i_chevron.png" WidthRequest="40" HeightRequest="40" Padding="8" BackgroundColor="Transparent" Clicked="OnBack" />
       <Label Grid.Column="1" Text="Рекомендации" Style="{StaticResource H1}" VerticalOptions="Center" />
       <c:AvatarButton Grid.Column="2" Size="42" />
     </Grid>

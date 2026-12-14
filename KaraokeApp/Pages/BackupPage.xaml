@@ -5,7 +5,7 @@
              Shell.NavBarIsVisible="False">
   <Grid RowDefinitions="Auto,*">
     <Grid Padding="8,8,8,0" ColumnDefinitions="Auto,*">
-      <ImageButton Source="chevron_left.png" WidthRequest="44" HeightRequest="44" Padding="10"
+      <ImageButton Source="i_chevron.png" WidthRequest="44" HeightRequest="44" Padding="10"
                    BackgroundColor="Transparent" Clicked="OnBack" />
     </Grid>
     <ScrollView Grid.Row="1">
@@ -22,10 +22,16 @@
         <Border BackgroundColor="{StaticResource SurfaceColor}" Stroke="#23232F" StrokeThickness="1" Padding="16">
           <Border.StrokeShape><RoundRectangle CornerRadius="18" /></Border.StrokeShape>
           <VerticalStackLayout Spacing="12">
-            <Grid ColumnDefinitions="*,Auto">
-              <Label Text="Копировать автоматически" FontSize="15" VerticalOptions="Center" />
-              <Switch x:Name="AutoSwitch" Grid.Column="1" Toggled="OnAutoToggled" />
+            <Label Text="Автоматическая копия" FontSize="15" FontAttributes="Bold" />
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+              <Label Text="Как часто" FontSize="15" VerticalOptions="Center" />
+              <Picker x:Name="FreqPicker" Grid.Column="1" WidthRequest="170" HorizontalTextAlignment="End" SelectedIndexChanged="OnFreqChanged" />
             </Grid>
+            <Grid x:Name="TimeRow" ColumnDefinitions="*,Auto" ColumnSpacing="10">
+              <Label Text="Во сколько" FontSize="15" VerticalOptions="Center" />
+              <TimePicker x:Name="TimePick" Grid.Column="1" Format="HH:mm" PropertyChanged="OnTimeChanged" />
+            </Grid>
+            <Label x:Name="NextLabel" FontSize="13" TextColor="{StaticResource MutedColor}" />
             <Grid ColumnDefinitions="*,Auto">
               <Label Text="Только по Wi-Fi" FontSize="15" VerticalOptions="Center" />
               <Switch x:Name="WifiSwitch" Grid.Column="1" Toggled="OnWifiToggled" />
@@ -33,15 +39,15 @@
           </VerticalStackLayout>
         </Border>
 
-        <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
-          <Button Text="Копировать сейчас" Clicked="OnRunNow" HeightRequest="52" CornerRadius="16" />
+        <Grid ColumnDefinitions="2*,*" ColumnSpacing="10">
+          <Button Text="Синхронизировать сейчас" Clicked="OnRunNow" HeightRequest="52" CornerRadius="16" />
           <Button Grid.Column="1" Text="Остановить" Clicked="OnStop" HeightRequest="52" CornerRadius="16"
                   BackgroundColor="{StaticResource Surface2Color}" TextColor="{StaticResource TextColor}" />
         </Grid>
         <Button Text="Найти и вернуть треки с диска" Clicked="OnRestore" HeightRequest="52" CornerRadius="16"
                 BackgroundColor="{StaticResource Surface2Color}" TextColor="{StaticResource TextColor}" />
 
-        <Label x:Name="Status" FontSize="13" TextColor="{StaticResource DimColor}" LineHeight="1.25" />
+        <Label x:Name="Status" FontSize="17" FontAttributes="Bold" TextColor="{StaticResource TextColor}" LineHeight="1.25" />
       </VerticalStackLayout>
     </ScrollView>
   </Grid>

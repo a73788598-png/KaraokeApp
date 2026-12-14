@@ -4,6 +4,7 @@ namespace KaraokeApp.Pages;
 
 public partial class BackupPage : ContentPage
 {
+    static readonly string[] Freqs = { "daily", "weekly", "monthly", "yearly", "never" };
     readonly Dictionary<string, string> freeText = new();
     bool loading;
 
@@ -14,7 +15,11 @@ public partial class BackupPage : ContentPage
         base.OnAppearing();
         CloudBackup.Changed += OnChanged;
         loading = true;
-        AutoSwitch.IsToggled = CloudBackup.Auto;
+        FreqPicker.ItemsSource = Freqs.Select(CloudBackup.FreqTitle).ToList();
+        FreqPicker.SelectedIndex = Math.Max(0, Array.IndexOf(Freqs, CloudBackup.Freq));
+        TimePick.Time = TimeSpan.FromMinutes(CloudBackup.TimeMin);
+        TimeRow.IsVisible = CloudBackup.Freq != "never";
+        ShowNext();
         WifiSwitch.IsToggled = CloudBackup.WifiOnly;
         loading = false;
         Status.Text = CloudBackup.Status;
@@ -32,7 +37,32 @@ public partial class BackupPage : ContentPage
     {
         Status.Text = CloudBackup.Status;
         ShowStores();
+        ShowNext();
     });
+
+    void ShowNext()
+    {
+        var n = CloudBackup.NextDue();
+        var last = CloudBackup.LastOk;
+        string t = n == null ? "Автоматическое копирование выключено." : "Следующая копия: " + (n.Value <= DateTime.Now ? "при ближайшем запуске" : n.Value.ToString("d MMMM, HH:mm"));
+        if (last != null) t += "\nПоследняя копия: " + last.Value.ToString("d MMMM, HH:mm");
+        NextLabel.Text = t;
+    }
+
+    void OnFreqChanged(object sender, EventArgs e)
+    {
+        if (loading || FreqPicker.SelectedIndex < 0) return;
+        CloudBackup.Freq = Freqs[FreqPicker.SelectedIndex];
+        TimeRow.IsVisible = CloudBackup.Freq != "never";
+        ShowNext();
+    }
+
+    void OnTimeChanged(object sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (loading || e.PropertyName != nameof(TimePicker.Time)) return;
+        CloudBackup.TimeMin = (int)(TimePick.Time?.TotalMinutes ?? 270);
+        ShowNext();
+    }
 
     async Task RefreshFreeAsync()
     {
@@ -109,7 +139,6 @@ public partial class BackupPage : ContentPage
         ShowStores();
     }
 
-    void OnAutoToggled(object sender, ToggledEventArgs e) { if (!loading) CloudBackup.Auto = e.Value; }
     void OnWifiToggled(object sender, ToggledEventArgs e) { if (!loading) CloudBackup.WifiOnly = e.Value; }
 
     void OnRunNow(object sender, EventArgs e) { Haptic.Tap(); _ = CloudBackup.RunAsync(true); }
