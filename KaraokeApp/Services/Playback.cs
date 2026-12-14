@@ -72,6 +72,43 @@ public static class Playback
         Attach(p, t);
     }
 
+    // ---- Как в Spotify: после перезапуска приложения возвращаем последний трек на паузе, с той же секунды ----
+    public static void SaveState()
+    {
+        try
+        {
+            var t = Track; var p = Player;
+            if (t == null || p == null) return;
+            Preferences.Set("last_track", t.Id);
+            Preferences.Set("last_pos", p.Position);
+        }
+        catch { }
+    }
+
+    public static async Task RestoreLastAsync()
+    {
+        try
+        {
+            if (Track != null) return;
+            string id = Preferences.Get("last_track", "");
+            if (string.IsNullOrEmpty(id)) return;
+            var t = Library.Items.FirstOrDefault(x => x.Id == id);
+            if (t == null || !File.Exists(Library.LeadPath(t.Id)) || !File.Exists(Library.BackPath(t.Id)) || !File.Exists(Library.MusicPath(t.Id))) return;
+            double pos = Preferences.Get("last_pos", 0.0);
+            EnsureTimer();
+            var p = await Task.Run(() => new StemPlayer(Library.LeadPath(t.Id), Library.BackPath(t.Id), Library.MusicPath(t.Id)));
+            if (Track != null) { try { p.Dispose(); } catch { } return; }
+            Player = p;
+            Track = t;
+            p.Ended += () => { if (Player == p) OnEnded(); };
+            ApplyVolumes();
+            if (pos > 1 && pos < p.Duration - 2) p.Seek(pos);
+            RandomizeNext();
+            Changed?.Invoke();
+        }
+        catch { }
+    }
+
     static void Attach(StemPlayer p, TrackItem t)
     {
         Player = p;
@@ -80,6 +117,7 @@ public static class Playback
         ApplyVolumes();
         Player.Play();
         RandomizeNext();
+        SaveState();
         Changed?.Invoke();
     }
 
@@ -239,6 +277,7 @@ public static class Playback
     {
         if (Player == null) return;
         if (Player.IsPlaying) { Player.Pause(); outgoing?.Pause(); } else { Player.Play(); outgoing?.Play(); }
+        SaveState();
         Changed?.Invoke();
     }
 
@@ -247,6 +286,7 @@ public static class Playback
         if (Player == null || !Player.IsPlaying) return;
         Player.Pause();
         outgoing?.Pause();
+        SaveState();
         Changed?.Invoke();
     }
 

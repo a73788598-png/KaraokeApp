@@ -25,6 +25,7 @@
 
         <!-- Трек -->
         <Grid Grid.Row="1" ColumnDefinitions="68,*,44" ColumnSpacing="14">
+            <Grid.GestureRecognizers><PanGestureRecognizer PanUpdated="OnPagePan" /></Grid.GestureRecognizers>
             <Border x:Name="Cover" WidthRequest="68" HeightRequest="68" StrokeThickness="0">
                 <Border.GestureRecognizers><TapGestureRecognizer Tapped="OnCoverTap" /></Border.GestureRecognizers>
                 <Border.StrokeShape><RoundRectangle CornerRadius="14" /></Border.StrokeShape>
@@ -73,7 +74,7 @@
         <Border Grid.Row="2" x:Name="BigCover" IsVisible="False" StrokeThickness="0" HorizontalOptions="Fill" VerticalOptions="Center">
             <Border.StrokeShape><RoundRectangle CornerRadius="28" /></Border.StrokeShape>
             <Border.Shadow><Shadow Brush="#FF2E93" Radius="34" Opacity="0.40" Offset="0,8" /></Border.Shadow>
-            <Border.GestureRecognizers><TapGestureRecognizer Tapped="OnToggleView" /></Border.GestureRecognizers>
+            <Border.GestureRecognizers><TapGestureRecognizer Tapped="OnToggleView" /><PanGestureRecognizer PanUpdated="OnPagePan" /></Border.GestureRecognizers>
             <Grid>
                 <Label x:Name="BigCoverLetter" FontSize="110" FontAttributes="Bold" TextColor="#0A0A0F" HorizontalOptions="Center" VerticalOptions="Center" />
                 <Image x:Name="BigCoverImage" Aspect="AspectFill" />
@@ -167,8 +168,11 @@
                 <Border.StrokeShape><RoundRectangle CornerRadius="28,28,0,0" /></Border.StrokeShape>
                 <Border.Shadow><Shadow Brush="#000000" Radius="30" Opacity="0.6" Offset="0,-6" /></Border.Shadow>
                 <Grid RowDefinitions="Auto,Auto,*,Auto" RowSpacing="12">
-                    <BoxView WidthRequest="44" HeightRequest="5" CornerRadius="3" Color="#4A4A5A" HorizontalOptions="Center" />
+                    <BoxView WidthRequest="44" HeightRequest="5" CornerRadius="3" Color="#4A4A5A" HorizontalOptions="Center" Margin="0,0,0,10">
+                        <BoxView.GestureRecognizers><PanGestureRecognizer PanUpdated="OnQueuePan" /></BoxView.GestureRecognizers>
+                    </BoxView>
                     <Grid Grid.Row="1" ColumnDefinitions="*,Auto">
+                        <Grid.GestureRecognizers><PanGestureRecognizer PanUpdated="OnQueuePan" /></Grid.GestureRecognizers>
                         <VerticalStackLayout Spacing="2">
                             <Label Text="Очередь" FontSize="26" FontAttributes="Bold" />
                             <Label x:Name="QueueCount" FontSize="15" TextColor="{StaticResource MutedColor}" />

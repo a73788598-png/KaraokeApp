@@ -36,7 +36,15 @@ public partial class AccountPage : ContentPage
             var more = new List<string>();
             if (SocialLogin.Has("vk")) more.Add("ВКонтакте");
             if (SocialLogin.Has("yandex")) more.Add("Яндекс ID");
-            MethodLabel.Text = "Основной вход: " + Account.Email + (more.Count > 0 ? "\nЗапасные: " + string.Join(", ", more) : "");
+            string via = Account.LoginVia;
+            string ViaName(string v) => v switch { "google" => "Google", "email" => "Почта", "vk" => "ВКонтакте", "yandex" => "Яндекс ID", _ => "" };
+            string primMail = !string.IsNullOrEmpty(Account.PrimaryEmail) ? Account.PrimaryEmail : Account.Email;
+            string primName = !string.IsNullOrEmpty(Account.PrimaryVia) ? ViaName(Account.PrimaryVia) : "Google";
+            var sb = new System.Text.StringBuilder();
+            if (!string.IsNullOrEmpty(via)) sb.Append("Способ входа: " + ViaName(via) + "\n");
+            sb.Append("Основной вход: " + primName + " · " + primMail);
+            if (more.Count > 0) sb.Append("\nЗапасные: " + string.Join(", ", more));
+            MethodLabel.Text = sb.ToString();
             bool vk = SocialLogin.Has("vk"), ya = SocialLogin.Has("yandex");
             LinkVk.Text = vk ? "Отвязать ВКонтакте" : "Добавить вход через ВК";
             LinkVk.BackgroundColor = vk ? Color.FromArgb("#2A2A38") : Color.FromArgb("#0077FF");
@@ -44,6 +52,9 @@ public partial class AccountPage : ContentPage
             LinkYandex.Text = ya ? "Отвязать Яндекс ID" : "Добавить вход через Яндекс";
             LinkYandex.BackgroundColor = ya ? Color.FromArgb("#2A2A38") : Color.FromArgb("#FC3F1D");
             LinkYandex.ImageSource = ya ? null : "btn_yandex.png";
+            // Через что вошли сейчас — ту кнопку не показываем
+            LinkYandex.IsVisible = via != "yandex";
+            LinkVk.IsVisible = via != "vk";
         }
     }
 

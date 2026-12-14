@@ -69,6 +69,7 @@ public static class SocialLogin
             if (!link)
                 await Account.SignInWithCustomTokenAsync(token, Title(prov) + (string.IsNullOrEmpty(name) ? "" : ": " + name));
             Remember(prov);
+            if (!link) Account.LoginVia = prov;
             if (string.IsNullOrWhiteSpace(Profile.Name) && !string.IsNullOrWhiteSpace(name)) Profile.SetName(name);
             return;
         }

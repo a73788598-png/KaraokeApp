@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="KaraokeApp.Pages.StickersPage"
+             Title="Стикерсы"
+             Shell.TabBarIsVisible="False">
+    <ScrollView>
+        <VerticalStackLayout Padding="20,24,20,24" Spacing="18">
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                <ImageButton Source="i_chevron.png" WidthRequest="40" HeightRequest="40" Padding="8" BackgroundColor="Transparent" Clicked="OnBack" />
+                <Label Grid.Column="1" Text="Стикерсы" Style="{StaticResource H1}" VerticalOptions="Center" />
+            </Grid>
+
+            <Grid ColumnDefinitions="*,Auto">
+                <Label Text="Стикерсы" FontSize="18" VerticalOptions="Center" />
+                <Switch Grid.Column="1" x:Name="OnSwitch" Toggled="OnToggled" OnColor="{StaticResource AccentColor}" VerticalOptions="Center" />
+            </Grid>
+
+            <Label x:Name="Info" FontSize="14" TextColor="{StaticResource MutedColor}" LineHeight="1.3" />
+
+            <Label Text="ПЕРСОНАЖ" Style="{StaticResource Caps}" Margin="0,10,0,0" />
+            <VerticalStackLayout x:Name="List" Spacing="6" />
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

@@ -25,16 +25,23 @@ public partial class PlayerPage : ContentPage
     bool settingMode;
     string mode = "karaoke";
 
+    /// <summary>Обложка подстраивается: открыли микшер — чуть уменьшилась, закрыли — вернулась.</summary>
+    void FitCover()
+    {
+        if (Width <= 0 || Height <= 0) return;
+        double mixer = MixerBox.IsVisible ? Math.Max(0, MixerBox.Height) + 14 : 0;
+        double fixedRows = 400;
+        double side = Math.Max(120, Math.Min(Width - 40, Height - fixedRows - mixer));
+        BigCover.WidthRequest = side; BigCover.HeightRequest = side;
+        BigCover.HorizontalOptions = LayoutOptions.Center;
+    }
+
     public PlayerPage()
     {
         InitializeComponent();
         MixerBox.IsVisible = Preferences.Get("mixer_open", true);
-        SizeChanged += (_, _) =>
-        {
-            double side = Math.Max(120, Math.Min(Width - 40, Height * 0.44));
-            BigCover.WidthRequest = side; BigCover.HeightRequest = side;
-            BigCover.HorizontalOptions = LayoutOptions.Center;
-        };
+        SizeChanged += (_, _) => FitCover();
+        MixerBox.SizeChanged += (_, _) => FitCover();
         ApplyView();
         Lyrics.GetPos = () => player?.Position ?? 0;
         Lyrics.IsPlaying = () => player?.IsPlaying ?? false;
@@ -181,6 +188,7 @@ public partial class PlayerPage : ContentPage
 
     void OnMixerToggle(object sender, EventArgs e)
     {
+        Dispatcher.Dispatch(async () => { await Task.Delay(60); FitCover(); });
         Haptic.Tap();
         MixerBox.IsVisible = !MixerBox.IsVisible;
         Preferences.Set("mixer_open", MixerBox.IsVisible);
@@ -310,6 +318,45 @@ public partial class PlayerPage : ContentPage
         await Task.WhenAll(
             QueuePanel.TranslateTo(0, 0, 280, Easing.CubicOut),
             QueueDim.FadeTo(1, 220));
+    }
+
+    /// <summary>Потянули шторку очереди вниз — закрывается.</summary>
+    async void OnQueuePan(object sender, PanUpdatedEventArgs e)
+    {
+        switch (e.StatusType)
+        {
+            case GestureStatus.Running:
+                QueuePanel.TranslationY = Math.Max(0, e.TotalY);
+                QueueDim.Opacity = Math.Clamp(1 - e.TotalY / queueH, 0, 1);
+                break;
+            case GestureStatus.Completed:
+            case GestureStatus.Canceled:
+                if (QueuePanel.TranslationY > 110) OnQueueClose(sender, EventArgs.Empty);
+                else await Task.WhenAll(QueuePanel.TranslateTo(0, 0, 160, Easing.CubicOut), QueueDim.FadeTo(1, 160));
+                break;
+        }
+    }
+
+    /// <summary>Потянули плеер за обложку/название вниз — закрывается.</summary>
+    async void OnPagePan(object sender, PanUpdatedEventArgs e)
+    {
+        if (Content == null) return;
+        switch (e.StatusType)
+        {
+            case GestureStatus.Running:
+                Content.TranslationY = Math.Max(0, e.TotalY);
+                break;
+            case GestureStatus.Completed:
+            case GestureStatus.Canceled:
+                if (Content.TranslationY > 120)
+                {
+                    Haptic.Tap();
+                    await Shell.Current.GoToAsync("..");
+                    Content.TranslationY = 0;
+                }
+                else await Content.TranslateTo(0, 0, 160, Easing.CubicOut);
+                break;
+        }
     }
 
     async void OnQueueClose(object sender, EventArgs e)

@@ -6,21 +6,21 @@
        Shell.FlyoutBehavior="Disabled"
        Shell.NavBarIsVisible="False"
        Shell.BackgroundColor="#0A0A0F"
-       Shell.TabBarBackgroundColor="#0A0A0F"
+       Shell.TabBarBackgroundColor="{OnPlatform Android=#0A0A0F, iOS=Transparent}"
        Shell.TabBarForegroundColor="#FF3EA5"
        Shell.TabBarTitleColor="#FF3EA5"
        Shell.TabBarUnselectedColor="#8A8AA0">
     <TabBar>
-        <ShellContent Title="Главная" Icon="i_home.png" Route="home">
+        <ShellContent x:Name="TabHome" Title="Главная" Icon="i_home.png" Route="home">
             <pages:HomePage />
         </ShellContent>
-        <ShellContent Title="Чарты" Icon="i_charts.png" Route="charts">
+        <ShellContent x:Name="TabCharts" Title="Чарты" Icon="i_charts.png" Route="charts">
             <pages:ChartsPage />
         </ShellContent>
-        <ShellContent Title="Поиск" Icon="i_search.png" Route="search">
+        <ShellContent x:Name="TabSearch" Title="Поиск" Icon="i_search.png" Route="search">
             <pages:SearchPage />
         </ShellContent>
-        <ShellContent Title="Медиатека" Icon="i_library.png" Route="library">
+        <ShellContent x:Name="TabLibrary" Title="Медиатека" Icon="i_library.png" Route="library">
             <pages:LibraryPage />
         </ShellContent>
     </TabBar>

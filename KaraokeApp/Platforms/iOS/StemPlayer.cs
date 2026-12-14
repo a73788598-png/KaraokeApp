@@ -69,7 +69,7 @@ public sealed class StemPlayer : IDisposable
         {
             long ps = Interlocked.Read(ref pendingSeek);
             if (ps >= 0) return ps / (double)Rate;
-            long played = 0;
+            long played = -1;
             try
             {
                 var lt = node.LastRenderTime;
@@ -81,13 +81,23 @@ public sealed class StemPlayer : IDisposable
                         var mi = typeof(AVAudioPlayerNode).GetMethod(nm, new[] { typeof(AVAudioTime) });
                         if (mi != null) { pt = mi.Invoke(node, new object[] { lt }) as AVAudioTime; break; }
                     }
-                    if (pt != null) played = Math.Max(0, pt.SampleTime);
+                    if (pt != null && pt.SampleTime >= 0) played = pt.SampleTime;
                 }
             }
             catch { }
-            return Math.Min(baseFrame + played, totalFrames) / (double)Rate;
+            int ep = Volatile.Read(ref gen);
+            // Если система на миг не дала время рендера или оно «откатилось» — отдаём последнюю известную позицию,
+            // иначе отметка подпевок «прыгает» назад на несколько секунд.
+            if (played < 0) return ep == lastEpoch ? lastPos : baseFrame / (double)Rate;
+            double cur = Math.Min(baseFrame + played, totalFrames) / (double)Rate;
+            if (ep == lastEpoch && cur < lastPos - 0.3 && playing) return lastPos;
+            lastEpoch = ep; lastPos = cur;
+            return cur;
         }
     }
+
+    double lastPos;
+    int lastEpoch = -1;
 
     static bool sessionReady;
 

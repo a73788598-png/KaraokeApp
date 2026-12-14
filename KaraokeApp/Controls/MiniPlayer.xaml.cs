@@ -11,8 +11,36 @@ public partial class MiniPlayer : ContentView
     public MiniPlayer()
     {
         InitializeComponent();
-        Loaded += (_, _) => { Playback.Changed += OnChanged; Refresh(); };
-        Unloaded += (_, _) => Playback.Changed -= OnChanged;
+        Loaded += (_, _) => { Playback.Changed += OnChanged; Refresh(); StartTimer(); };
+        Unloaded += (_, _) => { Playback.Changed -= OnChanged; timer?.Stop(); };
+    }
+
+    IDispatcherTimer timer;
+
+    void StartTimer()
+    {
+        timer ??= Dispatcher.CreateTimer();
+        timer.Interval = TimeSpan.FromMilliseconds(250);
+        timer.Tick -= OnTick;
+        timer.Tick += OnTick;
+        timer.Start();
+    }
+
+    void OnTick(object s, EventArgs e) => UpdateProgress();
+
+    void OnTrackSized(object s, EventArgs e) => UpdateProgress();
+
+    /// <summary>Белая полоска внизу: сколько трека уже прошло.</summary>
+    void UpdateProgress()
+    {
+        try
+        {
+            var p = Playback.Player;
+            double w = ProgTrack.Width;
+            if (p == null || w <= 0 || p.Duration <= 0) { Prog.WidthRequest = 0; return; }
+            Prog.WidthRequest = Math.Clamp(p.Position / p.Duration, 0, 1) * w;
+        }
+        catch { }
     }
 
     void OnChanged() => MainThread.BeginInvokeOnMainThread(Refresh);

@@ -19,8 +19,23 @@ public partial class AppShell : Shell
         Routing.RegisterRoute("settings", typeof(Pages.SettingsPage));
         Routing.RegisterRoute("tracks", typeof(Pages.TracksPage));
         Routing.RegisterRoute("recs", typeof(Pages.RecsPage));
+        Routing.RegisterRoute("stickers", typeof(Pages.StickersPage));
         Routing.RegisterRoute("backup", typeof(Pages.BackupPage));
+        Navigated += (_, _) => UpdateTabIcons();
+        Loaded += (_, _) => UpdateTabIcons();
         Services.CloudBackup.Ask = (t, m, ok, no) => MainThread.InvokeOnMainThreadAsync(() => Shell.Current.DisplayAlert(t, m, ok, no));
         Services.CloudBackup.Tell = (t, m) => MainThread.InvokeOnMainThreadAsync(() => Shell.Current.DisplayAlert(t, m, "Понятно"));
+    }
+
+    /// <summary>Выбранная вкладка — закрашенная иконка.</summary>
+    void UpdateTabIcons()
+    {
+        try
+        {
+            var cur = CurrentItem?.CurrentItem;
+            void Set(ShellContent c, string n) => c.Icon = ReferenceEquals(cur, c) ? n + "_fill.png" : n + ".png";
+            Set(TabHome, "i_home"); Set(TabCharts, "i_charts"); Set(TabSearch, "i_search"); Set(TabLibrary, "i_library");
+        }
+        catch { }
     }
 }

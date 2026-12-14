@@ -23,6 +23,16 @@ public static class Account
     public static bool IsSignedIn { get { Load(); return !string.IsNullOrEmpty(refreshToken); } }
     public static string Email { get { Load(); return email; } }
     public static string Uid { get { Load(); return uid; } }
+    /// <summary>Чем вошли сейчас: google / email / vk / yandex.</summary>
+    public static string LoginVia { get => Preferences.Get("login_via", ""); set => Preferences.Set("login_via", value ?? ""); }
+    /// <summary>Основной вход: почта аккаунта (Google или обычная), запоминается при первом входе по почте/Google.</summary>
+    public static string PrimaryEmail { get => Preferences.Get("primary_email", ""); }
+    public static string PrimaryVia { get => Preferences.Get("primary_via", ""); }
+    static void RememberPrimary(string via, string mail)
+    {
+        LoginVia = via;
+        if (!string.IsNullOrWhiteSpace(mail) && mail.Contains('@')) { Preferences.Set("primary_email", mail); Preferences.Set("primary_via", via); }
+    }
 
     static void Load()
     {
@@ -60,6 +70,7 @@ public static class Account
         var raw = await resp.Content.ReadAsStringAsync();
         if (!resp.IsSuccessStatusCode) throw new Exception(Explain(raw));
         ApplyAuth(raw, mail.Trim());
+        RememberPrimary("email", mail.Trim());
     }
 
     static void ApplyAuth(string raw, string fallbackEmail)
@@ -131,6 +142,7 @@ public static class Account
         var raw = await resp.Content.ReadAsStringAsync();
         if (!resp.IsSuccessStatusCode) throw new Exception(Explain(raw));
         ApplyAuth(raw, "");
+        RememberPrimary("google", Email);
     }
 
     /// <summary>Вход по токену нашего сервера (после входа через ВК или Яндекс).</summary>
@@ -154,6 +166,7 @@ public static class Account
 
     public static void SignOut()
     {
+        LoginVia = "";
         idToken = refreshToken = email = uid = null;
         expires = DateTime.MinValue;
         loaded = true;

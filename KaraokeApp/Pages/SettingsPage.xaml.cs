@@ -53,6 +53,7 @@ public partial class SettingsPage : ContentPage
     async void OnAccount(object sender, EventArgs e) { Haptic.Tap(); await Shell.Current.GoToAsync("account"); }
     async void OnBackup(object sender, EventArgs e) { Haptic.Tap(); await Shell.Current.GoToAsync("backup"); }
     async void OnPlayback(object sender, EventArgs e) { Haptic.Tap(); await Shell.Current.GoToAsync("playback-settings"); }
+    async void OnStickers(object sender, EventArgs e) { Haptic.Tap(); await Shell.Current.GoToAsync("stickers"); }
     async void OnQuality(object sender, EventArgs e) { Haptic.Tap(); await Shell.Current.GoToAsync("quality"); }
 
     void OnGeminiSave(object sender, EventArgs e)

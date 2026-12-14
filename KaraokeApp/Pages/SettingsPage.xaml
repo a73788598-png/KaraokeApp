@@ -41,6 +41,10 @@
                         HeightRequest="60" FontSize="15" CornerRadius="16" Padding="10,0" />
             </Grid>
 
+            <Button Text="Стикерсы" ImageSource="i_paw.png" ContentLayout="Left,10" Clicked="OnStickers"
+                    IsVisible="{OnPlatform iOS=True, Android=False}"
+                    HeightRequest="60" FontSize="15" CornerRadius="16" Padding="10,0" />
+
             <Border x:Name="NeuralCard" BackgroundColor="{StaticResource SurfaceColor}" Stroke="{StaticResource CardStrokeColor}" StrokeThickness="1" Padding="16">
                 <Border.StrokeShape><RoundRectangle CornerRadius="18" /></Border.StrokeShape>
                 <VerticalStackLayout Spacing="10">

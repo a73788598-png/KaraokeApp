@@ -17,6 +17,11 @@ public partial class App : Application
         // старые треки обновляются в фоне под новую версию (подпевки, подстройка текста)
         KaraokeApp.Services.Migration.StartAuto();
         KaraokeApp.Services.GeminiBack.StartAuto();
-        return new Window(new AppShell());
+        var w = new Window(new AppShell());
+        w.Stopped += (_, _) => KaraokeApp.Services.Playback.SaveState();
+        w.Deactivated += (_, _) => KaraokeApp.Services.Playback.SaveState();
+        MainThread.BeginInvokeOnMainThread(async () => { await Task.Delay(1200); KaraokeApp.Services.Stickers.Apply(); });
+        MainThread.BeginInvokeOnMainThread(async () => { await Task.Delay(600); await KaraokeApp.Services.Playback.RestoreLastAsync(); });
+        return w;
     }
 }
