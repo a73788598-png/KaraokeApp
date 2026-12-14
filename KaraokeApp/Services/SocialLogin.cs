@@ -1,0 +1,71 @@
+using System.Net.Http.Json;
+using System.Text.Json;
+
+namespace KaraokeApp.Services;
+
+/// <summary>
+/// Вход и привязка через ВКонтакте и Яндекс ID. Окно входа открывает браузер на нашем сервере (Cloudflare),
+/// сервер проверяет вход и выдаёт токен Firebase, приложение ждёт его и входит. Секретов в приложении нет.
+/// </summary>
+public static class SocialLogin
+{
+    const string Server = GeminiBack.ProxyUrl;
+
+    public static string Linked
+    {
+        get => Preferences.Get("linked_methods", "");
+        private set => Preferences.Set("linked_methods", value);
+    }
+
+    public static bool Has(string prov) => Linked.Split(',').Contains(prov);
+
+    static void Remember(string prov)
+    {
+        var l = Linked.Split(',', StringSplitOptions.RemoveEmptyEntries).ToList();
+        if (!l.Contains(prov)) l.Add(prov);
+        Linked = string.Join(",", l);
+    }
+
+    public static string Title(string prov) => prov == "vk" ? "ВКонтакте" : "Яндекс ID";
+
+    /// <summary>prov: "vk" или "yandex". link=true — привязать к уже созданному аккаунту как запасной вход.</summary>
+    public static async Task SignInAsync(string prov, bool link)
+    {
+        string sid = Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(24))
+            .Replace('+', '-').Replace('/', '_').TrimEnd('=');
+        string url = $"{Server}/auth/{prov}?sid={sid}";
+        if (link)
+        {
+            var t = await Account.GetIdTokenAsync();
+            if (t == null) throw new Exception("Сначала войдите в аккаунт.");
+            url += "&link=" + Uri.EscapeDataString(t);
+        }
+
+        await Browser.Default.OpenAsync(new Uri(url), BrowserLaunchMode.SystemPreferred);
+
+        using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(20) };
+        var until = DateTime.UtcNow.AddMinutes(4);
+        while (DateTime.UtcNow < until)
+        {
+            await Task.Delay(2000);
+            string raw;
+            try { raw = await http.GetStringAsync($"{Server}/auth/result?sid={sid}"); }
+            catch { continue; }
+            using var d = JsonDocument.Parse(raw);
+            var root = d.RootElement;
+            var status = root.GetProperty("status").GetString();
+            if (status == "pending") continue;
+            if (status == "error")
+                throw new Exception(root.TryGetProperty("message", out var m) ? m.GetString() : "Вход не удался.");
+
+            string token = root.GetProperty("token").GetString();
+            string name = root.TryGetProperty("name", out var n) ? n.GetString() : "";
+            if (!link)
+                await Account.SignInWithCustomTokenAsync(token, Title(prov) + (string.IsNullOrEmpty(name) ? "" : ": " + name));
+            Remember(prov);
+            if (string.IsNullOrWhiteSpace(Profile.Name) && !string.IsNullOrWhiteSpace(name)) Profile.SetName(name);
+            return;
+        }
+        throw new Exception("Время ожидания вышло. Нажмите вход ещё раз.");
+    }
+}

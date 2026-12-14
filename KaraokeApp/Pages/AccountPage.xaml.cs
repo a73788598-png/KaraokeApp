@@ -33,7 +33,12 @@ public partial class AccountPage : ContentPage
         {
             WhoLabel.Text = Profile.DisplayName;
             EmailLabel.Text = Account.Email;
-            MethodLabel.Text = "Сейчас вы входите по почте или через Google: " + Account.Email;
+            var more = new List<string>();
+            if (SocialLogin.Has("vk")) more.Add("ВКонтакте");
+            if (SocialLogin.Has("yandex")) more.Add("Яндекс ID");
+            MethodLabel.Text = "Основной вход: " + Account.Email + (more.Count > 0 ? "\nЗапасные: " + string.Join(", ", more) : "");
+            LinkVk.IsVisible = !SocialLogin.Has("vk");
+            LinkYandex.IsVisible = !SocialLogin.Has("yandex");
         }
     }
 
@@ -78,11 +83,10 @@ public partial class AccountPage : ContentPage
     }
 
     void OnSignOut(object s, EventArgs e) { Haptic.Tap(); Account.SignOut(); Status.Text = "Вы вышли."; Show(); }
-    void OnVk(object s, EventArgs e)
-    {
-        Haptic.Tap();
-        Status.Text = "Вход через ВК появится в ближайшем обновлении: сейчас заканчиваем безопасное подключение. Пока можно войти через Google или почту.";
-    }
+    async void OnVk(object s, EventArgs e) { Haptic.Tap(); await Run(() => SocialLogin.SignInAsync("vk", false)); }
+    async void OnYandex(object s, EventArgs e) { Haptic.Tap(); await Run(() => SocialLogin.SignInAsync("yandex", false)); }
+    async void OnLinkVk(object s, EventArgs e) { Haptic.Tap(); await Run(() => SocialLogin.SignInAsync("vk", true), "ВКонтакте добавлен как запасной вход."); }
+    async void OnLinkYandex(object s, EventArgs e) { Haptic.Tap(); await Run(() => SocialLogin.SignInAsync("yandex", true), "Яндекс добавлен как запасной вход."); }
 
     async void OnEditProfile(object s, EventArgs e)
     {

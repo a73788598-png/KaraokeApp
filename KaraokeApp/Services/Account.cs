@@ -133,6 +133,16 @@ public static class Account
         ApplyAuth(raw, "");
     }
 
+    /// <summary>Вход по токену нашего сервера (после входа через ВК или Яндекс).</summary>
+    public static async Task SignInWithCustomTokenAsync(string token, string label)
+    {
+        using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
+        var resp = await http.PostAsJsonAsync($"{Base}signInWithCustomToken?key={ApiKey}", new { token, returnSecureToken = true });
+        var raw = await resp.Content.ReadAsStringAsync();
+        if (!resp.IsSuccessStatusCode) throw new Exception(Explain(raw));
+        ApplyAuth(raw, label ?? "");
+    }
+
     static string B64Url(byte[] b) => Convert.ToBase64String(b).TrimEnd('=').Replace('+', '-').Replace('/', '_');
 
     public static async Task ResetPasswordAsync(string mail)
