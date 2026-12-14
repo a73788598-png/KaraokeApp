@@ -73,8 +73,16 @@ public sealed class StemPlayer : IDisposable
             try
             {
                 var lt = node.LastRenderTime;
-                var pt = lt != null ? node.PlayerTimeForNodeTime(lt) : null;
-                if (pt != null) played = Math.Max(0, pt.SampleTime);
+                if (lt != null)
+                {
+                    AVAudioTime pt = null;
+                    foreach (var nm in new[] { "PlayerTimeFromNodeTime", "GetPlayerTimeFromNodeTime", "PlayerTimeForNodeTime", "GetPlayerTime", "PlayerTimeFor" })
+                    {
+                        var mi = typeof(AVAudioPlayerNode).GetMethod(nm, new[] { typeof(AVAudioTime) });
+                        if (mi != null) { pt = mi.Invoke(node, new object[] { lt }) as AVAudioTime; break; }
+                    }
+                    if (pt != null) played = Math.Max(0, pt.SampleTime);
+                }
             }
             catch { }
             return Math.Min(baseFrame + played, totalFrames) / (double)Rate;
