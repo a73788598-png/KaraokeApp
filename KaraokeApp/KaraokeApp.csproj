@@ -40,8 +40,8 @@
     <PackageReference Include="Microsoft.ML.OnnxRuntime" Version="1.20.1" />
   </ItemGroup>
 
-  <PropertyGroup Condition="$(TargetFramework.Contains('-ios'))">
-    <!-- onnxruntime iOS: символ _RegisterCustomOps не нужен, разрешаем его динамически -->
-    <MtouchExtraArgs>$(MtouchExtraArgs) --gcc_flags "-Wl,-U,_RegisterCustomOps"</MtouchExtraArgs>
-  </PropertyGroup>
+  <ItemGroup Condition="$(TargetFramework.Contains('-ios')) And Exists('$(MSBuildThisFileDirectory)Platforms/iOS/native/libstub.a')">
+    <!-- заглушка _RegisterCustomOps для onnxruntime (собирается в CI перед сборкой) -->
+    <NativeReference Include="Platforms/iOS/native/libstub.a" Kind="Static" ForceLoad="true" SmartLink="false" />
+  </ItemGroup>
 </Project>
