@@ -14,6 +14,7 @@ public partial class LibraryPage : ContentPage
     protected override void OnAppearing()
     {
         base.OnAppearing();
+        VersionLabel.Text = "Версия " + Updater.CurrentVersion;
         LoginBanner.IsVisible = !Account.IsSignedIn && DateTimeOffset.UtcNow.ToUnixTimeSeconds() >= Preferences.Get("login_next", 0L);
         int n = Library.Items.Count;
         string word = (n % 10 == 1 && n % 100 != 11) ? "трек"
@@ -114,5 +115,10 @@ public partial class LibraryPage : ContentPage
         Haptic.Tap();
         TracksPage.Favorites = false;
         await Shell.Current.GoToAsync("tracks");
+    }
+
+    async void OnSiteTapped(object sender, TappedEventArgs e)
+    {
+        try { await Browser.Default.OpenAsync("https://localexx.ru", BrowserLaunchMode.External); } catch { }
     }
 }

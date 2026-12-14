@@ -17,6 +17,9 @@ public partial class HomePage : ContentPage
     {
         base.OnAppearing();
         _ = FillRecsAsync();
+        var mine = Library.Items.ToList();
+        MyList.ItemsSource = mine;
+        MyList.IsVisible = MyTitle.IsVisible = mine.Count > 0;
 
         var news = Updater.TakeWhatsNew();
         if (news != null)
@@ -82,6 +85,14 @@ public partial class HomePage : ContentPage
     {
         Haptic.Tap();
         await DisplayAlert("Чарты VK Музыки", "У VK Музыки нет открытого списка чартов, поэтому пока их здесь нет. Мы ищем способ подключить.", "Понятно");
+    }
+
+    async void OnMyTapped(object sender, TappedEventArgs e)
+    {
+        if ((sender as BindableObject)?.BindingContext is not TrackItem t) return;
+        Haptic.Tap();
+        AppState.Current = t;
+        await Shell.Current.GoToAsync("player");
     }
 
     async void OnAllRecs(object sender, TappedEventArgs e) { Haptic.Tap(); await Shell.Current.GoToAsync("recs"); }

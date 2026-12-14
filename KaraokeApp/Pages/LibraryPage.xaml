@@ -73,6 +73,20 @@
                 </Border>
                 <Label x:Name="EmptyHint" FontSize="15" TextColor="{StaticResource MutedColor}" Margin="0,8,0,0"
                        Text="Здесь появятся треки, которые вы обработали. Найдите песню во вкладке «Поиск» или выберите в чартах." />
+
+                <Border BackgroundColor="{StaticResource SurfaceColor}" Stroke="{StaticResource CardStrokeColor}" StrokeThickness="1" Padding="16" Margin="0,10,0,0">
+                    <Border.StrokeShape><RoundRectangle CornerRadius="18" /></Border.StrokeShape>
+                    <VerticalStackLayout Spacing="6">
+                        <Image Source="karanova_logo.png" HeightRequest="84" WidthRequest="84" HorizontalOptions="Start" Margin="0,0,0,4" />
+                        <Label Text="KaraNova" FontSize="20" FontAttributes="Bold" />
+                        <Label FontSize="14" TextColor="{StaticResource MutedColor}" Text="Разработчик — создатель мессенджера LocalEX" />
+                        <Label Text="localexx.ru" FontSize="15" FontAttributes="Bold" TextColor="{StaticResource AccentColor}" TextDecorations="Underline" Padding="0,6">
+                            <Label.GestureRecognizers><TapGestureRecognizer Tapped="OnSiteTapped" /></Label.GestureRecognizers>
+                        </Label>
+                        <Label x:Name="VersionLabel" FontSize="13" TextColor="{StaticResource MutedColor}" />
+                        <Label FontSize="12" TextColor="{StaticResource DimColor}" Text="© 2026–2027. Все права защищены." />
+                    </VerticalStackLayout>
+                </Border>
             </VerticalStackLayout>
         </ScrollView>
         <c:MiniPlayer Grid.Row="2" />

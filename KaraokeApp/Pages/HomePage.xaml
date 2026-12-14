@@ -2,6 +2,7 @@
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:s="clr-namespace:KaraokeApp.Services"
+             xmlns:m="clr-namespace:KaraokeApp.Models"
              xmlns:c="clr-namespace:KaraokeApp.Controls"
              x:Class="KaraokeApp.Pages.HomePage"
              Title="Главная">
@@ -132,6 +133,30 @@
             </VerticalStackLayout>
           </Grid>
         </Border>
+
+        <!-- Скачанные треки -->
+        <Label x:Name="MyTitle" Text="Мои треки" FontSize="21" FontAttributes="Bold" Margin="0,6,0,0" IsVisible="False" />
+        <CollectionView x:Name="MyList" SelectionMode="None" HeightRequest="190" IsVisible="False">
+          <CollectionView.ItemsLayout>
+            <LinearItemsLayout Orientation="Horizontal" ItemSpacing="12" />
+          </CollectionView.ItemsLayout>
+          <CollectionView.ItemTemplate>
+            <DataTemplate x:DataType="m:TrackItem">
+              <VerticalStackLayout WidthRequest="132" Spacing="6">
+                <VerticalStackLayout.GestureRecognizers><TapGestureRecognizer Tapped="OnMyTapped" /></VerticalStackLayout.GestureRecognizers>
+                <Border WidthRequest="132" HeightRequest="132" StrokeThickness="0" BackgroundColor="{Binding CoverColor}">
+                  <Border.StrokeShape><RoundRectangle CornerRadius="20" /></Border.StrokeShape>
+                  <Grid>
+                    <Label Text="{Binding Initial}" FontSize="48" FontAttributes="Bold" TextColor="#0A0A0F" HorizontalOptions="Center" VerticalOptions="Center" />
+                    <Image Source="{Binding CoverFile}" Aspect="AspectFill" />
+                  </Grid>
+                </Border>
+                <Label Text="{Binding Title}" FontSize="13" FontAttributes="Bold" LineBreakMode="TailTruncation" />
+                <Label Text="{Binding Artist}" FontSize="12" TextColor="{StaticResource MutedColor}" LineBreakMode="TailTruncation" Margin="0,-4,0,0" />
+              </VerticalStackLayout>
+            </DataTemplate>
+          </CollectionView.ItemTemplate>
+        </CollectionView>
       </VerticalStackLayout>
     </ScrollView>
     <c:MiniPlayer Grid.Row="1" Margin="20,0" />
