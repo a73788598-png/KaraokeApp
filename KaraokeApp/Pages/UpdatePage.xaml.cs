@@ -33,9 +33,13 @@ public partial class UpdatePage : ContentPage
         else
         {
             Icon.Text = "✓";
-            Heading.Text = "Приложение обновлено";
-            VersionLabel.Text = $"Версия {Updater.CurrentVersion}";
+            Heading.Text = "Приветствуем, дорогой пользователь!";
+            VersionLabel.Text = $"KaraNova · версия {Updater.CurrentVersion}";
             notes = Updater.PendingNews ?? Array.Empty<string>();
+            IntroLabel.IsVisible = true;
+            IntroLabel.Text = "Спасибо, что вы с нами! Мы собрали всё, что умеет приложение, в одном месте. Если вам интересно им пользоваться, прочитайте, как всё работает: это займёт минуту.";
+            NotesCard.MaximumHeightRequest = 380;
+            NotesCaption.Text = "ЧТО НОВОГО";
             UpdateButton.IsVisible = false;
             LaterButton.Text = "Отлично";
             LaterButton.BackgroundColor = Color.FromArgb("#FF3EA5");
@@ -44,7 +48,14 @@ public partial class UpdatePage : ContentPage
             Grid.SetColumnSpan(LaterButton, 2);
         }
         foreach (var n in notes)
-            NotesStack.Children.Add(new Label { Text = "• " + n, FontSize = 15, LineHeight = 1.2 });
+        {
+            int bar = n.IndexOf('|');
+            if (bar < 0) { NotesStack.Children.Add(new Label { Text = "• " + n, FontSize = 15, LineHeight = 1.2 }); continue; }
+            var box = new VerticalStackLayout { Spacing = 2, Margin = new Thickness(0, 0, 0, 8) };
+            box.Children.Add(new Label { Text = n.Substring(0, bar), FontSize = 16, FontAttributes = FontAttributes.Bold, TextColor = Color.FromArgb("#FF3EA5") });
+            box.Children.Add(new Label { Text = n.Substring(bar + 1), FontSize = 14, LineHeight = 1.2 });
+            NotesStack.Children.Add(box);
+        }
     }
 
     async void OnClose(object sender, EventArgs e)

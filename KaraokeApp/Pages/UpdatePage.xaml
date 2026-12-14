@@ -18,13 +18,14 @@
             </Border>
             <Label x:Name="Heading" FontSize="26" FontAttributes="Bold" HorizontalTextAlignment="Center" />
             <Label x:Name="VersionLabel" FontSize="15" TextColor="{StaticResource MutedColor}" HorizontalTextAlignment="Center" />
+            <Label x:Name="IntroLabel" IsVisible="False" FontSize="15" LineHeight="1.25" HorizontalTextAlignment="Center" />
 
             <Border BackgroundColor="{StaticResource SurfaceColor}" Stroke="#23232F" StrokeThickness="1" Padding="18,14"
-                    MaximumHeightRequest="320">
+                    x:Name="NotesCard" MaximumHeightRequest="320">
                 <Border.StrokeShape><RoundRectangle CornerRadius="18" /></Border.StrokeShape>
                 <ScrollView>
                     <VerticalStackLayout Spacing="8">
-                        <Label Text="ЧТО НОВОГО" Style="{StaticResource Caps}" />
+                        <Label x:Name="NotesCaption" Text="ЧТО НОВОГО" Style="{StaticResource Caps}" />
                         <VerticalStackLayout x:Name="NotesStack" Spacing="8" />
                     </VerticalStackLayout>
                 </ScrollView>
