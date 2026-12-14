@@ -73,7 +73,7 @@ public sealed class StemPlayer : IDisposable
             try
             {
                 var lt = node.LastRenderTime;
-                var pt = lt != null ? node.GetPlayerTime(lt) : null;
+                var pt = lt != null ? node.PlayerTimeFor(lt) : null;
                 if (pt != null) played = Math.Max(0, pt.SampleTime);
             }
             catch { }
@@ -90,7 +90,7 @@ public sealed class StemPlayer : IDisposable
         try
         {
             var s = AVAudioSession.SharedInstance();
-            s.SetCategory(AVAudioSessionCategory.Playback, out _);
+            s.SetCategory(AVAudioSession.CategoryPlayback, out _);
             s.SetActive(true, out _);
         }
         catch { }

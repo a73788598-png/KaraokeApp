@@ -67,7 +67,7 @@ public static class AudioDecoder
             int bytes = (int)bb.DataLength;
             int floats = bytes / 4;
             if (tmp.Length < floats) tmp = new float[floats];
-            bb.GetDataPointer(0, out _, out _, out IntPtr ptr);
+            IntPtr ptr = IntPtr.Zero; bb.GetDataPointer(0, out _, out _, ref ptr);
             Marshal.Copy(ptr, tmp, 0, floats);
             int frames = floats / 2;
             if (n + frames > left.Length)
