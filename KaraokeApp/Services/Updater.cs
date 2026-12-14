@@ -257,6 +257,7 @@ public static class Updater
     /// <summary>Новая версия или null, если обновлений нет (или нет интернета).</summary>
     public static async Task<Release> CheckAsync()
     {
+        if (DeviceInfo.Platform != DevicePlatform.Android) return null; // обновление через APK есть только на Android
         try
         {
             using var http = NewClient();

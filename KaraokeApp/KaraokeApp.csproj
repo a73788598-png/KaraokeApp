@@ -2,6 +2,7 @@
 
   <PropertyGroup>
     <TargetFrameworks>net10.0-android</TargetFrameworks>
+    <TargetFrameworks Condition="$([MSBuild]::IsOSPlatform('OSX'))">$(TargetFrameworks);net10.0-ios</TargetFrameworks>
     <OutputType>Exe</OutputType>
     <RootNamespace>KaraokeApp</RootNamespace>
     <UseMaui>true</UseMaui>
@@ -13,7 +14,8 @@
     <ApplicationId>com.karaoke.app</ApplicationId>
     <ApplicationDisplayVersion>3.0.0</ApplicationDisplayVersion>
     <ApplicationVersion>42</ApplicationVersion>
-    <SupportedOSPlatformVersion>24.0</SupportedOSPlatformVersion>
+    <SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">24.0</SupportedOSPlatformVersion>
+    <SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'ios'">15.0</SupportedOSPlatformVersion>
     <NoWarn>$(NoWarn);CA1416;XC0022;XC0025</NoWarn>
   </PropertyGroup>
 

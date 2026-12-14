@@ -1,0 +1,47 @@
+name: iOS build
+
+# Ручной запуск: Actions -> iOS build -> Run workflow.
+# Собирает неподписанный .ipa (для установки через AltStore/Sideloadly) и кладёт его в артефакты запуска.
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Xcode
+        run: |
+          ls /Applications | grep -i '^Xcode' || true
+          XC=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
+          if [ -n "$XC" ]; then sudo xcode-select -s "$XC"; fi
+          xcodebuild -version
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Workloads
+        run: dotnet workload install maui ios
+
+      - name: Build (unsigned)
+        run: |
+          dotnet build KaraokeApp/KaraokeApp.csproj -f net10.0-ios -c Release \
+            -p:RuntimeIdentifier=ios-arm64 \
+            -p:EnableCodeSigning=false -p:CodesignRequireProvisioningProfile=false \
+            -p:ApplicationDisplayVersion=3.0.0
+
+      - name: Pack ipa
+        run: |
+          APP=$(find KaraokeApp/bin/Release -name '*.app' -maxdepth 6 | head -1)
+          echo "APP=$APP"
+          mkdir -p out/Payload
+          cp -R "$APP" out/Payload/
+          (cd out && zip -qry KaraNova-ios-unsigned.ipa Payload)
+          ls -lh out
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: KaraNova-ios
+          path: out/KaraNova-ios-unsigned.ipa

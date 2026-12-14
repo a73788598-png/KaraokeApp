@@ -1,0 +1,92 @@
+using AVFoundation;
+using Foundation;
+using KaraokeApp.Services;
+using MediaPlayer;
+using UIKit;
+
+namespace KaraokeApp;
+
+/// <summary>Экран блокировки и пульт: что играет, пауза, следующий и предыдущий трек, перемотка.</summary>
+public static class PlaybackService
+{
+    static bool wired;
+
+    static void Wire()
+    {
+        if (wired) return;
+        wired = true;
+        var c = MPRemoteCommandCenter.Shared;
+        c.PlayCommand.Enabled = true;
+        c.PauseCommand.Enabled = true;
+        c.TogglePlayPauseCommand.Enabled = true;
+        c.NextTrackCommand.Enabled = true;
+        c.PreviousTrackCommand.Enabled = true;
+        c.ChangePlaybackPositionCommand.Enabled = true;
+        c.PlayCommand.AddTarget(_ => { if (!Playback.IsPlaying) Playback.Toggle(); return MPRemoteCommandHandlerStatus.Success; });
+        c.PauseCommand.AddTarget(_ => { if (Playback.IsPlaying) Playback.Toggle(); return MPRemoteCommandHandlerStatus.Success; });
+        c.TogglePlayPauseCommand.AddTarget(_ => { Playback.Toggle(); return MPRemoteCommandHandlerStatus.Success; });
+        c.NextTrackCommand.AddTarget(_ => { Playback.Next(auto: false); return MPRemoteCommandHandlerStatus.Success; });
+        c.PreviousTrackCommand.AddTarget(_ => { Playback.Previous(); return MPRemoteCommandHandlerStatus.Success; });
+        c.ChangePlaybackPositionCommand.AddTarget(e =>
+        {
+            if (e is MPChangePlaybackPositionCommandEvent pe) Playback.Player?.Seek(pe.PositionTime);
+            return MPRemoteCommandHandlerStatus.Success;
+        });
+    }
+
+    public static void Sync()
+    {
+        MainThread.BeginInvokeOnMainThread(() =>
+        {
+            try
+            {
+                Wire();
+                var t = Playback.Track;
+                var p = Playback.Player;
+                if (t == null || p == null) { MPNowPlayingInfoCenter.DefaultCenter.NowPlaying = null; return; }
+                MPNowPlayingInfoCenter.DefaultCenter.NowPlaying = new MPNowPlayingInfo
+                {
+                    Title = t.Title,
+                    Artist = t.Artist,
+                    ElapsedPlaybackTime = p.Position,
+                    PlaybackDuration = p.Duration,
+                    PlaybackRate = Playback.IsPlaying ? 1.0 : 0.0
+                };
+            }
+            catch { }
+        });
+    }
+}
+
+/// <summary>На iOS устройство вывода выбирает система (пункт управления).</summary>
+public static class OutputRoute
+{
+    public sealed class Device
+    {
+        public int Id;
+        public string Name, Kind;
+        public bool Phone, Active;
+    }
+
+    public static int PreferredId;
+    public static string PhoneName => UIDevice.CurrentDevice.Name;
+
+    public static List<Device> List(int routedId)
+    {
+        var res = new List<Device>();
+        try
+        {
+            foreach (var o in AVAudioSession.SharedInstance().CurrentRoute.Outputs)
+                res.Add(new Device { Id = res.Count + 1, Name = o.PortName, Kind = o.PortType?.ToString() ?? "", Active = true, Phone = o.PortType == AVAudioSession.PortBuiltInSpeaker });
+        }
+        catch { }
+        if (res.Count == 0) res.Add(new Device { Id = 0, Name = "Этот iPhone", Kind = PhoneName, Phone = true, Active = true });
+        return res;
+    }
+
+    public static void OpenBluetoothSettings()
+    {
+        try { UIApplication.SharedApplication.OpenUrl(new NSUrl(UIApplication.OpenSettingsUrlString), new UIApplicationOpenUrlOptions(), null); }
+        catch { }
+    }
+}
