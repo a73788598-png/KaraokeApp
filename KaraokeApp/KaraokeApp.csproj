@@ -24,6 +24,8 @@
     <MauiImage Update="Resources\Images\icon_playback.png" BaseSize="24,24" Resize="True" />
     <MauiImage Update="Resources\Images\icon_quality.png" BaseSize="24,24" Resize="True" />
     <MauiImage Update="Resources\Images\google_g.png" BaseSize="22,22" Resize="True" />
+    <MauiImage Update="Resources\Images\vk_icon.svg" BaseSize="24,24" />
+    <MauiImage Update="Resources\Images\yandex_icon.svg" BaseSize="24,24" />
   </ItemGroup>
 
   <ItemGroup>

@@ -26,6 +26,12 @@ public static class SocialLogin
         Linked = string.Join(",", l);
     }
 
+    public static void Unlink(string prov)
+    {
+        var l = Linked.Split(',', StringSplitOptions.RemoveEmptyEntries).Where(x => x != prov);
+        Linked = string.Join(",", l);
+    }
+
     public static string Title(string prov) => prov == "vk" ? "ВКонтакте" : "Яндекс ID";
 
     /// <summary>prov: "vk" или "yandex". link=true — привязать к уже созданному аккаунту как запасной вход.</summary>

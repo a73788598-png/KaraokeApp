@@ -37,8 +37,13 @@ public partial class AccountPage : ContentPage
             if (SocialLogin.Has("vk")) more.Add("ВКонтакте");
             if (SocialLogin.Has("yandex")) more.Add("Яндекс ID");
             MethodLabel.Text = "Основной вход: " + Account.Email + (more.Count > 0 ? "\nЗапасные: " + string.Join(", ", more) : "");
-            LinkVk.IsVisible = !SocialLogin.Has("vk");
-            LinkYandex.IsVisible = !SocialLogin.Has("yandex");
+            bool vk = SocialLogin.Has("vk"), ya = SocialLogin.Has("yandex");
+            LinkVk.Text = vk ? "Отвязать ВКонтакте" : "Добавить вход через ВК";
+            LinkVk.BackgroundColor = vk ? Color.FromArgb("#2A2A38") : Color.FromArgb("#0077FF");
+            LinkVk.ImageSource = vk ? null : "vk_icon.svg";
+            LinkYandex.Text = ya ? "Отвязать Яндекс ID" : "Добавить вход через Яндекс";
+            LinkYandex.BackgroundColor = ya ? Color.FromArgb("#2A2A38") : Color.FromArgb("#FC3F1D");
+            LinkYandex.ImageSource = ya ? null : "yandex_icon.svg";
         }
     }
 
@@ -85,8 +90,22 @@ public partial class AccountPage : ContentPage
     void OnSignOut(object s, EventArgs e) { Haptic.Tap(); Account.SignOut(); Status.Text = "Вы вышли."; Show(); }
     async void OnVk(object s, EventArgs e) { Haptic.Tap(); await Run(() => SocialLogin.SignInAsync("vk", false)); }
     async void OnYandex(object s, EventArgs e) { Haptic.Tap(); await Run(() => SocialLogin.SignInAsync("yandex", false)); }
-    async void OnLinkVk(object s, EventArgs e) { Haptic.Tap(); await Run(() => SocialLogin.SignInAsync("vk", true), "ВКонтакте добавлен как запасной вход."); }
-    async void OnLinkYandex(object s, EventArgs e) { Haptic.Tap(); await Run(() => SocialLogin.SignInAsync("yandex", true), "Яндекс добавлен как запасной вход."); }
+    async void OnLinkVk(object s, EventArgs e) => await Toggle("vk", "ВКонтакте");
+    async void OnLinkYandex(object s, EventArgs e) => await Toggle("yandex", "Яндекс ID");
+
+    async Task Toggle(string prov, string name)
+    {
+        Haptic.Tap();
+        if (SocialLogin.Has(prov))
+        {
+            if (!await DisplayAlert("Отвязать " + name + "?", "Запасной вход через " + name + " будет убран из приложения. Основной вход и ваши треки не изменятся.", "Отвязать", "Отмена")) return;
+            SocialLogin.Unlink(prov);
+            Status.Text = name + " отвязан.";
+            Show();
+            return;
+        }
+        await Run(() => SocialLogin.SignInAsync(prov, true), name + " добавлен как запасной вход.");
+    }
 
     async void OnEditProfile(object s, EventArgs e)
     {
