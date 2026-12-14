@@ -1,5 +1,6 @@
 #if IOS
 using Microsoft.Maui.Platform;
+using KaraokeApp.Services;
 #endif
 namespace KaraokeApp;
 

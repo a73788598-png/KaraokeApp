@@ -98,7 +98,7 @@ public static class StickerOverlay
         NSRunLoop.Main.AddTimer(timer, NSRunLoopMode.Common);
     }
 
-    static double Now() => CoreFoundation.CFAbsoluteTime.Now;
+    static double Now() => Environment.TickCount64 / 1000.0;
 
     static void BuildPill(UIView root, double W)
     {
@@ -114,11 +114,11 @@ public static class StickerOverlay
             BackgroundColor = bg,
             UserInteractionEnabled = false,
         };
-        pill.Layer.CornerRadius = IslandH / 2;
+        pill.Layer.CornerRadius = (nfloat)(IslandH / 2);
         pill.ClipsToBounds = true;
 
         var icon = new UIImageView(new CGRect(9, (IslandH - 24) / 2, 24, 24)) { Image = Load("pill_icon") };
-        icon.Layer.CornerRadius = 6; icon.ClipsToBounds = true;
+        icon.Layer.CornerRadius = (nfloat)6; icon.ClipsToBounds = true;
         pill.AddSubview(icon);
 
         var label = new UILabel(new CGRect(39, 0, IslandW - 39 - 8, IslandH))
