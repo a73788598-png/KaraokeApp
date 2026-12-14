@@ -776,8 +776,56 @@ public static class CloudBackup
         if (initialized) return;
         initialized = true;
         Library.Removed += OnRemoved;
+        Library.Saved += OnLibrarySaved;
         Reschedule();
         _ = Task.Run(async () => { await Task.Delay(30000); RunIfDue(); });
+    }
+
+    // ---------- быстрое сохранение правок: текст, отметки подпевок, избранное ----------
+    // Звук не трогаем (он по расписанию): на диск уходит только маленькое описание трека, чтобы правки не терялись.
+    static CancellationTokenSource metaCts;
+
+    static void OnLibrarySaved()
+    {
+        if (!HasStores) return;
+        CancellationToken t;
+        lock (L)
+        {
+            metaCts?.Cancel();
+            metaCts = new CancellationTokenSource();
+            t = metaCts.Token;
+        }
+        _ = Task.Run(async () =>
+        {
+            try { await Task.Delay(20000, t); await SyncMetaAsync(); }
+            catch (OperationCanceledException) { }
+            catch (Exception ex) { System.Diagnostics.Debug.WriteLine("CloudBackup meta: " + ex); }
+        });
+    }
+
+    static async Task SyncMetaAsync()
+    {
+        var infos = Infos;
+        if (infos.Count == 0) return;
+        if (OnWifi() ? !UseWifi : !UseMobile) return;
+        if (!await Gate.WaitAsync(0)) { OnLibrarySaved(); return; } // идёт полное копирование — вернёмся позже
+        try
+        {
+            var stores = infos.Select(GetStore).ToList();
+            var states = States;
+            var todo = Library.Items.ToList().Where(t =>
+                HasAudio(t) && states.TryGetValue(t.Id, out var st) && stores.Any(x => x.Slot == st.Slot)
+                && st.AudioSig == AudioSigOf(t) && st.Meta != MetaOf(t)).ToList();
+            if (todo.Count == 0) return;
+            var listings = new Dictionary<string, Dictionary<string, RemoteFile>>();
+            foreach (var t in todo)
+            {
+                int res = await BackupTrackAsync(t, stores, listings, CancellationToken.None);
+                if (res != 0) break;
+            }
+        }
+        catch (Exception ex) { System.Diagnostics.Debug.WriteLine("CloudBackup meta: " + ex); }
+        finally { Gate.Release(); }
     }
 
     public static void ScheduleRun(int seconds)

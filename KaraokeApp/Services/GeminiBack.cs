@@ -137,18 +137,27 @@ public static class GeminiBack
         string lastErr = null;
         foreach (var model in ModelIds)
         {
-            using var content = new StringContent(json, Encoding.UTF8, "application/json");
-            var resp = await Task.Run(() => http.PostAsync(UseProxy ? $"{ProxyUrl}/gemini?model={model}" : $"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent", content, ct), ct);
-            var raw = await resp.Content.ReadAsStringAsync(ct);
-            if (resp.StatusCode == System.Net.HttpStatusCode.NotFound) { lastErr = "модель " + model + " недоступна"; continue; }
-            if (!resp.IsSuccessStatusCode)
+            // 503 («модель перегружена»), 429, 500, 502, 504 у Gemini временные: пробуем ещё раз с паузой, потом следующую модель
+            for (int attempt = 0; attempt < 3; attempt++)
             {
-                string msg = raw;
-                try { msg = JsonDocument.Parse(raw).RootElement.GetProperty("error").GetProperty("message").GetString(); } catch { }
-                throw new Exception($"{(int)resp.StatusCode}: {msg}");
+                using var content = new StringContent(json, Encoding.UTF8, "application/json");
+                var resp = await Task.Run(() => http.PostAsync(UseProxy ? $"{ProxyUrl}/gemini?model={model}" : $"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent", content, ct), ct);
+                var raw = await resp.Content.ReadAsStringAsync(ct);
+                int code = (int)resp.StatusCode;
+                if (resp.StatusCode == System.Net.HttpStatusCode.NotFound) { lastErr = "модель " + model + " недоступна"; break; }
+                if (!resp.IsSuccessStatusCode)
+                {
+                    string msg = raw;
+                    try { msg = JsonDocument.Parse(raw).RootElement.GetProperty("error").GetProperty("message").GetString(); } catch { }
+                    lastErr = $"{code}: {msg}";
+                    bool temporary = code == 429 || code == 500 || code == 502 || code == 503 || code == 504;
+                    if (!temporary) throw new Exception(lastErr);
+                    if (attempt < 2) await Task.Delay(attempt == 0 ? 4000 : 10000, ct);
+                    continue;
+                }
+                using var doc = JsonDocument.Parse(raw);
+                return doc.RootElement.GetProperty("candidates")[0].GetProperty("content").GetProperty("parts")[0].GetProperty("text").GetString();
             }
-            using var doc = JsonDocument.Parse(raw);
-            return doc.RootElement.GetProperty("candidates")[0].GetProperty("content").GetProperty("parts")[0].GetProperty("text").GetString();
         }
         throw new Exception(lastErr ?? "нет ответа");
     }
