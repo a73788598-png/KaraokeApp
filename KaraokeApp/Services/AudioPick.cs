@@ -10,7 +10,8 @@ public static class AudioPick
         // и с фильтром audio/* их нельзя было выбрать
         var types = new FilePickerFileType(new Dictionary<DevicePlatform, IEnumerable<string>>
         {
-            { DevicePlatform.Android, new[] { "*/*" } }
+            { DevicePlatform.Android, new[] { "*/*" } },
+            { DevicePlatform.iOS, new[] { "public.audio", "public.mp3", "public.mpeg-4-audio", "com.apple.m4a-audio", "public.aiff-audio", "com.microsoft.waveform-audio", "org.xiph.flac", "public.mpeg-4", "public.movie" } }
         });
         var file = await FilePicker.Default.PickAsync(new PickOptions { PickerTitle = title, FileTypes = types });
         if (file == null) return (null, null);

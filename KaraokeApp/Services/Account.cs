@@ -40,7 +40,10 @@ public static class Account
         loaded = true;
         try
         {
-            refreshToken = Task.Run(() => SecureStorage.Default.GetAsync("fb_refresh")).GetAwaiter().GetResult();
+            try { refreshToken = Task.Run(() => SecureStorage.Default.GetAsync("fb_refresh")).GetAwaiter().GetResult(); }
+            catch { refreshToken = null; }
+            // На iPhone с самоподписанным приложением Keychain недоступен: берём запасное хранилище
+            if (string.IsNullOrEmpty(refreshToken)) refreshToken = Preferences.Get("fb_refresh_fb", null);
             email = Preferences.Get("fb_email", null);
             uid = Preferences.Get("fb_uid", null);
         }
@@ -49,12 +52,16 @@ public static class Account
 
     static void Save()
     {
+        bool secureOk = false;
         try
         {
             if (string.IsNullOrEmpty(refreshToken)) SecureStorage.Default.Remove("fb_refresh");
             else Task.Run(() => SecureStorage.Default.SetAsync("fb_refresh", refreshToken)).GetAwaiter().GetResult();
+            secureOk = true;
         }
         catch { }
+        if (string.IsNullOrEmpty(refreshToken) || secureOk && DeviceInfo.Platform != DevicePlatform.iOS) Preferences.Remove("fb_refresh_fb");
+        else if (!secureOk || DeviceInfo.Platform == DevicePlatform.iOS) Preferences.Set("fb_refresh_fb", refreshToken);
         Preferences.Set("fb_email", email ?? "");
         Preferences.Set("fb_uid", uid ?? "");
         Changed?.Invoke();
