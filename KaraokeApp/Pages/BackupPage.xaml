@@ -29,7 +29,7 @@
             </Grid>
             <Grid x:Name="TimeRow" ColumnDefinitions="*,Auto" ColumnSpacing="10">
               <Label Text="Во сколько" FontSize="15" VerticalOptions="Center" />
-              <TimePicker x:Name="TimePick" Grid.Column="1" WidthRequest="110" HeightRequest="40" HorizontalOptions="End" HorizontalTextAlignment="Center" Format="HH:mm" PropertyChanged="OnTimeChanged" />
+              <TimePicker x:Name="TimePick" Grid.Column="1" WidthRequest="110" HeightRequest="40" HorizontalOptions="End" Format="HH:mm" PropertyChanged="OnTimeChanged" />
             </Grid>
             <Label x:Name="NextLabel" FontSize="13" TextColor="{StaticResource MutedColor}" />
             <Grid ColumnDefinitions="*,Auto">

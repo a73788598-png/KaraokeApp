@@ -76,6 +76,12 @@ public static class MauiProgram
         { if (view is ImageButton b) SliderFeel.AttachTap(b); });
 
 #if IOS
+        // Прокрутка убирает клавиатуру
+        Microsoft.Maui.Handlers.ScrollViewHandler.Mapper.AppendToMapping("KbDismiss", (h, v) =>
+        { try { h.PlatformView.KeyboardDismissMode = UIKit.UIScrollViewKeyboardDismissMode.Interactive; } catch { } });
+        Microsoft.Maui.Handlers.CollectionViewHandler.Mapper.AppendToMapping("KbDismiss", (h, v) =>
+        { try { if (h.PlatformView is UIKit.UIView uv) { var sv = uv as UIKit.UIScrollView; if (sv != null) sv.KeyboardDismissMode = UIKit.UIScrollViewKeyboardDismissMode.Interactive; } } catch { } });
+
         // Поля ввода: видимая скруглённая окантовка (если поле не лежит внутри своей рамки), без панели подсказок над клавиатурой
         static bool InFrame(Element e) { var p = e?.Parent; return p is Border; }
         static void Outline(UIKit.UIView v)

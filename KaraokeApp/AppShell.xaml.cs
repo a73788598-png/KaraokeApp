@@ -31,7 +31,7 @@ public partial class AppShell : Shell
     void NativeTabs()
     {
 #if IOS
-        Dispatcher.Dispatch(() => IosTabs.Apply());
+        Dispatcher.Dispatch(() => { IosTabs.Apply(); KeyboardDismiss.Install(); });
         Dispatcher.StartTimer(TimeSpan.FromMilliseconds(500), () => { IosTabs.Apply(); return false; });
 #endif
     }
