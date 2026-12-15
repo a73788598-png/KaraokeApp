@@ -19,6 +19,8 @@ static class NativeGlass
     [DllImport("/usr/lib/libobjc.dylib", EntryPoint = "objc_msgSend")]
     static extern void MsgSendBool(IntPtr receiver, IntPtr selector, byte arg);
     [DllImport("/usr/lib/libobjc.dylib", EntryPoint = "objc_msgSend")]
+    static extern IntPtr MsgSend0(IntPtr receiver, IntPtr selector);
+    [DllImport("/usr/lib/libobjc.dylib", EntryPoint = "objc_msgSend")]
     static extern byte MsgSendSel(IntPtr receiver, IntPtr selector, IntPtr arg);
 
     static bool Responds(IntPtr receiver, string selector) =>
@@ -83,6 +85,31 @@ static class NativeGlass
                 null);
         }
         catch { }
+    }
+
+    /// <summary>
+    /// Настоящая системная стеклянная кнопка iOS 26 (UIButtonConfiguration.glass): растягивается и пружинит под пальцем, как в Telegram,
+    /// и сама нормально принимает нажатия, потому что содержимое лежит ВНУТРИ стекла. false — не получилось (старая iOS), нужен запасной вариант.
+    /// </summary>
+    public static bool TryGlassButton(UIButton btn, string iconName, double iconSide = 20)
+    {
+        try
+        {
+            if (btn == null || !UIDevice.CurrentDevice.CheckSystemVersion(26, 0)) return false;
+            var cls = Class.GetHandle("UIButtonConfiguration");
+            if (cls == IntPtr.Zero || !Responds(cls, "glassButtonConfiguration")) return false;
+            var cfg = MsgSend0(cls, Selector.GetHandle("glassButtonConfiguration"));
+            if (cfg == IntPtr.Zero) return false;
+            var img = IosTabs.Icon(iconName, iconSide);
+            if (img == null) return false;
+            MsgSendPtr(cfg, Selector.GetHandle("setImage:"), img.Handle);
+            MsgSendPtr(cfg, Selector.GetHandle("setBaseForegroundColor:"), UIColor.White.Handle);
+            btn.SetImage(null, UIControlState.Normal);
+            MsgSendPtr(btn.Handle, Selector.GetHandle("setConfiguration:"), cfg);
+            btn.BackgroundColor = UIColor.Clear;
+            return true;
+        }
+        catch { return false; }
     }
 
     /// <summary>Ставит стекло под всё содержимое вида. corner &lt; 0 — круглое.</summary>

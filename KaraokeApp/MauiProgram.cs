@@ -49,7 +49,9 @@ public static class MauiProgram
                 {
                     ib.BackgroundColor = Colors.Transparent;
                     ib.CornerRadius = 0;
-                    NativeGlass.Attach(handler.PlatformView, -1, 0.06f);
+                    // iOS 26: системная стеклянная кнопка (растягивается как в Telegram); иначе — запасной вариант со стеклом под кнопкой
+                    if (!NativeGlass.TryGlassButton(handler.PlatformView, "i_chevron"))
+                        NativeGlass.Attach(handler.PlatformView, -1, 0.06f);
                 }
             }
             catch { }

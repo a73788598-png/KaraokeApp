@@ -14,7 +14,7 @@ static class IosTabs
     static bool reselect; static int lastSel;
     static readonly string[] Names = { "i_home", "i_charts", "i_search", "i_library" };
 
-    static UIImage Icon(string name, double side)
+    internal static UIImage Icon(string name, double side)
     {
         try
         {
