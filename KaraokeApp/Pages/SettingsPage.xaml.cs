@@ -19,6 +19,7 @@ public partial class SettingsPage : ContentPage
         ProfileSub.Text = Account.IsSignedIn ? Account.Email + " · управление аккаунтом" : "Треки не потеряются, а чарты станут общими";
         BackupStatus.Text = CloudBackup.HasStores ? "Треки копируются на ваши диски: " + CloudBackup.Stores.Count + " шт. Файлы лежат только у вас, не на нашем сервере." : "Сохраняйте треки на свой Google Диск, чтобы не потерять их при смене телефона.";
         NotifySwitch.IsToggled = Preferences.Get("notify_on", true);
+        BarSwitch.IsToggled = Preferences.Get("tint_bar", true);
         ShowStorage();
         Refresh();
         ShowMig();
@@ -44,6 +45,14 @@ public partial class SettingsPage : ContentPage
         int n = GeminiBack.RecheckAll();
         await DisplayAlert("Запущено", n > 0 ? $"Треков в проверке: {n}. Прогресс виден в строке состояния Gemini." : "Подходящих треков нет.", "OK");
         ShowGemini();
+    }
+
+    void OnBarToggled(object sender, ToggledEventArgs e)
+    {
+        Preferences.Set("tint_bar", e.Value);
+#if IOS
+        KaraokeApp.IosTabs.ApplyBarStyle();
+#endif
     }
 
     void OnNotifyToggled(object sender, ToggledEventArgs e) => Preferences.Set("notify_on", e.Value);

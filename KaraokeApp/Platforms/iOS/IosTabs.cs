@@ -30,6 +30,19 @@ static class IosTabs
         catch { return null; }
     }
 
+    /// <summary>Тонированная (тёмная) или стандартная светлая панель — выбор в настройках.</summary>
+    public static void ApplyBarStyle()
+    {
+        try
+        {
+            var tc = FindTabController();
+            if (tc == null) return;
+            bool tint = Microsoft.Maui.Storage.Preferences.Get("tint_bar", true);
+            tc.TabBar.OverrideUserInterfaceStyle = tint ? UIUserInterfaceStyle.Dark : UIUserInterfaceStyle.Unspecified;
+        }
+        catch { }
+    }
+
     public static void Apply()
     {
         try
@@ -50,7 +63,7 @@ static class IosTabs
             tc.View.BackgroundColor = UIColor.Clear;
             try { tc.TabBar.BackgroundColor = null; tc.TabBar.BarTintColor = null; tc.TabBar.BackgroundImage = null; } catch { }
             // как в Telegram: стекло панели чуть темнее (тёмная схема даёт тёмное стекло, а не светлое поверх ярких обложек)
-            try { tc.TabBar.OverrideUserInterfaceStyle = UIUserInterfaceStyle.Dark; } catch { }
+            ApplyBarStyle();
             // экраны вкладок продолжаются ПОД панелью
             tc.ExtendedLayoutIncludesOpaqueBars = true;
             tc.EdgesForExtendedLayout = UIRectEdge.All;

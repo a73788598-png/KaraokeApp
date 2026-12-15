@@ -91,6 +91,18 @@
                 </VerticalStackLayout>
             </Border>
 
+            <Border x:Name="BarCard" IsVisible="{OnPlatform iOS=True, Android=False}" BackgroundColor="{StaticResource SurfaceColor}" Stroke="{StaticResource CardStrokeColor}" StrokeThickness="1" Padding="16">
+                <Border.StrokeShape><RoundRectangle CornerRadius="20" /></Border.StrokeShape>
+                <VerticalStackLayout Spacing="10">
+                    <Label Text="Нижняя панель" FontSize="17" FontAttributes="Bold" />
+                    <Grid ColumnDefinitions="*,Auto">
+                        <Label Text="Тонированная (тёмная) панель" FontSize="14" VerticalOptions="Center" />
+                        <Switch x:Name="BarSwitch" Grid.Column="1" Toggled="OnBarToggled" OnColor="{StaticResource AccentColor}" />
+                    </Grid>
+                    <Label Text="Выключено — стандартная светлая стеклянная панель iOS." FontSize="12" TextColor="{StaticResource MutedColor}" />
+                </VerticalStackLayout>
+            </Border>
+
             <Border BackgroundColor="{StaticResource SurfaceColor}" Stroke="{StaticResource CardStrokeColor}" StrokeThickness="1" Padding="16">
                 <Border.StrokeShape><RoundRectangle CornerRadius="20" /></Border.StrokeShape>
                 <VerticalStackLayout Spacing="10">
