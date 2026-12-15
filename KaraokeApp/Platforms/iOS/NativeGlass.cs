@@ -26,7 +26,7 @@ static class NativeGlass
     static bool Responds(IntPtr receiver, string selector) =>
         receiver != IntPtr.Zero && MsgSendSel(receiver, Selector.GetHandle("respondsToSelector:"), Selector.GetHandle(selector)) != 0;
 
-    static UIVisualEffect MakeEffect(float tint)
+    static UIVisualEffect MakeEffect(float tint, bool interactive)
     {
         try
         {
@@ -39,9 +39,9 @@ static class NativeGlass
                     if (h != IntPtr.Zero && Responds(h, "setTintColor:"))
                         MsgSendPtr(h, Selector.GetHandle("setTintColor:"), UIColor.FromWhiteAlpha(1f, tint).Handle);
                     // как в Telegram: UIGlassEffect.isInteractive — стекло «тянется» и пружинит под пальцем
-                    // отключено: интерактивное стекло перехватывало касание, и кнопка «назад» не нажималась
+                    // интерактивное стекло (как в Telegram) только для плашек: касание попадает в стекло, а жесты плашки (тап) получают его по цепочке
                     if (h != IntPtr.Zero && Responds(h, "setInteractive:"))
-                        MsgSendBool(h, Selector.GetHandle("setInteractive:"), 0);
+                        MsgSendBool(h, Selector.GetHandle("setInteractive:"), (byte)(interactive ? 1 : 0));
                     if (h != IntPtr.Zero && Runtime.GetNSObject<UIVisualEffect>(h) is { } glass) return glass;
                 }
             }
@@ -113,16 +113,16 @@ static class NativeGlass
     }
 
     /// <summary>Ставит стекло под всё содержимое вида. corner &lt; 0 — круглое.</summary>
-    public static void Attach(UIView pv, double corner, float tint = 0.04f)
+    public static void Attach(UIView pv, double corner, float tint = 0.04f, bool interactive = false)
     {
         try
         {
             if (pv == null) return;
             if (pv.ViewWithTag(Tag) is GlassView old && old.Superview == pv) { pv.SendSubviewToBack(old); return; }
-            var ev = new GlassView(MakeEffect(tint), corner)
+            var ev = new GlassView(MakeEffect(tint, interactive), corner)
             {
                 Tag = Tag,
-                UserInteractionEnabled = false,  // интерактивное стекло само ловит касание и тянется; нажатия доходят до кнопки по цепочке ответчиков
+                UserInteractionEnabled = interactive,  // интерактивное стекло само ловит касание и тянется; нажатия доходят до кнопки по цепочке ответчиков
                 AutoresizingMask = UIViewAutoresizing.FlexibleWidth | UIViewAutoresizing.FlexibleHeight,
                 Frame = pv.Bounds,
                 OverrideUserInterfaceStyle = UIUserInterfaceStyle.Dark
@@ -134,7 +134,7 @@ static class NativeGlass
                 ctl.AddTarget((s, e) => Squish(ev, pv, true), UIControlEvent.TouchDown | UIControlEvent.TouchDragEnter);
                 ctl.AddTarget((s, e) => Squish(ev, pv, false), UIControlEvent.TouchUpInside | UIControlEvent.TouchUpOutside | UIControlEvent.TouchCancel | UIControlEvent.TouchDragExit);
             }
-            else
+            else if (!interactive)
             {
                 // плашки без собственной кнопки (мини-плеер, поле поиска, баннеры): пружинит под пальцем, касания не забирает
                 var press = new UILongPressGestureRecognizer(r =>

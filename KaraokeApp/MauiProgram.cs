@@ -64,7 +64,7 @@ public static class MauiProgram
                 {
                     double r = 16;
                     if (b.StrokeShape is Microsoft.Maui.Controls.Shapes.RoundRectangle rr) r = rr.CornerRadius.TopLeft;
-                    NativeGlass.Attach(handler.PlatformView, r, 0.03f);
+                    NativeGlass.Attach(handler.PlatformView, r, 0.03f, interactive: true);
                 }
             }
             catch { }
