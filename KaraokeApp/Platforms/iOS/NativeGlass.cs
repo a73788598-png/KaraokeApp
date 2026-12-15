@@ -62,13 +62,24 @@ static class NativeGlass
         }
     }
 
-    static void Squish(UIView glass, bool down)
+    sealed class PressDel : UIGestureRecognizerDelegate
+    {
+        public override bool ShouldRecognizeSimultaneously(UIGestureRecognizer a, UIGestureRecognizer b) => true;
+        public override bool ShouldRequireFailureOfGestureRecognizer(UIGestureRecognizer a, UIGestureRecognizer b) => false;
+        public override bool ShouldBeRequiredToFailByGestureRecognizer(UIGestureRecognizer a, UIGestureRecognizer b) => false;
+    }
+
+    /// <summary>Пружинистое «растяжение» под пальцем: маленькие кнопки растут сильнее, широкие плашки — на несколько пунктов.</summary>
+    static void Squish(UIView glass, UIView host, bool down)
     {
         try
         {
+            double big = Math.Max(host.Bounds.Width, host.Bounds.Height);
+            float k = (float)(1.0 + Math.Min(0.14, 9.0 / Math.Max(30.0, big)));
+            float kx = k, ky = 1f + (k - 1f) * 0.8f;   // чуть сильнее по горизонтали — «желе»
             UIView.AnimateNotify(down ? 0.22 : 0.5, 0, down ? 0.8 : 0.45, down ? 0.6 : 0.8,
                 UIViewAnimationOptions.AllowUserInteraction | UIViewAnimationOptions.BeginFromCurrentState,
-                () => glass.Transform = down ? CoreGraphics.CGAffineTransform.MakeScale(1.14f, 1.14f) : CoreGraphics.CGAffineTransform.MakeIdentity(),
+                () => glass.Transform = down ? CoreGraphics.CGAffineTransform.MakeScale(kx, ky) : CoreGraphics.CGAffineTransform.MakeIdentity(),
                 null);
         }
         catch { }
@@ -93,8 +104,18 @@ static class NativeGlass
             // «слайм» как в Telegram, но своими силами: стекло не ловит касания, а кнопка сама сообщает о нажатии
             if (pv is UIControl ctl)
             {
-                ctl.AddTarget((s, e) => Squish(ev, true), UIControlEvent.TouchDown | UIControlEvent.TouchDragEnter);
-                ctl.AddTarget((s, e) => Squish(ev, false), UIControlEvent.TouchUpInside | UIControlEvent.TouchUpOutside | UIControlEvent.TouchCancel | UIControlEvent.TouchDragExit);
+                ctl.AddTarget((s, e) => Squish(ev, pv, true), UIControlEvent.TouchDown | UIControlEvent.TouchDragEnter);
+                ctl.AddTarget((s, e) => Squish(ev, pv, false), UIControlEvent.TouchUpInside | UIControlEvent.TouchUpOutside | UIControlEvent.TouchCancel | UIControlEvent.TouchDragExit);
+            }
+            else
+            {
+                // плашки без собственной кнопки (мини-плеер, поле поиска, баннеры): пружинит под пальцем, касания не забирает
+                var press = new UILongPressGestureRecognizer(r =>
+                {
+                    if (r.State == UIGestureRecognizerState.Began) Squish(ev, pv, true);
+                    else if (r.State == UIGestureRecognizerState.Ended || r.State == UIGestureRecognizerState.Cancelled || r.State == UIGestureRecognizerState.Failed) Squish(ev, pv, false);
+                }) { MinimumPressDuration = 0.0, CancelsTouchesInView = false, DelaysTouchesBegan = false, DelaysTouchesEnded = false, Delegate = new PressDel() };
+                pv.AddGestureRecognizer(press);
             }
         }
         catch { }
