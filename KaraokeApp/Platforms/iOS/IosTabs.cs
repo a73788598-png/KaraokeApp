@@ -49,6 +49,8 @@ static class IosTabs
             // подложку, если её поставил MAUI, убираем; appearance не трогаем (иначе пропадает родное стекло)
             tc.View.BackgroundColor = UIColor.Clear;
             try { tc.TabBar.BackgroundColor = null; tc.TabBar.BarTintColor = null; tc.TabBar.BackgroundImage = null; } catch { }
+            // как в Telegram: стекло панели чуть темнее (тёмная схема даёт тёмное стекло, а не светлое поверх ярких обложек)
+            try { tc.TabBar.OverrideUserInterfaceStyle = UIUserInterfaceStyle.Dark; } catch { }
             // экраны вкладок продолжаются ПОД панелью
             tc.ExtendedLayoutIncludesOpaqueBars = true;
             tc.EdgesForExtendedLayout = UIRectEdge.All;
