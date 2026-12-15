@@ -15,7 +15,12 @@ namespace KaraokeApp.Services;
 public static class BgJob
 {
 #if IOS
-    const string Prefix = "com.karaoke.app.job.";
+    // Идентификатор задачи обязан начинаться с НАСТОЯЩЕГО bundle id приложения. При установке через Sideloadly он может отличаться от com.karaoke.app.
+    static string Prefix => (NSBundle.MainBundle.BundleIdentifier ?? "com.karaoke.app") + ".job.";
+    /// <summary>Что произошло с фоновой задачей (для диагностики; показывается один раз при ошибке).</summary>
+    public static string Diag { get; private set; }
+    static nint bgId = UIApplication.BackgroundTaskInvalid;
+    static bool diagShown;
     static readonly string[] Keys = { "make", "upgrade" };
     static readonly object Gate = new();
     static BGContinuedProcessingTask cur;
@@ -33,6 +38,8 @@ public static class BgJob
             foreach (var k in Keys)
             {
                 var key = k;
+                // регистрировать можно только то, что перечислено в Info.plist, иначе система роняет приложение
+                if (!Permitted(Prefix + key)) { Diag = "bundle id " + NSBundle.MainBundle.BundleIdentifier + ": идентификатор " + Prefix + key + " не разрешён в Info.plist"; continue; }
                 BGTaskScheduler.Shared.Register(Prefix + key, null, task =>
                 {
                     try
@@ -59,6 +66,19 @@ public static class BgJob
         catch { }
     }
 
+    static bool Permitted(string id)
+    {
+        try
+        {
+            var arr = NSBundle.MainBundle.ObjectForInfoDictionary("BGTaskSchedulerPermittedIdentifiers") as NSArray;
+            if (arr == null) return false;
+            for (nuint i = 0; i < arr.Count; i++)
+                if (arr.GetItem<NSString>(i).ToString() == id) return true;
+        }
+        catch { }
+        return false;
+    }
+
     static void Apply()
     {
         try
@@ -80,12 +100,29 @@ public static class BgJob
 #if IOS
         try
         {
+            // запасной вариант для любой iOS: система даёт примерно полминуты после сворачивания
+            if (bgId == UIApplication.BackgroundTaskInvalid)
+                bgId = UIApplication.SharedApplication.BeginBackgroundTask("karanova-job", () => { bgId = UIApplication.BackgroundTaskInvalid; });
             if (!UIDevice.CurrentDevice.CheckSystemVersion(26, 0)) return;
             lock (Gate) { pendF = 0; pendTitle = title; pendSub = subtitle; cancelCb = onCancel; }
+            if (!Permitted(Prefix + key)) { Diag ??= "bundle id " + NSBundle.MainBundle.BundleIdentifier + ": идентификатор не разрешён"; return; }
             var req = new BGContinuedProcessingTaskRequest(Prefix + key, title, subtitle);
-            BGTaskScheduler.Shared.Submit(req, out NSError err);
+            bool okSubmit = BGTaskScheduler.Shared.Submit(req, out NSError err);
+            Diag = okSubmit ? "ok: " + Prefix + key : "Submit не удался: " + (err?.LocalizedDescription ?? "?") + " (код " + (err?.Code.ToString() ?? "?") + ", bundle " + NSBundle.MainBundle.BundleIdentifier + ")";
         }
         catch { }
+#endif
+    }
+
+    /// <summary>Диагностика: если фоновая задача не запустилась, один раз за запуск возвращает текст причины.</summary>
+    public static string TakeProblem()
+    {
+#if IOS
+        if (diagShown || Diag == null || Diag.StartsWith("ok")) return null;
+        diagShown = true;
+        return Diag;
+#else
+        return null;
 #endif
     }
 
@@ -104,6 +141,7 @@ public static class BgJob
 #if IOS
         try
         {
+            if (bgId != UIApplication.BackgroundTaskInvalid) { UIApplication.SharedApplication.EndBackgroundTask(bgId); bgId = UIApplication.BackgroundTaskInvalid; }
             BGContinuedProcessingTask t;
             lock (Gate) { t = cur; cur = null; cancelCb = null; }
             if (t != null) t.SetTaskCompleted(ok);

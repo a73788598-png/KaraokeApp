@@ -64,6 +64,8 @@ public partial class ProcessingPage : ContentPage
         Migration.Pause(true);
         cts = new CancellationTokenSource();
         BgJob.Start("make", "Отделяем подпевки", title, () => { try { cts?.Cancel(); } catch { } });
+        var bgProblem = BgJob.TakeProblem();
+        if (bgProblem != null) _ = DisplayAlert("Фоновая работа не включилась", bgProblem, "OK");
         _ = LoadCover(job, cts.Token);
         try
         {
