@@ -90,6 +90,7 @@
               <Label x:Name="MethodLabel" FontSize="14" TextColor="{StaticResource MutedColor}" LineHeight="1.25" />
               <Label Text="Добавьте запасной вход: если потеряете один способ, зайдёте другим в тот же аккаунт с теми же треками." FontSize="13" TextColor="{StaticResource DimColor}" LineHeight="1.25" />
               <Button x:Name="LinkVk" Text="Добавить вход через ВК" Clicked="OnLinkVk" ImageSource="btn_vk.png" ContentLayout="Left,10" BackgroundColor="#0077FF" TextColor="White" HeightRequest="46" CornerRadius="14" />
+              <Button x:Name="LinkGoogle" Text="Добавить вход через Google" Clicked="OnLinkGoogle" ImageSource="google_g.png" ContentLayout="Left,10" BackgroundColor="#FFFFFF" TextColor="#202124" HeightRequest="46" CornerRadius="14" IsVisible="False" />
               <Button x:Name="LinkYandex" Text="Добавить вход через Яндекс" Clicked="OnLinkYandex" ImageSource="btn_yandex.png" ContentLayout="Left,10" BackgroundColor="#FC3F1D" TextColor="White" HeightRequest="46" CornerRadius="14" />
             </VerticalStackLayout>
           </Border>

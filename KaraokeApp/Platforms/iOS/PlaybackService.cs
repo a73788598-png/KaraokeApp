@@ -34,6 +34,26 @@ public static class PlaybackService
         });
     }
 
+    static string artKey;
+    static MPMediaItemArtwork artCache;
+
+    /// <summary>Обложка трека для «Сейчас играет» (Dynamic Island, экран блокировки).</summary>
+    static MPMediaItemArtwork Artwork(KaraokeApp.Models.TrackItem t)
+    {
+        try
+        {
+            string path = t.CoverFile;
+            if (string.IsNullOrEmpty(path) || !File.Exists(path)) return null;
+            if (artKey == path && artCache != null) return artCache;
+            var img = UIImage.FromFile(path);
+            if (img == null) return null;
+            artKey = path;
+            artCache = new MPMediaItemArtwork(img.Size, _ => img);
+            return artCache;
+        }
+        catch { return null; }
+    }
+
     public static void Sync()
     {
         MainThread.BeginInvokeOnMainThread(() =>
@@ -44,7 +64,7 @@ public static class PlaybackService
                 var t = Playback.Track;
                 var p = Playback.Player;
                 if (t == null || p == null) { MPNowPlayingInfoCenter.DefaultCenter.NowPlaying = null; return; }
-                MPNowPlayingInfoCenter.DefaultCenter.NowPlaying = new MPNowPlayingInfo
+                var info = new MPNowPlayingInfo
                 {
                     Title = t.Title,
                     Artist = t.Artist,
@@ -52,6 +72,9 @@ public static class PlaybackService
                     PlaybackDuration = p.Duration,
                     PlaybackRate = Playback.IsPlaying ? 1.0 : 0.0
                 };
+                var art = Artwork(t);
+                if (art != null) info.Artwork = art;
+                MPNowPlayingInfoCenter.DefaultCenter.NowPlaying = info;
             }
             catch { }
         });

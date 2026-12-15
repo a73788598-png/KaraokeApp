@@ -34,6 +34,8 @@ public static class Account
         if (!string.IsNullOrWhiteSpace(mail) && mail.Contains('@')) { Preferences.Set("primary_email", mail); Preferences.Set("primary_via", via); }
     }
 
+    static string SessionFile => Path.Combine(FileSystem.AppDataDirectory, "session.dat");
+
     static void Load()
     {
         if (loaded) return;
@@ -44,6 +46,10 @@ public static class Account
             catch { refreshToken = null; }
             // На iPhone с самоподписанным приложением Keychain недоступен: берём запасное хранилище
             if (string.IsNullOrEmpty(refreshToken)) refreshToken = Preferences.Get("fb_refresh_fb", null);
+            if (string.IsNullOrEmpty(refreshToken))
+            {
+                try { var f = SessionFile; if (File.Exists(f)) refreshToken = File.ReadAllText(f).Trim(); } catch { }
+            }
             email = Preferences.Get("fb_email", null);
             uid = Preferences.Get("fb_uid", null);
         }
@@ -64,6 +70,16 @@ public static class Account
         else if (!secureOk || DeviceInfo.Platform == DevicePlatform.iOS) Preferences.Set("fb_refresh_fb", refreshToken);
         Preferences.Set("fb_email", email ?? "");
         Preferences.Set("fb_uid", uid ?? "");
+        // файл на диске пишется сразу и переживает закрытие приложения «смахиванием»
+        try
+        {
+            if (string.IsNullOrEmpty(refreshToken)) { if (File.Exists(SessionFile)) File.Delete(SessionFile); }
+            else File.WriteAllText(SessionFile, refreshToken);
+        }
+        catch { }
+#if IOS
+        try { Foundation.NSUserDefaults.StandardUserDefaults.Synchronize(); } catch { }
+#endif
         Changed?.Invoke();
     }
 
@@ -80,6 +96,20 @@ public static class Account
         RememberPrimary("email", mail.Trim());
     }
 
+    static string UidFromToken(string jwt)
+    {
+        try
+        {
+            var part = jwt.Split('.')[1].Replace('-', '+').Replace('_', '/');
+            part = part.PadRight(part.Length + (4 - part.Length % 4) % 4, '=');
+            using var d = JsonDocument.Parse(Convert.FromBase64String(part));
+            if (d.RootElement.TryGetProperty("user_id", out var u)) return u.GetString();
+            if (d.RootElement.TryGetProperty("sub", out var sb)) return sb.GetString();
+        }
+        catch { }
+        return "";
+    }
+
     static void ApplyAuth(string raw, string fallbackEmail)
     {
         using var d = JsonDocument.Parse(raw);
@@ -87,7 +117,8 @@ public static class Account
         loaded = true;
         idToken = r.GetProperty("idToken").GetString();
         refreshToken = r.GetProperty("refreshToken").GetString();
-        uid = r.GetProperty("localId").GetString();
+        // у входа по токену сервера (ВК, Яндекс) в ответе нет localId — берём uid из самого токена
+        uid = r.TryGetProperty("localId", out var lid) ? lid.GetString() : UidFromToken(idToken);
         email = r.TryGetProperty("email", out var em) ? em.GetString() : fallbackEmail;
         expires = DateTime.UtcNow.AddSeconds(double.Parse(r.GetProperty("expiresIn").GetString()) - 60);
         Save();

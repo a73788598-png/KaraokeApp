@@ -52,8 +52,8 @@
         <c:LyricsCanvas x:Name="Lyrics" IsVisible="False" />
 
         <!-- Предупреждение про подпевки (пока не началась первая строка) -->
-        <Border x:Name="BackNote" IsVisible="False" VerticalOptions="Start" Padding="14,10"
-                BackgroundColor="#14141C" Stroke="{StaticResource CardStrokeColor}" StrokeThickness="1">
+        <Border x:Name="BackNote" StyleId="glass" IsVisible="False" VerticalOptions="Start" Padding="14,10"
+                BackgroundColor="{OnPlatform Android=#14141C, iOS=#30101018}" Stroke="{StaticResource CardStrokeColor}" StrokeThickness="1">
             <Border.StrokeShape><RoundRectangle CornerRadius="14" /></Border.StrokeShape>
             <VerticalStackLayout Spacing="8">
                 <Label FontSize="13" TextColor="{StaticResource MutedColor}" LineHeight="1.2"
@@ -83,7 +83,7 @@
 
         <!-- Прогресс -->
         <VerticalStackLayout Grid.Row="3" Spacing="0">
-            <Slider x:Name="PosSlider" Minimum="0" Maximum="1"
+            <Slider x:Name="PosSlider" StyleId="classic" Minimum="0" Maximum="1"
                     DragStarted="OnDragStarted" DragCompleted="OnDragCompleted" />
             <Grid ColumnDefinitions="*,*" Padding="12,0">
                 <Label x:Name="TimeLabel" Text="0:00" FontSize="12" TextColor="{StaticResource MutedColor}" />
@@ -159,18 +159,19 @@
         </Border>
 
         <!-- Очередь -->
-        <Grid x:Name="QueueOverlay" Grid.RowSpan="7" IsVisible="False" Margin="-20,-8,-20,-20" RowDefinitions="*,Auto">
+        <Grid x:Name="QueueOverlay" Grid.RowSpan="7" IsVisible="False" Margin="-24,-8,-24,-70" RowDefinitions="*,Auto">
             <BoxView x:Name="QueueDim" Color="#B8000000" Opacity="0">
                 <BoxView.GestureRecognizers><TapGestureRecognizer Tapped="OnQueueClose" /></BoxView.GestureRecognizers>
             </BoxView>
             <Border x:Name="QueuePanel" Grid.Row="1" BackgroundColor="#1A1A24" Stroke="{StaticResource CardStrokeColor}" StrokeThickness="1"
-                    Padding="20,10,20,18" HeightRequest="620" TranslationY="620">
+                    Padding="24,10,24,76" HeightRequest="620" TranslationY="620">
                 <Border.StrokeShape><RoundRectangle CornerRadius="28,28,0,0" /></Border.StrokeShape>
                 <Border.Shadow><Shadow Brush="#000000" Radius="30" Opacity="0.6" Offset="0,-6" /></Border.Shadow>
                 <Grid RowDefinitions="Auto,Auto,*,Auto" RowSpacing="12">
-                    <BoxView WidthRequest="44" HeightRequest="5" CornerRadius="3" Color="#4A4A5A" HorizontalOptions="Center" Margin="0,0,0,10">
-                        <BoxView.GestureRecognizers><PanGestureRecognizer PanUpdated="OnQueuePan" /></BoxView.GestureRecognizers>
-                    </BoxView>
+                    <Grid HeightRequest="40" Margin="-24,-10,-24,0" BackgroundColor="Transparent">
+                        <Grid.GestureRecognizers><PanGestureRecognizer PanUpdated="OnQueuePan" /></Grid.GestureRecognizers>
+                        <BoxView WidthRequest="44" HeightRequest="5" CornerRadius="3" Color="#4A4A5A" HorizontalOptions="Center" VerticalOptions="Center" />
+                    </Grid>
                     <Grid Grid.Row="1" ColumnDefinitions="*,Auto">
                         <Grid.GestureRecognizers><PanGestureRecognizer PanUpdated="OnQueuePan" /></Grid.GestureRecognizers>
                         <VerticalStackLayout Spacing="2">

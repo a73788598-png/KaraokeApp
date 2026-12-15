@@ -37,6 +37,25 @@ public static class GeminiBack
         StartAuto();
     }
 
+    /// <summary>Перепроверить подпевки во всех треках с текстом. Ручные отметки (BackMarks/BackTimes) не трогаются: Gemini обновляет только свой результат AiBack.</summary>
+    public static int RecheckAll()
+    {
+        int n = 0;
+        try
+        {
+            foreach (var t in Library.Items.Where(x => x.HasLyrics && x.Mode == "neural").ToList())
+            {
+                t.AiBackPrev = t.AiBack;
+                t.AiBackDone = false;
+                n++;
+            }
+            if (n > 0) Library.Save();
+        }
+        catch { }
+        if (n > 0) StartAuto();
+        return n;
+    }
+
     public static void StartAuto()
     {
         if (running || !Enabled) return;

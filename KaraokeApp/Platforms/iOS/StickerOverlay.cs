@@ -31,7 +31,8 @@ public static class StickerOverlay
     static double minX, maxX, petW, petH;
 
     const double IslandW = 126, IslandH = 37, IslandTop = 11;
-    const double Scale = 0.8;
+    const double PillH = 34, PillTop = 44;   // плашка висит под островом: верхняя часть спрятана за ним
+    const double Scale = 1.07;
 
     static UIImage Load(string name)
     {
@@ -109,19 +110,19 @@ public static class StickerOverlay
             case 2: bg = UIColor.FromRGB(255, 90, 150); fg = UIColor.White; break;      // розовая
             default: bg = UIColor.White; fg = UIColor.FromRGB(24, 24, 30); break;       // белая
         }
-        pill = new UIView(new CGRect((W - IslandW) / 2, IslandTop, IslandW, IslandH))
+        pill = new UIView(new CGRect((W - IslandW) / 2, PillTop, IslandW, PillH))
         {
             BackgroundColor = bg,
             UserInteractionEnabled = false,
         };
-        pill.Layer.CornerRadius = (nfloat)(IslandH / 2);
+        pill.Layer.CornerRadius = (nfloat)(PillH / 2);
         pill.ClipsToBounds = true;
 
-        var icon = new UIImageView(new CGRect(9, (IslandH - 24) / 2, 24, 24)) { Image = Load("pill_icon") };
+        var icon = new UIImageView(new CGRect(11, PillH - 24 - 3, 22, 22)) { Image = Load("pill_icon") };
         icon.Layer.CornerRadius = (nfloat)6; icon.ClipsToBounds = true;
         pill.AddSubview(icon);
 
-        var label = new UILabel(new CGRect(39, 0, IslandW - 39 - 8, IslandH))
+        var label = new UILabel(new CGRect(38, PillH - 26, IslandW - 38 - 8, 22))
         {
             Text = "KaraNova",
             TextColor = fg,
@@ -159,7 +160,7 @@ public static class StickerOverlay
         if (pet == null) return;
         var img = sitting ? sit : walk[frame];
         if (img != null) pet.Image = img;
-        pet.Frame = new CGRect(x, IslandTop - petH + 1, petW, petH);
+        pet.Frame = new CGRect(x, IslandTop - petH + 2, petW, petH);
         pet.Transform = dir < 0 ? CGAffineTransform.MakeScale(-1, 1) : CGAffineTransform.MakeIdentity();
     }
 

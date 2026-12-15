@@ -36,6 +36,16 @@ public partial class SettingsPage : ContentPage
             StorageText.Text = $"Скачано треков: {n}\nЗанимают: {Size(t.Result.Item1)}\nНейросети: {Size(t.Result.Item2)}"));
     }
 
+    async void OnRecheckAll(object sender, EventArgs e)
+    {
+        Haptic.Tap();
+        if (!GeminiBack.Enabled) { await DisplayAlert("Нужен Gemini", "Нет связи с сервером Gemini. Можно вставить свой ключ выше.", "OK"); return; }
+        if (!await DisplayAlert("Перепроверить подпевки?", "Gemini заново прослушает все треки с текстом и найдёт подпевки. Ручные отметки не затрагиваются. Это займёт время, держите приложение открытым.", "Начать", "Отмена")) return;
+        int n = GeminiBack.RecheckAll();
+        await DisplayAlert("Запущено", n > 0 ? $"Треков в проверке: {n}. Прогресс виден в строке состояния Gemini." : "Подходящих треков нет.", "OK");
+        ShowGemini();
+    }
+
     void OnNotifyToggled(object sender, ToggledEventArgs e) => Preferences.Set("notify_on", e.Value);
 
     async void OnBack(object sender, EventArgs e) { Haptic.Tap(); await Shell.Current.GoToAsync(".."); }

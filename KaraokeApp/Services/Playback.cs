@@ -81,6 +81,9 @@ public static class Playback
             if (t == null || p == null) return;
             Preferences.Set("last_track", t.Id);
             Preferences.Set("last_pos", p.Position);
+#if IOS
+            Foundation.NSUserDefaults.StandardUserDefaults.Synchronize();
+#endif
         }
         catch { }
     }

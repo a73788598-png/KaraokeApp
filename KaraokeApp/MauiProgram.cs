@@ -28,6 +28,7 @@ public static class MauiProgram
 #if IOS
             try
             {
+                if ((view as Slider)?.StyleId != "classic") return;   // классический ползунок только у перемотки трека
                 var ui = handler.PlatformView;
                 var col = (view as Slider)?.ThumbColor ?? Colors.White;
                 var img = SliderFeel.ThumbImage(col);
@@ -38,6 +39,36 @@ public static class MauiProgram
 #endif
         });
 
+#if IOS
+        // Стеклянные круглые кнопки «назад» и стеклянные плашки (Border со StyleId="glass") — системное стекло iOS
+        Microsoft.Maui.Handlers.ImageButtonHandler.Mapper.AppendToMapping("Glass", (handler, view) =>
+        {
+            try
+            {
+                if (view is ImageButton ib && ib.Source is FileImageSource fs && fs.File == "i_chevron.png")
+                {
+                    ib.BackgroundColor = Colors.Transparent;
+                    ib.CornerRadius = 0;
+                    NativeGlass.Attach(handler.PlatformView, -1, 0.06f);
+                }
+            }
+            catch { }
+        });
+        Microsoft.Maui.Handlers.BorderHandler.Mapper.AppendToMapping("Glass", (handler, view) =>
+        {
+            try
+            {
+                if (view is Border b && b.StyleId == "glass")
+                {
+                    double r = 16;
+                    if (b.StrokeShape is Microsoft.Maui.Controls.Shapes.RoundRectangle rr) r = rr.CornerRadius.TopLeft;
+                    NativeGlass.Attach(handler.PlatformView, r, 0.03f);
+                }
+            }
+            catch { }
+        });
+#endif
+
         // Вибрация на каждое нажатие кнопки
         Microsoft.Maui.Handlers.ButtonHandler.Mapper.AppendToMapping("Haptic", (handler, view) =>
         { if (view is Button b) SliderFeel.AttachTap(b); });
@@ -45,12 +76,27 @@ public static class MauiProgram
         { if (view is ImageButton b) SliderFeel.AttachTap(b); });
 
 #if IOS
-        // Поля ввода: без системной рамки, без панели подсказок над клавиатурой
+        // Поля ввода: видимая скруглённая окантовка (если поле не лежит внутри своей рамки), без панели подсказок над клавиатурой
+        static bool InFrame(Element e) { var p = e?.Parent; return p is Border; }
+        static void Outline(UIKit.UIView v)
+        {
+            v.BackgroundColor = UIKit.UIColor.FromRGB(28, 28, 30);
+            v.Layer.CornerRadius = 12;
+            v.Layer.BorderWidth = 1;
+            v.Layer.BorderColor = UIKit.UIColor.FromWhiteAlpha(1f, 0.28f).CGColor;
+            v.ClipsToBounds = true;
+        }
         Microsoft.Maui.Handlers.EntryHandler.Mapper.AppendToMapping("IosField", (handler, view) =>
         {
             var tf = handler.PlatformView;
             tf.BorderStyle = UIKit.UITextBorderStyle.None;
-            tf.BackgroundColor = UIKit.UIColor.Clear;
+            if (view is Entry en && !InFrame(en))
+            {
+                Outline(tf);
+                tf.LeftView = new UIKit.UIView(new CoreGraphics.CGRect(0, 0, 12, 10));
+                tf.LeftViewMode = UIKit.UITextFieldViewMode.Always;
+            }
+            else tf.BackgroundColor = UIKit.UIColor.Clear;
             try
             {
                 tf.InputAssistantItem.LeadingBarButtonGroups = new UIKit.UIBarButtonItemGroup[0];
@@ -64,16 +110,20 @@ public static class MauiProgram
             {
                 handler.PlatformView.InputAssistantItem.LeadingBarButtonGroups = new UIKit.UIBarButtonItemGroup[0];
                 handler.PlatformView.InputAssistantItem.TrailingBarButtonGroups = new UIKit.UIBarButtonItemGroup[0];
+                if (view is Editor ed && !InFrame(ed))
+                {
+                    Outline(handler.PlatformView);
+                    handler.PlatformView.TextContainerInset = new UIKit.UIEdgeInsets(10, 8, 10, 8);
+                }
             }
             catch { }
         });
-        // Выпадающие списки и время: скруглённые, серого цвета как в Telegram
+        // Выпадающие списки и время: скруглённая рамка с серым фоном, текст по центру с отступами
         void Soften(UIKit.UITextField tf)
         {
             tf.BorderStyle = UIKit.UITextBorderStyle.None;
-            tf.BackgroundColor = UIKit.UIColor.FromRGB(28, 28, 30);
-            tf.Layer.CornerRadius = 12;
-            tf.ClipsToBounds = true;
+            Outline(tf);
+            tf.TextAlignment = UIKit.UITextAlignment.Center;
         }
         Microsoft.Maui.Handlers.PickerHandler.Mapper.AppendToMapping("IosSoft", (h, v) => Soften(h.PlatformView));
         Microsoft.Maui.Handlers.TimePickerHandler.Mapper.AppendToMapping("IosSoft", (h, v) => Soften(h.PlatformView));

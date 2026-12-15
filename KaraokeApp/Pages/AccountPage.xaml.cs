@@ -39,7 +39,9 @@ public partial class AccountPage : ContentPage
             string via = Account.LoginVia;
             string ViaName(string v) => v switch { "google" => "Google", "email" => "Почта", "vk" => "ВКонтакте", "yandex" => "Яндекс ID", _ => "" };
             string primMail = !string.IsNullOrEmpty(Account.PrimaryEmail) ? Account.PrimaryEmail : Account.Email;
-            string primName = !string.IsNullOrEmpty(Account.PrimaryVia) ? ViaName(Account.PrimaryVia) : "Google";
+            string primName = !string.IsNullOrEmpty(Account.PrimaryVia) ? ViaName(Account.PrimaryVia)
+                : !string.IsNullOrEmpty(via) ? ViaName(via) : "Google";
+            if (string.IsNullOrEmpty(primMail)) primMail = Profile.DisplayName;
             var sb = new System.Text.StringBuilder();
             if (!string.IsNullOrEmpty(via)) sb.Append("Способ входа: " + ViaName(via) + "\n");
             sb.Append("Основной вход: " + primName + " · " + primMail);
@@ -55,6 +57,8 @@ public partial class AccountPage : ContentPage
             // Через что вошли сейчас — ту кнопку не показываем
             LinkYandex.IsVisible = via != "yandex";
             LinkVk.IsVisible = via != "vk";
+            // вошли через ВК или Яндекс — предлагаем добавить Google
+            LinkGoogle.IsVisible = via == "yandex" || via == "vk";
         }
     }
 
@@ -102,6 +106,11 @@ public partial class AccountPage : ContentPage
     async void OnVk(object s, EventArgs e) { Haptic.Tap(); await Run(() => SocialLogin.SignInAsync("vk", false)); }
     async void OnYandex(object s, EventArgs e) { Haptic.Tap(); await Run(() => SocialLogin.SignInAsync("yandex", false)); }
     async void OnLinkVk(object s, EventArgs e) => await Toggle("vk", "ВКонтакте");
+    async void OnLinkGoogle(object s, EventArgs e)
+    {
+        Haptic.Tap();
+        await DisplayAlert("Google", "Привязка Google к аккаунту появится в одном из следующих обновлений.", "Понятно");
+    }
     async void OnLinkYandex(object s, EventArgs e) => await Toggle("yandex", "Яндекс ID");
 
     async Task Toggle(string prov, string name)

@@ -61,6 +61,8 @@ public class TrackItem
     public string BackTimes { get; set; }
     /// <summary>Строки-подпевки, найденные Gemini (индексы через «;»).</summary>
     public string AiBack { get; set; }
+    /// <summary>Подпевки Gemini до перепроверки (чтобы можно было вернуть).</summary>
+    public string AiBackPrev { get; set; }
     public bool AiBackDone { get; set; }
     public int AiBackLines { get; set; }
     /// <summary>"fast" или "neural"</summary>

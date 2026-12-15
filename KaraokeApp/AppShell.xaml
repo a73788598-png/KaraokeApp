@@ -6,7 +6,7 @@
        Shell.FlyoutBehavior="Disabled"
        Shell.NavBarIsVisible="False"
        Shell.BackgroundColor="#0A0A0F"
-       Shell.TabBarBackgroundColor="{OnPlatform Android=#0A0A0F, iOS=Transparent}"
+       Shell.TabBarBackgroundColor="{OnPlatform Android=#0A0A0F}"
        Shell.TabBarForegroundColor="#FF3EA5"
        Shell.TabBarTitleColor="#FF3EA5"
        Shell.TabBarUnselectedColor="#8A8AA0">

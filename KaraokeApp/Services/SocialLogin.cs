@@ -57,14 +57,18 @@ public static class SocialLogin
             string raw;
             try { raw = await http.GetStringAsync($"{Server}/auth/result?sid={sid}"); }
             catch { continue; }
-            using var d = JsonDocument.Parse(raw);
+            JsonDocument d;
+            try { d = JsonDocument.Parse(raw); } catch { continue; }
+            using var _d = d;
             var root = d.RootElement;
-            var status = root.GetProperty("status").GetString();
-            if (status == "pending") continue;
+            // сервер иногда отвечает без поля status (результат ещё не записан) — просто ждём дальше
+            var status = root.ValueKind == JsonValueKind.Object && root.TryGetProperty("status", out var st) ? st.GetString() : null;
+            if (status == null || status == "pending") continue;
             if (status == "error")
                 throw new Exception(root.TryGetProperty("message", out var m) ? m.GetString() : "Вход не удался.");
+            if (!root.TryGetProperty("token", out var tk) || string.IsNullOrEmpty(tk.GetString())) continue;
 
-            string token = root.GetProperty("token").GetString();
+            string token = tk.GetString();
             string name = root.TryGetProperty("name", out var n) ? n.GetString() : "";
             if (!link)
                 await Account.SignInWithCustomTokenAsync(token, Title(prov) + (string.IsNullOrEmpty(name) ? "" : ": " + name));

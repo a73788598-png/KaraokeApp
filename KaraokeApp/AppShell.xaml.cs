@@ -21,15 +21,27 @@ public partial class AppShell : Shell
         Routing.RegisterRoute("recs", typeof(Pages.RecsPage));
         Routing.RegisterRoute("stickers", typeof(Pages.StickersPage));
         Routing.RegisterRoute("backup", typeof(Pages.BackupPage));
-        Navigated += (_, _) => UpdateTabIcons();
-        Loaded += (_, _) => UpdateTabIcons();
+        Navigated += (_, _) => { UpdateTabIcons(); NativeTabs(); };
+        Loaded += (_, _) => { UpdateTabIcons(); NativeTabs(); };
         Services.CloudBackup.Ask = (t, m, ok, no) => MainThread.InvokeOnMainThreadAsync(() => Shell.Current.DisplayAlert(t, m, ok, no));
         Services.CloudBackup.Tell = (t, m) => MainThread.InvokeOnMainThreadAsync(() => Shell.Current.DisplayAlert(t, m, "Понятно"));
     }
 
-    /// <summary>Выбранная вкладка — закрашенная иконка.</summary>
+    /// <summary>iPhone: иконки, прозрачность и свайп «назад» задаём у системной панели напрямую.</summary>
+    void NativeTabs()
+    {
+#if IOS
+        Dispatcher.Dispatch(() => IosTabs.Apply());
+        Dispatcher.StartTimer(TimeSpan.FromMilliseconds(500), () => { IosTabs.Apply(); return false; });
+#endif
+    }
+
+    /// <summary>Выбранная вкладка — закрашенная иконка (Android; на iPhone иконки задаются в IosTabs).</summary>
     void UpdateTabIcons()
     {
+#if IOS
+        return;
+#endif
         try
         {
             var cur = CurrentItem?.CurrentItem;

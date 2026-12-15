@@ -1,0 +1,163 @@
+using CoreGraphics;
+using Foundation;
+using UIKit;
+
+namespace KaraokeApp;
+
+/// <summary>
+/// Нижняя панель на iPhone — системная (на iOS 26 это «жидкое стекло»). Здесь мы напрямую задаём у неё иконки
+/// (контурная и закрашенная для выбранной вкладки), убираем подложку и даём экранам продолжаться под панелью.
+/// Подход как в LocalEX: свой фон/appearance панели не ставим — это отключило бы родное стекло.
+/// </summary>
+static class IosTabs
+{
+    static readonly string[] Names = { "i_home", "i_charts", "i_search", "i_library" };
+
+    static UIImage Icon(string name, double side)
+    {
+        try
+        {
+            var src = UIImage.FromBundle(name);
+            if (src == null || src.Size.Width <= 0) return null;
+            double k = Math.Min(side / src.Size.Width, side / src.Size.Height);
+            var size = new CGSize(Math.Round(src.Size.Width * k), Math.Round(src.Size.Height * k));
+            var fmt = new UIGraphicsImageRendererFormat { Opaque = false, Scale = 3 };
+            var r = new UIGraphicsImageRenderer(size, fmt);
+            var img = r.CreateImage(ctx => src.Draw(new CGRect(0, 0, size.Width, size.Height)));
+            return img.ImageWithRenderingMode(UIImageRenderingMode.AlwaysTemplate);
+        }
+        catch { return null; }
+    }
+
+    public static void Apply()
+    {
+        try
+        {
+            var tc = FindTabController();
+            if (tc == null) return;
+            var items = tc.TabBar.Items;
+            if (items == null) return;
+            for (int i = 0; i < items.Length && i < Names.Length; i++)
+            {
+                var plain = Icon(Names[i], 27);
+                var fill = Icon(Names[i] + "_fill", 27);
+                if (plain != null) items[i].Image = plain;
+                if (fill != null) items[i].SelectedImage = fill;
+                else if (plain != null) items[i].SelectedImage = plain;
+            }
+            // подложку, если её поставил MAUI, убираем; appearance не трогаем (иначе пропадает родное стекло)
+            tc.View.BackgroundColor = UIColor.Clear;
+            try { tc.TabBar.BackgroundColor = null; tc.TabBar.BarTintColor = null; tc.TabBar.BackgroundImage = null; } catch { }
+            // экраны вкладок продолжаются ПОД панелью
+            tc.ExtendedLayoutIncludesOpaqueBars = true;
+            tc.EdgesForExtendedLayout = UIRectEdge.All;
+            if (tc.ViewControllers != null)
+                foreach (var vc in tc.ViewControllers)
+                {
+                    vc.ExtendedLayoutIncludesOpaqueBars = true;
+                    vc.EdgesForExtendedLayout = UIRectEdge.All;
+                }
+            FullSwipe.Enable(tc);
+        }
+        catch { }
+    }
+
+    public static UITabBarController FindTabController()
+    {
+        UIViewController root = null;
+        foreach (var scene in UIApplication.SharedApplication.ConnectedScenes)
+        {
+            if (scene is UIWindowScene ws)
+            {
+                foreach (var w in ws.Windows) { if (w.IsKeyWindow) { root = w.RootViewController; break; } }
+                if (root == null && ws.Windows.Length > 0) root = ws.Windows[0].RootViewController;
+            }
+            if (root != null) break;
+        }
+        return Find(root);
+    }
+
+    static UITabBarController Find(UIViewController vc)
+    {
+        if (vc == null) return null;
+        if (vc is UITabBarController t) return t;
+        foreach (var c in vc.ChildViewControllers)
+        {
+            var r = Find(c);
+            if (r != null) return r;
+        }
+        return Find(vc.PresentedViewController);
+    }
+}
+
+/// <summary>Свайп «назад» от любой точки экрана (как в Telegram).</summary>
+static class FullSwipe
+{
+    public static void Enable(UITabBarController tc)
+    {
+        var vcs = tc.ViewControllers;
+        if (vcs == null) return;
+        foreach (var vc in vcs)
+        {
+            try
+            {
+                var nav = vc as UINavigationController ?? FindNav(vc);
+                if (nav != null) Hook(nav);
+            }
+            catch { }
+        }
+    }
+
+    static UINavigationController FindNav(UIViewController vc)
+    {
+        foreach (var c in vc.ChildViewControllers)
+        {
+            if (c is UINavigationController n) return n;
+            var r = FindNav(c);
+            if (r != null) return r;
+        }
+        return null;
+    }
+
+    static void Hook(UINavigationController nav)
+    {
+        var pop = nav.InteractivePopGestureRecognizer;
+        if (pop == null) return;
+        var existing = nav.View?.GestureRecognizers;
+        if (existing != null) foreach (var g in existing) if (g.Name == "kn_fullswipe") return;
+        var targets = pop.ValueForKey(new NSString("targets")) as NSArray;
+        if (targets == null || targets.Count == 0) return;
+        var first = targets.GetItem<NSObject>(0);
+        var target = first?.ValueForKey(new NSString("target"));
+        if (target == null) return;
+        var pan = new UIPanGestureRecognizer(target, new ObjCRuntime.Selector("handleNavigationTransition:"))
+        {
+            Name = "kn_fullswipe",
+            Delegate = new Del(nav)
+        };
+        nav.View.AddGestureRecognizer(pan);
+        pop.Enabled = false;
+    }
+
+    sealed class Del : UIGestureRecognizerDelegate
+    {
+        readonly UINavigationController nav;
+        public Del(UINavigationController nav) { this.nav = nav; }
+        public override bool ShouldBegin(UIGestureRecognizer recognizer)
+        {
+            if (recognizer is not UIPanGestureRecognizer p || p.View == null) return false;
+            if (nav.ViewControllers.Length < 2) return false;
+            var v = p.VelocityInView(p.View);
+            return v.X > 0 && Math.Abs(v.X) > Math.Abs(v.Y) * 0.8;
+        }
+        public override bool ShouldBeRequiredToFailBy(UIGestureRecognizer gestureRecognizer, UIGestureRecognizer other)
+            => other is UIPanGestureRecognizer && other.View is UIScrollView;
+        public override bool ShouldRecognizeSimultaneously(UIGestureRecognizer gestureRecognizer, UIGestureRecognizer other) => false;
+        public override bool ShouldReceiveTouch(UIGestureRecognizer recognizer, UITouch touch)
+        {
+            var v = touch.View;
+            while (v != null) { if (v is UISlider || v is UITextView || v is UITextField) return false; v = v.Superview; }
+            return nav.ViewControllers.Length >= 2;
+        }
+    }
+}

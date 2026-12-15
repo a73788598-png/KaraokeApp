@@ -26,14 +26,29 @@ public partial class PlayerPage : ContentPage
     string mode = "karaoke";
 
     /// <summary>Обложка подстраивается: открыли микшер — чуть уменьшилась, закрыли — вернулась.</summary>
+    double coverSide;
+
+    /// <summary>Большая обложка занимает ровно столько места, сколько осталось между строкой трека и кнопками; меняет размер плавно.</summary>
     void FitCover()
     {
-        if (Width <= 0 || Height <= 0) return;
-        double mixer = MixerBox.IsVisible ? Math.Max(0, MixerBox.Height) + 14 : 0;
-        double fixedRows = 400;
-        double side = Math.Max(120, Math.Min(Width - 40, Height - fixedRows - mixer));
-        BigCover.WidthRequest = side; BigCover.HeightRequest = side;
+        if (Width <= 0 || Height <= 0 || BigCover.Parent is not Grid g || g.Height <= 0) return;
+        double others = 0;
+        foreach (var child in g.Children)
+        {
+            if (child is not View v || !v.IsVisible || ReferenceEquals(v, QueueOverlay)) continue;
+            if (Grid.GetRow(v) == 2 || Grid.GetRowSpan(v) > 1) continue;
+            others += Math.Max(0, v.Height);
+        }
+        double avail = g.Height - 28 - 14 * 6 - others;
+        double side = Math.Max(120, Math.Min(Width - 40, avail));
+        if (Math.Abs(side - coverSide) < 1.5) return;
+        double from = coverSide > 0 ? coverSide : side;
+        coverSide = side;
         BigCover.HorizontalOptions = LayoutOptions.Center;
+        BigCover.AbortAnimation("fit");
+        if (Math.Abs(from - side) < 1.5) { BigCover.WidthRequest = side; BigCover.HeightRequest = side; return; }
+        new Animation(v => { BigCover.WidthRequest = v; BigCover.HeightRequest = v; }, from, side, Easing.CubicOut)
+            .Commit(BigCover, "fit", 16, 260);
     }
 
     public PlayerPage()
@@ -309,7 +324,7 @@ public partial class PlayerPage : ContentPage
     async void OnQueue(object sender, EventArgs e)
     {
         Haptic.Press();
-        queueH = Math.Max(480, Height * 0.86);
+        queueH = Math.Max(480, Height * 0.86) + 70;
         QueuePanel.HeightRequest = queueH;
         BuildQueue();
         QueuePanel.TranslationY = queueH;
@@ -446,20 +461,24 @@ public partial class PlayerPage : ContentPage
                 HorizontalTextAlignment = TextAlignment.Center, VerticalTextAlignment = TextAlignment.Center
             };
             int from = index;
+            double lastY = 0;
             var pan = new PanGestureRecognizer();
             pan.PanUpdated += async (_, e) =>
             {
                 switch (e.StatusType)
                 {
                     case GestureStatus.Started:
+                        lastY = 0;
                         grid.ZIndex = 10; grid.BackgroundColor = Color.FromArgb("#2A2A38"); Haptic.Press();
                         break;
                     case GestureStatus.Running:
+                        lastY = e.TotalY;
                         grid.TranslationY = e.TotalY;
                         break;
                     case GestureStatus.Canceled:
                     case GestureStatus.Completed:
-                        int to = Math.Clamp(from + (int)Math.Round(e.TotalY / RowH), cur + 1, order.Count - 1);
+                        // при отмене (прокрутка списка «перехватила» палец) TotalY приходит нулевым — берём последнее значение
+                        int to = Math.Clamp(from + (int)Math.Round(lastY / RowH), cur + 1, order.Count - 1);
                         grid.ZIndex = 0;
                         if (to != from) { Playback.MoveInQueue(from, to); BuildQueue(); }
                         else { grid.BackgroundColor = Color.FromArgb("#1A1A24"); await grid.TranslateTo(0, 0, 120); }

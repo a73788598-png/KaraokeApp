@@ -79,6 +79,7 @@
                     <Entry x:Name="GeminiKeyEntry" Placeholder="Ключ Gemini (AIza…)" IsPassword="True" />
                     <Label x:Name="GeminiStatus" FontSize="13" TextColor="{StaticResource DimColor}" />
                     <Button x:Name="GeminiButton" Text="Сохранить ключ и запустить" Clicked="OnGeminiSave" />
+                    <Button Text="Перепроверить подпевки во всех треках" Clicked="OnRecheckAll" />
                 </VerticalStackLayout>
             </Border>
 
