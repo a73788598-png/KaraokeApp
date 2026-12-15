@@ -68,14 +68,19 @@ public static class Migration
             return currentId == id && currentDone != null ? currentDone.Task : Task.CompletedTask;
     }
 
+    public static void CancelRun() { try { cts.Cancel(); } catch { } }
+
     static async Task RunAsync(bool includeSplit, bool quiet)
     {
+        bool bg = includeSplit && !quiet;
+        if (bg) BgJob.Start("upgrade", "Улучшаем звук", "Готовлюсь…", CancelRun);
         if (quiet && includeSplit) await Task.Delay(TimeSpan.FromSeconds(10));
         if (includeSplit && !quiet) MainThread.BeginInvokeOnMainThread(() => DeviceDisplay.Current.KeepScreenOn = true);
         try { await RunLoop(includeSplit, quiet); }
         finally
         {
             if (includeSplit && !quiet) MainThread.BeginInvokeOnMainThread(() => DeviceDisplay.Current.KeepScreenOn = false);
+            if (bg) BgJob.End("upgrade", string.IsNullOrEmpty(LastError));
         }
     }
 
@@ -94,6 +99,7 @@ public static class Migration
                 while (paused) await Task.Delay(2000);
                 if (Playback.Track?.Id == t.Id) { skipped = true; Status = $"«{t.Title}» сейчас открыт в плеере — обновлю, когда закроете"; continue; }
                 Status = $"Обновляю {k} из {todo.Count}: {t.Title}";
+                if (includeSplit && !quiet) BgJob.Update((k - 1) / (double)todo.Count, "Улучшаем звук", $"{k} из {todo.Count}: {t.Title}");
                 var done = new TaskCompletionSource();
                 lock (Gate) { currentId = t.Id; currentDone = done; }
                 if (cts.IsCancellationRequested) cts = new CancellationTokenSource();

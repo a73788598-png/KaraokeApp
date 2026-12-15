@@ -63,11 +63,20 @@ public partial class ProcessingPage : ContentPage
 
         Migration.Pause(true);
         cts = new CancellationTokenSource();
+        BgJob.Start("make", "Отделяем подпевки", title, () => { try { cts?.Cancel(); } catch { } });
         _ = LoadCover(job, cts.Token);
         try
         {
             var item = await Separator.RunAsync(job, mode,
-                (stage, p) => MainThread.BeginInvokeOnMainThread(() => SetProgress(stage, p)), cts.Token);
+                (stage, p) =>
+                {
+                    double tot = 0;
+                    for (int i = 0; i < stage && i < weights.Length; i++) tot += weights[i];
+                    if (stage < weights.Length) tot += weights[stage] * Math.Clamp(p, 0, 1);
+                    BgJob.Update(tot, null, $"{title} · {(int)(tot * 100)}%");
+                    MainThread.BeginInvokeOnMainThread(() => SetProgress(stage, p));
+                }, cts.Token);
+            BgJob.End("make", true);
             AppState.Job = null;
             AppState.Current = item;
             Migration.Pause(false);
@@ -75,11 +84,13 @@ public partial class ProcessingPage : ContentPage
         }
         catch (OperationCanceledException)
         {
+            BgJob.End("make", false);
             Migration.Pause(false);
             DeviceDisplay.Current.KeepScreenOn = false;
         }
         catch (Exception ex)
         {
+            BgJob.End("make", false);
             Migration.Pause(false);
             DeviceDisplay.Current.KeepScreenOn = false;
             await DisplayAlert("Не удалось обработать трек", ex.Message, "OK");
