@@ -43,6 +43,57 @@ static class IosTabs
         catch { }
     }
 
+    /// <summary>Запоминает выбранную вкладку в момент касания; если отпустили на «Поиск», а он уже был выбран — ставит курсор в поле.</summary>
+    sealed class Reselect : UIGestureRecognizer
+    {
+        readonly UITabBarController tc;
+        nint pre = -1;
+        public Reselect(UITabBarController tc) : base() { this.tc = tc; CancelsTouchesInView = false; DelaysTouchesEnded = false; DelaysTouchesBegan = false; }
+        public override void TouchesBegan(Foundation.NSSet touches, UIEvent evt) { pre = tc.SelectedIndex; }
+        public override void TouchesEnded(Foundation.NSSet touches, UIEvent evt)
+        {
+            try
+            {
+                var t = touches.AnyObject as UITouch;
+                if (t != null && pre == 2)
+                {
+                    var pt = t.LocationInView(tc.TabBar);
+                    int idx = TabIndexAt(tc.TabBar, pt);
+                    if (idx == 2) KaraokeApp.Pages.SearchPage.FocusQuery?.Invoke();
+                }
+            }
+            catch { }
+            State = UIGestureRecognizerState.Failed;
+        }
+        public override void TouchesCancelled(Foundation.NSSet touches, UIEvent evt) { State = UIGestureRecognizerState.Failed; }
+        public override bool CanBePreventedByGestureRecognizer(UIGestureRecognizer preventing) => false;
+        public override bool CanPreventGestureRecognizer(UIGestureRecognizer prevented) => false;
+    }
+
+    /// <summary>Номер вкладки под пальцем: по реальным кнопкам панели (слева направо), иначе поровну по ширине.</summary>
+    static int TabIndexAt(UITabBar bar, CoreGraphics.CGPoint pt)
+    {
+        var rects = new List<CoreGraphics.CGRect>();
+        void Walk(UIView v, int d)
+        {
+            if (d > 4) return;
+            foreach (var c in v.Subviews)
+            {
+                var n = c.GetType().Name;
+                if (c is UIControl && (n.Contains("TabBarButton") || n.Contains("TabButton"))) rects.Add(bar.ConvertRectFromView(c.Bounds, c));
+                else Walk(c, d + 1);
+            }
+        }
+        Walk(bar, 0);
+        int count = bar.Items?.Length ?? 4;
+        if (rects.Count == count)
+        {
+            rects.Sort((a, b) => a.X.CompareTo(b.X));
+            for (int i = 0; i < rects.Count; i++) if (pt.X >= rects[i].Left && pt.X <= rects[i].Right) return i;
+        }
+        return (int)(pt.X / (bar.Bounds.Width / count));
+    }
+
     public static void Apply()
     {
         try
@@ -78,20 +129,7 @@ static class IosTabs
             {
                 reselect = true;
                 // повторный тап по уже выбранной вкладке «Поиск» → фокус в поле
-                var g = new UITapGestureRecognizer(r =>
-                {
-                    try
-                    {
-                        var n = Names.Length;
-                        var pt = r.LocationInView(tc.TabBar);
-                        int idx = (int)(pt.X / (tc.TabBar.Bounds.Width / n));
-                        bool was = lastSel == 2;
-                        if (idx == 2 && was) KaraokeApp.Pages.SearchPage.FocusQuery?.Invoke();
-                        NSTimer.CreateScheduledTimer(0.25, _ => lastSel = (int)tc.SelectedIndex);
-                    }
-                    catch { }
-                }) { CancelsTouchesInView = false };
-                tc.TabBar.AddGestureRecognizer(g);
+                tc.TabBar.AddGestureRecognizer(new Reselect(tc));
                 lastSel = (int)tc.SelectedIndex;
             }
         }
