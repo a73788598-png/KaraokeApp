@@ -35,35 +35,13 @@ static class KeyboardDismiss
                         void Walk(UIView v, int d)
                         {
                             if (d > 6) return;
-                            if (v is UIButton b && Math.Abs(b.Frame.Width - 44) < 1.5 && Math.Abs(b.Frame.Height - 44) < 1.5 && b.Frame.X > w.Bounds.Width / 2)
-                            { b.Hidden = true; b.Alpha = 0; b.UserInteractionEnabled = false; return; }
+                            var tn = v.GetType().Name;
+                            if (v is UIButton || tn.Contains("Button") || tn.Contains("Dismiss"))
+                            { v.Hidden = true; v.Alpha = 0; v.UserInteractionEnabled = false; return; }
                             foreach (var c in v.Subviews) Walk(c, d + 1);
                         }
                         Walk(w, 0);
                     }
-        }
-        catch { }
-    }
-
-    static void Dump()
-    {
-        try
-        {
-            var sb = new System.Text.StringBuilder();
-            void Walk(UIView v, int d)
-            {
-                if (d > 7) return;
-                var f = v.Frame;
-                if (d <= 2 || f.Width <= 120 || v is UIButton || v.GetType().Name.Contains("Button") || v.GetType().Name.Contains("Dismiss") || v.GetType().Name.Contains("Glass"))
-                    sb.AppendLine(new string(' ', d * 2) + v.GetType().FullName + " " + (int)f.X + "," + (int)f.Y + " " + (int)f.Width + "x" + (int)f.Height + (v.Hidden ? " H" : ""));
-                foreach (var c in v.Subviews) Walk(c, d + 1);
-            }
-            foreach (var scene in UIApplication.SharedApplication.ConnectedScenes)
-                if (scene is UIWindowScene ws)
-                    foreach (var w in ws.Windows) { sb.AppendLine("WINDOW " + w.GetType().FullName + " lvl=" + w.WindowLevel); Walk(w, 1); }
-            var txt = sb.ToString();
-            if (txt.Length > 12000) txt = txt.Substring(0, 12000);
-            UIPasteboard.General.String = txt;
         }
         catch { }
     }
@@ -83,12 +61,12 @@ static class KeyboardDismiss
                 Delegate = new Del()
             };
             win.AddGestureRecognizer(tap);
-            // ВРЕМЕННАЯ диагностика: что за кружок «×» над клавиатурой. Дерево видов копируется в буфер обмена при показе клавиатуры.
+            // прячем все системные кнопки над клавиатурой
             Foundation.NSNotificationCenter.DefaultCenter.AddObserver(UIKeyboard.DidShowNotification, _ =>
             {
                 Foundation.NSTimer.CreateScheduledTimer(0.05, __ => HideFloater());
                 Foundation.NSTimer.CreateScheduledTimer(0.4, __ => HideFloater());
-                Foundation.NSTimer.CreateScheduledTimer(0.5, __ => Dump());
+                Foundation.NSTimer.CreateScheduledTimer(1.0, __ => HideFloater());
             });
             done = true;
         }
