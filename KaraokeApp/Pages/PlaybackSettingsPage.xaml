@@ -4,13 +4,10 @@
              x:Class="KaraokeApp.Pages.PlaybackSettingsPage"
              Shell.TabBarIsVisible="False"
              Shell.PresentationMode="ModalAnimated">
+  <Grid>
   <ScrollView>
-    <VerticalStackLayout Padding="20,8,20,40" Spacing="6">
-        <Grid ColumnDefinitions="44,*">
-            <ImageButton Source="i_chevron.png" WidthRequest="44" HeightRequest="44" Padding="10"
-                         BackgroundColor="Transparent" Clicked="OnBack" />
-            <Label Grid.Column="1" Text="Воспроизведение" FontSize="18" FontAttributes="Bold" HorizontalOptions="Center" VerticalOptions="Center" Margin="0,0,44,0" />
-        </Grid>
+    <VerticalStackLayout Padding="20,60,20,40" Spacing="6">
+
 
         <Label Text="Переходы между треками" Style="{StaticResource H1}" FontSize="22" Margin="0,16,0,6" />
 
@@ -108,4 +105,10 @@
         </Grid>
     </VerticalStackLayout>
   </ScrollView>
+  <Grid VerticalOptions="Start" Margin="20,8,20,0" ColumnDefinitions="44,*">
+            <ImageButton Source="i_chevron.png" WidthRequest="44" HeightRequest="44" Padding="10"
+                         BackgroundColor="Transparent" Clicked="OnBack" />
+            <Label Grid.Column="1" Text="Воспроизведение" FontSize="18" FontAttributes="Bold" HorizontalOptions="Center" VerticalOptions="Center" Margin="0,0,44,0" />
+        </Grid>
+  </Grid>
 </ContentPage>

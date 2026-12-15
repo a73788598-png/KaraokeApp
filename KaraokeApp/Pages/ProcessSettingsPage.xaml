@@ -5,13 +5,9 @@
              x:Class="KaraokeApp.Pages.ProcessSettingsPage"
              Title="Нейросети и обработка" Shell.PresentationMode="ModalAnimated" Shell.TabBarIsVisible="False">
   <Grid RowDefinitions="*,Auto">
-    <ScrollView>
-        <VerticalStackLayout Padding="20,24,20,24" Spacing="20">
-            <Grid ColumnDefinitions="44,*">
-                <ImageButton Source="i_chevron.png" WidthRequest="44" HeightRequest="44" Padding="10"
-                             BackgroundColor="Transparent" Clicked="OnBack" />
-                <Label Grid.Column="1" Text="Нейросети" Style="{StaticResource H1}" VerticalOptions="Center" />
-            </Grid>
+    <ScrollView Grid.RowSpan="2">
+        <VerticalStackLayout Padding="20,76,20,24" Spacing="20">
+
 
             <Border x:Name="NeuralCard" BackgroundColor="{StaticResource SurfaceColor}" Stroke="#23232F" StrokeThickness="1" Padding="16">
                 <Border.StrokeShape><RoundRectangle CornerRadius="18" /></Border.StrokeShape>
@@ -40,6 +36,11 @@
 
         </VerticalStackLayout>
     </ScrollView>
+    <Grid Grid.RowSpan="2" VerticalOptions="Start" Margin="20,24,20,0" ColumnDefinitions="44,*">
+                <ImageButton Source="i_chevron.png" WidthRequest="44" HeightRequest="44" Padding="10"
+                             BackgroundColor="Transparent" Clicked="OnBack" />
+                <Label Grid.Column="1" Text="Нейросети" Style="{StaticResource H1}" VerticalOptions="Center" />
+            </Grid>
     <c:MiniPlayer Grid.Row="1" Margin="20,0" />
   </Grid>
 </ContentPage>

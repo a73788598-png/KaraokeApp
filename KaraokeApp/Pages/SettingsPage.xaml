@@ -6,12 +6,9 @@
              Title="Настройки"
              Shell.TabBarIsVisible="False">
   <Grid RowDefinitions="*,Auto">
-    <ScrollView>
-        <VerticalStackLayout Padding="20,24,20,24" Spacing="20">
-            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
-                <ImageButton Source="i_chevron.png" WidthRequest="40" HeightRequest="40" Padding="8" BackgroundColor="Transparent" Clicked="OnBack" />
-                <Label Grid.Column="1" Text="Настройки" Style="{StaticResource H1}" VerticalOptions="Center" />
-            </Grid>
+    <ScrollView Grid.RowSpan="2">
+        <VerticalStackLayout Padding="20,76,20,24" Spacing="20">
+
 
             <Border Background="{StaticResource NeonBrush}" StrokeThickness="0" Padding="2">
                 <Border.StrokeShape><RoundRectangle CornerRadius="24" /></Border.StrokeShape>
@@ -132,6 +129,10 @@
             </Border>
         </VerticalStackLayout>
     </ScrollView>
+    <Grid Grid.RowSpan="2" VerticalOptions="Start" Margin="20,24,20,0" ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                <ImageButton Source="i_chevron.png" WidthRequest="40" HeightRequest="40" Padding="8" BackgroundColor="Transparent" Clicked="OnBack" />
+                <Label Grid.Column="1" Text="Настройки" Style="{StaticResource H1}" VerticalOptions="Center" />
+            </Grid>
     <c:MiniPlayer Grid.Row="1" Margin="20,0" />
   </Grid>
 </ContentPage>

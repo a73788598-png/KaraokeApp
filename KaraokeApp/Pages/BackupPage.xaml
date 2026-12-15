@@ -4,12 +4,9 @@
              x:Class="KaraokeApp.Pages.BackupPage"
              Shell.NavBarIsVisible="False">
   <Grid RowDefinitions="Auto,*">
-    <Grid Padding="8,8,8,0" ColumnDefinitions="Auto,*">
-      <ImageButton Source="i_chevron.png" WidthRequest="44" HeightRequest="44" Padding="10"
-                   BackgroundColor="Transparent" Clicked="OnBack" />
-    </Grid>
-    <ScrollView Grid.Row="1">
-      <VerticalStackLayout Padding="20,4,20,28" Spacing="16">
+
+    <ScrollView Grid.Row="0" Grid.RowSpan="2">
+      <VerticalStackLayout Padding="20,56,20,28" Spacing="16">
         <Label Text="Резервная копия" Style="{StaticResource H1}" />
         <Label FontSize="14" TextColor="{StaticResource MutedColor}" LineHeight="1.25"
                Text="Дорожки, текст, подпевки и обложки сохраняются на ваш собственный диск, в скрытую папку приложения. Это не наш сервер: файлы видите только вы. После переустановки или смены телефона подключите тот же диск, и треки вернутся. Если на диске кончится место, можно подключить ещё один — копирование продолжится на нём." />
@@ -54,5 +51,9 @@
         <Label x:Name="Status" FontSize="17" FontAttributes="Bold" TextColor="{StaticResource TextColor}" LineHeight="1.25" />
       </VerticalStackLayout>
     </ScrollView>
+    <Grid VerticalOptions="Start" Padding="8,8,8,0" ColumnDefinitions="Auto,*">
+      <ImageButton Source="i_chevron.png" WidthRequest="44" HeightRequest="44" Padding="10"
+                   BackgroundColor="Transparent" Clicked="OnBack" />
+    </Grid>
   </Grid>
 </ContentPage>

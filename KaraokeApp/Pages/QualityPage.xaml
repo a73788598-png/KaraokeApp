@@ -4,17 +4,20 @@
              x:Class="KaraokeApp.Pages.QualityPage"
              Shell.TabBarIsVisible="False"
              Shell.PresentationMode="ModalAnimated">
+  <Grid>
   <ScrollView>
-    <VerticalStackLayout Padding="20,8,20,40" Spacing="6">
-        <Grid ColumnDefinitions="44,*">
-            <ImageButton Source="i_chevron.png" WidthRequest="44" HeightRequest="44" Padding="10"
-                         BackgroundColor="Transparent" Clicked="OnBack" />
-            <Label Grid.Column="1" Text="Качество медиафайлов" FontSize="18" FontAttributes="Bold" HorizontalOptions="Center" VerticalOptions="Center" Margin="0,0,44,0" />
-        </Grid>
+    <VerticalStackLayout Padding="20,60,20,40" Spacing="6">
+
         <Label Text="Качество обработки" Style="{StaticResource H1}" FontSize="22" Margin="0,16,0,2" />
         <Label Text="ⓘ Настройка применяется к следующим трекам. Чем выше качество, тем дольше обработка (время зависит от телефона)." FontSize="13" TextColor="{StaticResource MutedColor}" Margin="0,0,0,10" />
         <VerticalStackLayout x:Name="List" Spacing="0" />
         <Label Text="Уже обработанные треки не меняются. Улучшить их звук можно в «Нейросети и обновление треков»." FontSize="13" TextColor="{StaticResource DimColor}" Margin="0,20,0,0" />
     </VerticalStackLayout>
   </ScrollView>
+  <Grid VerticalOptions="Start" Margin="20,8,20,0" ColumnDefinitions="44,*">
+            <ImageButton Source="i_chevron.png" WidthRequest="44" HeightRequest="44" Padding="10"
+                         BackgroundColor="Transparent" Clicked="OnBack" />
+            <Label Grid.Column="1" Text="Качество медиафайлов" FontSize="18" FontAttributes="Bold" HorizontalOptions="Center" VerticalOptions="Center" Margin="0,0,44,0" />
+        </Grid>
+  </Grid>
 </ContentPage>
