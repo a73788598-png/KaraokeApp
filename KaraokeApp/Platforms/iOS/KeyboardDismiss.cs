@@ -22,6 +22,29 @@ static class KeyboardDismiss
         public override bool ShouldRecognizeSimultaneously(UIGestureRecognizer gestureRecognizer, UIGestureRecognizer other) => true;
     }
 
+    /// <summary>Системный круглый стеклянный «×» над клавиатурой (iOS 26) живёт в окне клавиатуры, не в нашем: прячем его.</summary>
+    static void HideFloater()
+    {
+        try
+        {
+            foreach (var scene in UIApplication.SharedApplication.ConnectedScenes)
+                if (scene is UIWindowScene ws)
+                    foreach (var w in ws.Windows)
+                    {
+                        if (w.GetType().FullName.Contains("StickerOverlay") || w.WindowLevel < 1) continue;
+                        void Walk(UIView v, int d)
+                        {
+                            if (d > 6) return;
+                            if (v is UIButton b && Math.Abs(b.Frame.Width - 44) < 1.5 && Math.Abs(b.Frame.Height - 44) < 1.5 && b.Frame.X > w.Bounds.Width / 2)
+                            { b.Hidden = true; b.Alpha = 0; b.UserInteractionEnabled = false; return; }
+                            foreach (var c in v.Subviews) Walk(c, d + 1);
+                        }
+                        Walk(w, 0);
+                    }
+        }
+        catch { }
+    }
+
     static void Dump()
     {
         try
@@ -62,7 +85,11 @@ static class KeyboardDismiss
             win.AddGestureRecognizer(tap);
             // ВРЕМЕННАЯ диагностика: что за кружок «×» над клавиатурой. Дерево видов копируется в буфер обмена при показе клавиатуры.
             Foundation.NSNotificationCenter.DefaultCenter.AddObserver(UIKeyboard.DidShowNotification, _ =>
-                Foundation.NSTimer.CreateScheduledTimer(0.5, __ => Dump()));
+            {
+                Foundation.NSTimer.CreateScheduledTimer(0.05, __ => HideFloater());
+                Foundation.NSTimer.CreateScheduledTimer(0.4, __ => HideFloater());
+                Foundation.NSTimer.CreateScheduledTimer(0.5, __ => Dump());
+            });
             done = true;
         }
         catch { }
