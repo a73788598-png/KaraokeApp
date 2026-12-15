@@ -30,8 +30,47 @@ public static class StickerOverlay
     static double lastStep;
     static double minX, maxX, petW, petH;
 
-    const double IslandW = 126, IslandH = 37, IslandTop = 11;
-    const double PillH = 34, PillTop = 44;   // плашка висит под островом: верхняя часть спрятана за ним
+    // Размеры и положение острова берутся по модели телефона (таблица DeviceMetrics из Telegram-iOS), иначе — по safe area
+    static double IslandW = 126, IslandH = 37.33, IslandTop = 11;
+    // Плашка спрятана ЗА островом: на 3 pt меньше него с каждой стороны — на экране не видна, на скриншоте видна
+    const double Inset = 3;
+    static double PillW => IslandW - 2 * Inset;
+    static double PillH => IslandH - 2 * Inset;
+    static double PillTop => IslandTop + Inset;
+
+    [System.Runtime.InteropServices.DllImport("/usr/lib/libSystem.dylib")]
+    static extern int sysctlbyname(string name, byte[] oldp, ref nint oldlenp, IntPtr newp, nint newlen);
+
+    static string ModelId()
+    {
+        try
+        {
+            nint len = 0;
+            sysctlbyname("hw.machine", null, ref len, IntPtr.Zero, 0);
+            var buf = new byte[len];
+            sysctlbyname("hw.machine", buf, ref len, IntPtr.Zero, 0);
+            return System.Text.Encoding.ASCII.GetString(buf).TrimEnd('\0');
+        }
+        catch { return ""; }
+    }
+
+    static void DetectIsland(double safeTop)
+    {
+        switch (ModelId())
+        {
+            case "iPhone19,2": case "iPhone19,3": case "iPhone19,7":   // 18 Pro / Pro Max: остров заметно меньше
+                IslandW = 284.0 / 3.0; IslandH = 110.0 / 3.0; IslandTop = 14; return;
+            case "iPhone18,4":                                          // iPhone Air
+                IslandW = 126; IslandH = 112.0 / 3.0; IslandTop = 59.0 / 3.0; return;
+            case "iPhone17,1": case "iPhone17,2": case "iPhone18,1": case "iPhone18,2": case "iPhone18,3":   // 16 Pro / 17 Pro
+                IslandW = 126; IslandH = 112.0 / 3.0; IslandTop = 41.0 / 3.0; return;
+            case "iPhone15,2": case "iPhone15,3": case "iPhone15,4": case "iPhone15,5": case "iPhone16,1": case "iPhone16,2":
+            case "iPhone17,3": case "iPhone17,4":                       // 14 Pro … 16
+                IslandW = 126; IslandH = 112.0 / 3.0; IslandTop = 11; return;
+        }
+        // неизвестная модель: как у 16 Pro, если safe area большая, иначе как у 14 Pro
+        IslandW = 126; IslandH = 112.0 / 3.0; IslandTop = safeTop >= 60 ? 41.0 / 3.0 : 11;
+    }
     const double Scale = 1.07;
 
     static UIImage Load(string name)
@@ -47,7 +86,7 @@ public static class StickerOverlay
         catch { return null; }
     }
 
-    public static void Show(string petId)
+    public static void Show(string petId, bool withPet = true, bool notch = false, bool plain = false)
     {
         var scene = UIApplication.SharedApplication.ConnectedScenes.OfType<UIWindowScene>().FirstOrDefault();
         if (scene == null) return;
@@ -65,6 +104,14 @@ public static class StickerOverlay
         }
         window.Hidden = false;
         var root = window.RootViewController.View;
+        try
+        {
+            var kw = UIApplication.SharedApplication.ConnectedScenes.OfType<UIWindowScene>().SelectMany(sc => sc.Windows).FirstOrDefault(w => w != window && w.IsKeyWindow);
+            if (notch) { IslandW = 160; IslandH = 28; IslandTop = 0; }   // чёлка: плашка целиком под ней (у чёлки ≥209×30 pt)
+            else if (plain) { IslandW = 106; IslandH = 30; IslandTop = 19; }   // телефон без выреза: небольшая видимая плашка сразу под строкой состояния
+            else DetectIsland(kw?.SafeAreaInsets.Top ?? 0);
+        }
+        catch { }
 
         // плашка
         if (pill == null)
@@ -73,7 +120,14 @@ public static class StickerOverlay
             BuildPill(root, W);
         }
 
-        // питомец
+        // питомец (на телефонах с чёлкой и при выключенных стикерсах — только плашка)
+        if (!withPet)
+        {
+            timer?.Invalidate(); timer = null;
+            if (pet != null) pet.Hidden = true;
+            return;
+        }
+        if (pet != null) pet.Hidden = false;
         if (shownPet != petId || pet == null)
         {
             shownPet = petId;
@@ -110,7 +164,7 @@ public static class StickerOverlay
             case 2: bg = UIColor.FromRGB(255, 90, 150); fg = UIColor.White; break;      // розовая
             default: bg = UIColor.White; fg = UIColor.FromRGB(24, 24, 30); break;       // белая
         }
-        pill = new UIView(new CGRect((W - IslandW) / 2, PillTop, IslandW, PillH))
+        pill = new UIView(new CGRect((W - PillW) / 2, PillTop, PillW, PillH))
         {
             BackgroundColor = bg,
             UserInteractionEnabled = false,
@@ -118,11 +172,11 @@ public static class StickerOverlay
         pill.Layer.CornerRadius = (nfloat)(PillH / 2);
         pill.ClipsToBounds = true;
 
-        var icon = new UIImageView(new CGRect(11, PillH - 24 - 3, 22, 22)) { Image = Load("pill_icon") };
+        var icon = new UIImageView(new CGRect(8, (PillH - 20) / 2, 20, 20)) { Image = Load("pill_icon") };
         icon.Layer.CornerRadius = (nfloat)6; icon.ClipsToBounds = true;
         pill.AddSubview(icon);
 
-        var label = new UILabel(new CGRect(38, PillH - 26, IslandW - 38 - 8, 22))
+        var label = new UILabel(new CGRect(34, (PillH - 22) / 2, PillW - 34 - 6, 22))
         {
             Text = "KaraNova",
             TextColor = fg,

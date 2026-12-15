@@ -6,7 +6,7 @@
              xmlns:c="clr-namespace:KaraokeApp.Controls"
              x:Class="KaraokeApp.Pages.SearchPage"
              Title="Поиск">
-    <Grid RowDefinitions="Auto,Auto,*,Auto" Padding="20,24,20,0" RowSpacing="14">
+    <Grid RowDefinitions="Auto,Auto,*,Auto" Padding="20,24,20,0" RowSpacing="14" SafeAreaEdges="{OnPlatform iOS='Container,Container,Container,None', Android=Container}">
 
         <VerticalStackLayout Spacing="10">
             <Grid ColumnDefinitions="*,Auto">
@@ -30,8 +30,8 @@
         </Border>
 
         <!-- Главная: один прокручиваемый список (чарты), сверху — загрузка и скачанные -->
-        <ScrollView Grid.Row="2" x:Name="IdlePanel">
-            <VerticalStackLayout Spacing="14" Padding="0,0,0,12">
+        <ScrollView Grid.Row="2" Grid.RowSpan="2" x:Name="IdlePanel">
+            <VerticalStackLayout Spacing="14" Padding="{OnPlatform iOS='0,0,0,200', Android='0,0,0,12'}">
                 <Label Text="Популярные запросы" FontSize="18" FontAttributes="Bold" />
                 <FlexLayout x:Name="PopularFlex" Wrap="Wrap" JustifyContent="Start" />
                 <Grid ColumnDefinitions="*,Auto" Margin="0,10,0,0" x:Name="RecentHeader">
@@ -45,7 +45,7 @@
         </ScrollView>
 
         <!-- Результаты поиска -->
-        <Grid Grid.Row="2" x:Name="ResultsPanel" IsVisible="False">
+        <Grid Grid.Row="2" Grid.RowSpan="2" x:Name="ResultsPanel" IsVisible="False">
             <ActivityIndicator x:Name="Busy" IsRunning="False" IsVisible="False" VerticalOptions="Start" Margin="0,24,0,0" />
             <Label x:Name="HintLabel" IsVisible="False" FontSize="15" TextColor="{StaticResource MutedColor}" />
             <CollectionView x:Name="Results" SelectionMode="None">
@@ -73,9 +73,10 @@
                         </Grid>
                     </DataTemplate>
                 </CollectionView.ItemTemplate>
+                <CollectionView.Footer><BoxView HeightRequest="{OnPlatform iOS=200, Android=0}" Color="Transparent" /></CollectionView.Footer>
             </CollectionView>
         </Grid>
 
-        <c:MiniPlayer Grid.Row="3" />
+        <c:MiniPlayer Grid.Row="3" Margin="{OnPlatform iOS='0,0,0,97', Android='0'}" />
     </Grid>
 </ContentPage>

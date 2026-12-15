@@ -5,7 +5,7 @@
              xmlns:c="clr-namespace:KaraokeApp.Controls"
              x:Class="KaraokeApp.Pages.ChartsPage"
              Title="Чарты">
-  <Grid RowDefinitions="Auto,Auto,*,Auto" Padding="20,24,20,0" RowSpacing="12">
+  <Grid RowDefinitions="Auto,Auto,*,Auto" Padding="20,24,20,0" RowSpacing="12" SafeAreaEdges="{OnPlatform iOS='Container,Container,Container,None', Android=Container}">
     <Grid ColumnDefinitions="*,Auto">
       <Label Text="Чарты" Style="{StaticResource H1}" VerticalOptions="Center" />
       <c:AvatarButton Grid.Column="1" Size="42" />
@@ -20,7 +20,7 @@
       </HorizontalStackLayout>
     </ScrollView>
 
-    <RefreshView Grid.Row="2" x:Name="ChartRefresh" Refreshing="OnChartRefresh" RefreshColor="{StaticResource AccentColor}">
+    <RefreshView Grid.Row="2" Grid.RowSpan="2" x:Name="ChartRefresh" Refreshing="OnChartRefresh" RefreshColor="{StaticResource AccentColor}">
       <CollectionView x:Name="List" SelectionMode="None">
         <CollectionView.Header>
           <VerticalStackLayout Spacing="6" Padding="0,4,0,6">
@@ -55,11 +55,11 @@
           </DataTemplate>
         </CollectionView.ItemTemplate>
         <CollectionView.Footer>
-          <BoxView HeightRequest="12" Color="Transparent" />
+          <BoxView HeightRequest="{OnPlatform iOS=200, Android=12}" Color="Transparent" />
         </CollectionView.Footer>
       </CollectionView>
     </RefreshView>
 
-    <c:MiniPlayer Grid.Row="3" />
+    <c:MiniPlayer Grid.Row="3" Margin="{OnPlatform iOS='0,0,0,97', Android='0'}" />
   </Grid>
 </ContentPage>

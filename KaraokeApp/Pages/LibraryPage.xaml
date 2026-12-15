@@ -5,7 +5,7 @@
              xmlns:c="clr-namespace:KaraokeApp.Controls"
              x:Class="KaraokeApp.Pages.LibraryPage"
              Title="Медиатека">
-    <Grid RowDefinitions="Auto,*,Auto" Padding="20,24,20,0" RowSpacing="20">
+    <Grid RowDefinitions="Auto,*,Auto" Padding="20,24,20,0" RowSpacing="20" SafeAreaEdges="{OnPlatform iOS='Container,Container,Container,None', Android=Container}">
         <VerticalStackLayout Spacing="4">
             <Grid ColumnDefinitions="*,Auto">
                 <Label Text="Медиатека" Style="{StaticResource H1}" VerticalOptions="Center" />
@@ -39,8 +39,8 @@
             </Border>
         </VerticalStackLayout>
 
-        <ScrollView Grid.Row="1">
-            <VerticalStackLayout Spacing="14" Padding="0,0,0,12">
+        <ScrollView Grid.Row="1" Grid.RowSpan="2">
+            <VerticalStackLayout Spacing="14" Padding="{OnPlatform iOS='0,0,0,200', Android='0,0,0,12'}">
                 <Border Padding="16" BackgroundColor="{StaticResource SurfaceColor}" Stroke="{StaticResource CardStrokeColor}" StrokeThickness="1">
                     <Border.StrokeShape><RoundRectangle CornerRadius="20" /></Border.StrokeShape>
                     <Border.GestureRecognizers><TapGestureRecognizer Tapped="OnFavorites" /></Border.GestureRecognizers>
@@ -89,6 +89,6 @@
                 </Border>
             </VerticalStackLayout>
         </ScrollView>
-        <c:MiniPlayer Grid.Row="2" />
+        <c:MiniPlayer Grid.Row="2" Margin="{OnPlatform iOS='0,0,0,97', Android='0'}" />
     </Grid>
 </ContentPage>

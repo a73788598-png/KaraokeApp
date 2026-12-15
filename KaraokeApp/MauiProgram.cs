@@ -81,11 +81,11 @@ public static class MauiProgram
         { try { h.PlatformView.KeyboardDismissMode = UIKit.UIScrollViewKeyboardDismissMode.Interactive; } catch { } });
 
         // Поля ввода: видимая скруглённая окантовка (если поле не лежит внутри своей рамки), без панели подсказок над клавиатурой
-        static bool InFrame(Element e) { var p = e?.Parent; return p is Border; }
+        static bool InFrame(Element e) { var p = e?.Parent; return p is Border || (p is Grid && p.Parent is Border); }
         static void Outline(UIKit.UIView v)
         {
             v.BackgroundColor = UIKit.UIColor.FromRGB(28, 28, 30);
-            v.Layer.CornerRadius = 12;
+            v.Layer.CornerRadius = 10;
             v.Layer.BorderWidth = 1;
             v.Layer.BorderColor = UIKit.UIColor.FromWhiteAlpha(1f, 0.28f).CGColor;
             v.ClipsToBounds = true;
@@ -97,6 +97,9 @@ public static class MauiProgram
             if (view is Entry en && !InFrame(en))
             {
                 Outline(tf);
+                if (en.MinimumHeightRequest < 44) en.MinimumHeightRequest = 44;   // поле было слишком низким и выглядело капсулой
+                tf.RightView = new UIKit.UIView(new CoreGraphics.CGRect(0, 0, 12, 10));
+                tf.RightViewMode = UIKit.UITextFieldViewMode.Always;
                 tf.LeftView = new UIKit.UIView(new CoreGraphics.CGRect(0, 0, 12, 10));
                 tf.LeftViewMode = UIKit.UITextFieldViewMode.Always;
             }

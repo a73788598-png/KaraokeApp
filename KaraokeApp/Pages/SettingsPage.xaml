@@ -32,13 +32,13 @@
 
             <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
                 <Button Text="Воспроизведение"
-                        ImageSource="icon_playback.png" ContentLayout="Left,8"
+                        ImageSource="icon_playback.png" ContentLayout="Left,6"
                         Clicked="OnPlayback"
-                        HeightRequest="60" FontSize="15" CornerRadius="16" Padding="10,0" />
+                        HeightRequest="60" FontSize="{OnPlatform iOS=13, Android=15}" CornerRadius="16" Padding="{OnPlatform iOS='6,0', Android='10,0'}" />
                 <Button Grid.Column="1" Text="Качество медиафайлов"
-                        ImageSource="icon_quality.png" ContentLayout="Left,8"
+                        ImageSource="icon_quality.png" ContentLayout="Left,6"
                         Clicked="OnQuality"
-                        HeightRequest="60" FontSize="15" CornerRadius="16" Padding="10,0" />
+                        HeightRequest="60" FontSize="{OnPlatform iOS=12, Android=15}" CornerRadius="16" Padding="{OnPlatform iOS='6,0', Android='10,0'}" />
             </Grid>
 
             <Button Text="Стикерсы" ImageSource="i_paw.png" ContentLayout="Left,10" Clicked="OnStickers"

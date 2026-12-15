@@ -11,6 +11,7 @@ namespace KaraokeApp;
 /// </summary>
 static class IosTabs
 {
+    static bool reselect; static int lastSel;
     static readonly string[] Names = { "i_home", "i_charts", "i_search", "i_library" };
 
     static UIImage Icon(string name, double side)
@@ -58,6 +59,26 @@ static class IosTabs
                     vc.EdgesForExtendedLayout = UIRectEdge.All;
                 }
             FullSwipe.Enable(tc);
+            if (!reselect)
+            {
+                reselect = true;
+                // повторный тап по уже выбранной вкладке «Поиск» → фокус в поле
+                var g = new UITapGestureRecognizer(r =>
+                {
+                    try
+                    {
+                        var n = Names.Length;
+                        var pt = r.LocationInView(tc.TabBar);
+                        int idx = (int)(pt.X / (tc.TabBar.Bounds.Width / n));
+                        bool was = lastSel == 2;
+                        if (idx == 2 && was) KaraokeApp.Pages.SearchPage.FocusQuery?.Invoke();
+                        NSTimer.CreateScheduledTimer(0.25, _ => lastSel = (int)tc.SelectedIndex);
+                    }
+                    catch { }
+                }) { CancelsTouchesInView = false };
+                tc.TabBar.AddGestureRecognizer(g);
+                lastSel = (int)tc.SelectedIndex;
+            }
         }
         catch { }
     }

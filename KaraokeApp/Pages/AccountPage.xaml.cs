@@ -33,19 +33,16 @@ public partial class AccountPage : ContentPage
         {
             WhoLabel.Text = Profile.DisplayName;
             EmailLabel.Text = Account.Email;
-            var more = new List<string>();
-            if (SocialLogin.Has("vk")) more.Add("ВКонтакте");
-            if (SocialLogin.Has("yandex")) more.Add("Яндекс ID");
             string via = Account.LoginVia;
             string ViaName(string v) => v switch { "google" => "Google", "email" => "Почта", "vk" => "ВКонтакте", "yandex" => "Яндекс ID", _ => "" };
-            string primMail = !string.IsNullOrEmpty(Account.PrimaryEmail) ? Account.PrimaryEmail : Account.Email;
-            string primName = !string.IsNullOrEmpty(Account.PrimaryVia) ? ViaName(Account.PrimaryVia)
-                : !string.IsNullOrEmpty(via) ? ViaName(via) : "Google";
-            if (string.IsNullOrEmpty(primMail)) primMail = Profile.DisplayName;
+            string prim = !string.IsNullOrEmpty(Account.PrimaryVia) ? Account.PrimaryVia : (!string.IsNullOrEmpty(via) ? via : "google");
+            var more = new List<string>();
+            if (prim != "vk" && SocialLogin.Has("vk")) more.Add("ВКонтакте");
+            if (prim != "yandex" && SocialLogin.Has("yandex")) more.Add("Яндекс ID");
             var sb = new System.Text.StringBuilder();
             if (!string.IsNullOrEmpty(via)) sb.Append("Способ входа: " + ViaName(via) + "\n");
-            sb.Append("Основной вход: " + primName + " · " + primMail);
-            if (more.Count > 0) sb.Append("\nЗапасные: " + string.Join(", ", more));
+            sb.Append("Основной вход: " + ViaName(prim) + "\n");
+            sb.Append("Запасные: " + (more.Count > 0 ? string.Join(", ", more) : "нет"));
             MethodLabel.Text = sb.ToString();
             bool vk = SocialLogin.Has("vk"), ya = SocialLogin.Has("yandex");
             LinkVk.Text = vk ? "Отвязать ВКонтакте" : "Добавить вход через ВК";

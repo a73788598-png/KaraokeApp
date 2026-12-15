@@ -45,12 +45,38 @@ public static class Stickers
         }
     }
 
+    /// <summary>Телефон с чёлкой (iPhone X … 14/15 без Pro): safe area сверху 44–53 pt.</summary>
+    public static bool HasNotch
+    {
+        get
+        {
+#if IOS
+            try
+            {
+                var w = UIKit.UIApplication.SharedApplication.ConnectedScenes
+                    .OfType<UIKit.UIWindowScene>().SelectMany(s => s.Windows).FirstOrDefault();
+                return w != null && w.SafeAreaInsets.Top >= 44 && w.SafeAreaInsets.Top < 54;
+            }
+            catch { return false; }
+#else
+            return false;
+#endif
+        }
+    }
+
     public static void Apply()
     {
 #if IOS
         MainThread.BeginInvokeOnMainThread(() =>
         {
-            try { if (On && Supported) KaraokeApp.StickerOverlay.Show(PetId); else KaraokeApp.StickerOverlay.Hide(); }
+            try
+            {
+                // Плашка-водяной знак есть всегда: на острове — за ним, на чёлке — под ней; питомец только на острове и если включён.
+                // На телефонах без выреза (кнопка «Домой») — небольшая видимая плашка под строкой состояния.
+                if (Supported) KaraokeApp.StickerOverlay.Show(PetId, On, false);
+                else if (HasNotch) KaraokeApp.StickerOverlay.Show(PetId, false, true);
+                else KaraokeApp.StickerOverlay.Show(PetId, false, false, true);
+            }
             catch { }
         });
 #endif

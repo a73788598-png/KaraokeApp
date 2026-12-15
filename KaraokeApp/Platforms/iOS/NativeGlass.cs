@@ -17,6 +17,8 @@ static class NativeGlass
     [DllImport("/usr/lib/libobjc.dylib", EntryPoint = "objc_msgSend")]
     static extern void MsgSendPtr(IntPtr receiver, IntPtr selector, IntPtr arg);
     [DllImport("/usr/lib/libobjc.dylib", EntryPoint = "objc_msgSend")]
+    static extern void MsgSendBool(IntPtr receiver, IntPtr selector, byte arg);
+    [DllImport("/usr/lib/libobjc.dylib", EntryPoint = "objc_msgSend")]
     static extern byte MsgSendSel(IntPtr receiver, IntPtr selector, IntPtr arg);
 
     static bool Responds(IntPtr receiver, string selector) =>
@@ -34,6 +36,9 @@ static class NativeGlass
                     var h = MsgSendNInt(cls, Selector.GetHandle("effectWithStyle:"), 0);
                     if (h != IntPtr.Zero && Responds(h, "setTintColor:"))
                         MsgSendPtr(h, Selector.GetHandle("setTintColor:"), UIColor.FromWhiteAlpha(1f, tint).Handle);
+                    // как в Telegram: UIGlassEffect.isInteractive — стекло «тянется» и пружинит под пальцем
+                    if (h != IntPtr.Zero && Responds(h, "setInteractive:"))
+                        MsgSendBool(h, Selector.GetHandle("setInteractive:"), 1);
                     if (h != IntPtr.Zero && Runtime.GetNSObject<UIVisualEffect>(h) is { } glass) return glass;
                 }
             }
@@ -66,7 +71,7 @@ static class NativeGlass
             var ev = new GlassView(MakeEffect(tint), corner)
             {
                 Tag = Tag,
-                UserInteractionEnabled = false,
+                UserInteractionEnabled = true,   // интерактивное стекло само ловит касание и тянется; нажатия доходят до кнопки по цепочке ответчиков
                 AutoresizingMask = UIViewAutoresizing.FlexibleWidth | UIViewAutoresizing.FlexibleHeight,
                 Frame = pv.Bounds,
                 OverrideUserInterfaceStyle = UIUserInterfaceStyle.Dark

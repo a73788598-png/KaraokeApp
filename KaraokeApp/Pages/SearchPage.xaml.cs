@@ -7,7 +7,10 @@ public partial class SearchPage : ContentPage
 {
     CancellationTokenSource searchCts;
 
-    public SearchPage() { InitializeComponent(); }
+    /// <summary>Вызывается при повторном нажатии на вкладку «Поиск»: ставит курсор в поле и открывает клавиатуру.</summary>
+    public static Action FocusQuery;
+
+    public SearchPage() { InitializeComponent(); FocusQuery = () => MainThread.BeginInvokeOnMainThread(() => QueryEntry.Focus()); }
 
     protected override void OnAppearing()
     {

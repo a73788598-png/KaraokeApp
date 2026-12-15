@@ -3,7 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              x:Class="KaraokeApp.Controls.MiniPlayer"
              IsVisible="False">
-    <Border StyleId="glass" BackgroundColor="{OnPlatform Android=#B01A1424, iOS=#22140E22}" Stroke="{OnPlatform Android=#3A2A5C, iOS=#26FFFFFF}" StrokeThickness="1" Padding="8" Margin="0,6,0,8">
+    <Border StyleId="glass" BackgroundColor="{OnPlatform Android=#B01A1424, iOS=#99140E22}" Stroke="{OnPlatform Android=#3A2A5C, iOS=#26FFFFFF}" StrokeThickness="1" Padding="8" Margin="0,6,0,8">
         <Border.StrokeShape><RoundRectangle CornerRadius="18" /></Border.StrokeShape>
         <Border.Shadow><Shadow Brush="#8A3FFC" Radius="18" Opacity="{OnPlatform Android=0.35, iOS=0}" Offset="0,0" /></Border.Shadow>
         <Grid RowDefinitions="Auto,Auto" RowSpacing="6">
