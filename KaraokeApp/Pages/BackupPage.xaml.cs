@@ -45,8 +45,8 @@ public partial class BackupPage : ContentPage
     {
         var n = CloudBackup.NextDue();
         var last = CloudBackup.LastOk;
-        string t = n == null ? "Автоматическое копирование выключено." : "Следующая копия: " + (n.Value <= DateTime.Now ? "при ближайшем запуске" : n.Value.ToString("d MMMM, HH:mm"));
-        if (last != null) t += "\nПоследняя копия: " + last.Value.ToString("d MMMM, HH:mm");
+        string next = n == null ? "Автоматическое копирование выключено." : "Следующая копия: " + (n.Value <= DateTime.Now ? "при ближайшем запуске" : n.Value.ToString("d MMMM, HH:mm"));
+        string t = last != null ? "Последняя копия: " + last.Value.ToString("d MMMM, HH:mm") + "\n" + next : next;
         NextLabel.Text = t;
     }
 

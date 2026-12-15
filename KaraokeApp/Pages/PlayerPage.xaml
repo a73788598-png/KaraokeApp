@@ -71,7 +71,9 @@
         <Label x:Name="CountLabel" IsVisible="False" InputTransparent="True" FontSize="110" FontAttributes="Bold"
                TextColor="{StaticResource AccentColor}" HorizontalOptions="Center" VerticalOptions="Center" Opacity="0.9" />
         </Grid>
-        <Border Grid.Row="2" x:Name="BigCover" IsVisible="False" StrokeThickness="0" HorizontalOptions="Center" WidthRequest="300" HeightRequest="300" VerticalOptions="Center">
+        <!-- Обложка всегда квадрат: берём меньшую сторону свободного места -->
+        <Grid Grid.Row="2" x:Name="CoverHost" InputTransparent="True" CascadeInputTransparent="False">
+        <Border x:Name="BigCover" IsVisible="False" StrokeThickness="0" HorizontalOptions="Center" WidthRequest="300" HeightRequest="300" VerticalOptions="Center">
             <Border.StrokeShape><RoundRectangle CornerRadius="28" /></Border.StrokeShape>
             <Border.Shadow><Shadow Brush="#FF2E93" Radius="34" Opacity="0.40" Offset="0,8" /></Border.Shadow>
             <Border.GestureRecognizers><TapGestureRecognizer Tapped="OnToggleView" /><PanGestureRecognizer PanUpdated="OnPagePan" /></Border.GestureRecognizers>
@@ -80,6 +82,7 @@
                 <Image x:Name="BigCoverImage" Aspect="AspectFill" />
             </Grid>
         </Border>
+        </Grid>
 
         <!-- Прогресс -->
         <VerticalStackLayout Grid.Row="3" Spacing="0">

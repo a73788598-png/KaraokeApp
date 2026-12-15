@@ -31,20 +31,13 @@ public partial class PlayerPage : ContentPage
     /// <summary>Большая обложка занимает ровно столько места, сколько осталось между строкой трека и кнопками; меняет размер плавно.</summary>
     void FitCover()
     {
-        if (Width <= 0 || Height <= 0 || BigCover.Parent is not Grid g || g.Height <= 0) return;
-        double others = 0;
-        foreach (var child in g.Children)
-        {
-            if (child is not View v || !v.IsVisible || ReferenceEquals(v, QueueOverlay)) continue;
-            if (Grid.GetRow(v) == 2 || Grid.GetRowSpan(v) > 1) continue;
-            others += Math.Max(0, v.Height);
-        }
-        double avail = g.Height - 28 - 14 * 6 - others;
-        double side = Math.Max(120, Math.Min(Width - 40, avail));
+        // сторона = меньшее из ширины и высоты свободного места под обложку (ряд плеера), всегда квадрат
+        double w = CoverHost.Width - 8, h = CoverHost.Height - 8;
+        if (w <= 0 || h <= 0) return;
+        double side = Math.Max(100, Math.Min(w - 32, h - 24));
         if (Math.Abs(side - coverSide) < 1.5) return;
         double from = coverSide > 0 ? coverSide : side;
         coverSide = side;
-        BigCover.HorizontalOptions = LayoutOptions.Center;
         BigCover.AbortAnimation("fit");
         if (Math.Abs(from - side) < 1.5) { BigCover.WidthRequest = side; BigCover.HeightRequest = side; return; }
         new Animation(v => { BigCover.WidthRequest = v; BigCover.HeightRequest = v; }, from, side, Easing.CubicOut)
@@ -56,7 +49,7 @@ public partial class PlayerPage : ContentPage
         InitializeComponent();
         MixerBox.IsVisible = Preferences.Get("mixer_open", true);
         SizeChanged += (_, _) => FitCover();
-        MixerBox.SizeChanged += (_, _) => FitCover();
+        CoverHost.SizeChanged += (_, _) => FitCover();
         ApplyView();
         Lyrics.GetPos = () => player?.Position ?? 0;
         Lyrics.IsPlaying = () => player?.IsPlaying ?? false;
