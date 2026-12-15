@@ -20,6 +20,14 @@ public partial class SettingsPage : ContentPage
         BackupStatus.Text = CloudBackup.HasStores ? "Треки копируются на ваши диски: " + CloudBackup.Stores.Count + " шт. Файлы лежат только у вас, не на нашем сервере." : "Сохраняйте треки на свой Google Диск, чтобы не потерять их при смене телефона.";
         NotifySwitch.IsToggled = Preferences.Get("notify_on", true);
         BarSwitch.IsToggled = Preferences.Get("tint_bar", false);
+#if IOS
+        if (!UIKit.UIDevice.CurrentDevice.CheckSystemVersion(26, 0))
+        {
+            BarSwitch.IsToggled = false;
+            BarSwitch.IsEnabled = false;
+            BarNote.Text = "Функция недоступна на вашей версии iOS. Обновитесь до iOS 26–27 или новее.";
+        }
+#endif
         ShowStorage();
         Refresh();
         ShowMig();

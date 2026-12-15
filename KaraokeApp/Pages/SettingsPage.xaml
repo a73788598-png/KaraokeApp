@@ -99,7 +99,7 @@
                         <Label Text="Тонированная (тёмная) панель" FontSize="14" VerticalOptions="Center" />
                         <Switch x:Name="BarSwitch" Grid.Column="1" Toggled="OnBarToggled" OnColor="{StaticResource AccentColor}" />
                     </Grid>
-                    <Label Text="Выключено — стандартная светлая стеклянная панель iOS." FontSize="12" TextColor="{StaticResource MutedColor}" />
+                    <Label x:Name="BarNote" Text="Выключено — стандартная светлая стеклянная панель iOS. Работает только на iOS 26 и новее." FontSize="12" TextColor="{StaticResource MutedColor}" />
                 </VerticalStackLayout>
             </Border>
 
