@@ -117,7 +117,12 @@
         </Border>
 
         <!-- Скачанные треки -->
-        <Label x:Name="MyTitle" Text="Мои треки" FontSize="21" FontAttributes="Bold" Margin="0,6,0,0" IsVisible="False" />
+        <Grid x:Name="MyTitle" ColumnDefinitions="*,Auto" Margin="0,6,0,0" IsVisible="False">
+          <Label Text="Мои треки" FontSize="21" FontAttributes="Bold" VerticalOptions="Center" />
+          <Label Grid.Column="1" Text="Все ›" FontSize="15" FontAttributes="Bold" TextColor="{StaticResource AccentColor}" VerticalOptions="Center">
+            <Label.GestureRecognizers><TapGestureRecognizer Tapped="OnAllMine" /></Label.GestureRecognizers>
+          </Label>
+        </Grid>
         <CollectionView x:Name="MyList" SelectionMode="None" HeightRequest="190" IsVisible="False">
           <CollectionView.ItemsLayout>
             <LinearItemsLayout Orientation="Horizontal" ItemSpacing="12" />

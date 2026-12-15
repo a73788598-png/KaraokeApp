@@ -94,6 +94,8 @@ public partial class HomePage : ContentPage
         await Playback.StartQuietAsync(t, this);
     }
 
+    async void OnAllMine(object sender, TappedEventArgs e) { Haptic.Tap(); TracksPage.Favorites = false; await Shell.Current.GoToAsync("tracks"); }
+
     async void OnAllRecs(object sender, TappedEventArgs e) { Haptic.Tap(); await Shell.Current.GoToAsync("recs"); }
 
     async void OnRecTapped(object sender, TappedEventArgs e)
