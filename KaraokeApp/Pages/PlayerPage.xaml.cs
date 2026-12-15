@@ -218,6 +218,13 @@ public partial class PlayerPage : ContentPage
     {
         LyricsHost.IsVisible = !showCover;
         BigCover.IsVisible = showCover;
+        if (showCover)
+        {
+            // обложка должна быть квадратом: при каждом показе пересчитываем размер заново
+            coverSide = 0;
+            BigCover.HorizontalOptions = LayoutOptions.Center;
+            Dispatcher.Dispatch(async () => { await Task.Delay(40); FitCover(); });
+        }
         UpdateOptions();
     }
 
