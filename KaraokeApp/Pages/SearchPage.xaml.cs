@@ -155,7 +155,7 @@ public partial class SearchPage : ContentPage
         if (c.IsDownloaded)
         {
             var t = Library.Items.FirstOrDefault(x => x.Id == c.TrackId);
-            if (t != null) { AppState.Current = t; await Shell.Current.GoToAsync("player"); return; }
+            if (t != null) { await Playback.StartQuietAsync(t, this); return; }
         }
         AppState.ChartPick = c;
         AppState.ChartPickSource = null;

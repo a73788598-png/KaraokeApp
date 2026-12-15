@@ -72,6 +72,21 @@ public static class Playback
         Attach(p, t);
     }
 
+    /// <summary>Тап по треку в списке: музыка сразу играет в мини-плеере, карточка плеера не открывается.</summary>
+    public static async Task StartQuietAsync(TrackItem t, Page host)
+    {
+        try
+        {
+            AppState.Current = t;
+            if (Track?.Id == t.Id && Player != null) { if (!Player.IsPlaying) Toggle(); return; }
+            await OpenAsync(t);
+        }
+        catch (Exception ex)
+        {
+            if (host != null) await host.DisplayAlert("Не удалось открыть трек", ex.Message, "OK");
+        }
+    }
+
     // ---- Как в Spotify: после перезапуска приложения возвращаем последний трек на паузе, с той же секунды ----
     public static void SaveState()
     {

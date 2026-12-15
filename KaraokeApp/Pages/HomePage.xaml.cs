@@ -91,8 +91,7 @@ public partial class HomePage : ContentPage
     {
         if ((sender as BindableObject)?.BindingContext is not TrackItem t) return;
         Haptic.Tap();
-        AppState.Current = t;
-        await Shell.Current.GoToAsync("player");
+        await Playback.StartQuietAsync(t, this);
     }
 
     async void OnAllRecs(object sender, TappedEventArgs e) { Haptic.Tap(); await Shell.Current.GoToAsync("recs"); }

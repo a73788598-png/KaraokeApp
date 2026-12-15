@@ -26,8 +26,7 @@ public partial class TracksPage : ContentPage
         if ((sender as BindableObject)?.BindingContext is not TrackItem t || opening) return;
         opening = true;
         Haptic.Tap();
-        AppState.Current = t;
-        try { await Shell.Current.GoToAsync("player"); }
+        try { await Playback.StartQuietAsync(t, this); }
         finally { opening = false; }
     }
 }

@@ -6,6 +6,9 @@
              Shell.TabBarIsVisible="False"
              Shell.PresentationMode="ModalAnimated">
     <Grid RowDefinitions="Auto,Auto,*,Auto,Auto,Auto,Auto" Padding="20,8,20,20" RowSpacing="14">
+        <!-- пустые места: потянул вниз — плеер закрывается -->
+        <BoxView Grid.Row="0" Color="#01000000"><BoxView.GestureRecognizers><PanGestureRecognizer PanUpdated="OnPagePan" /></BoxView.GestureRecognizers></BoxView>
+        <BoxView Grid.Row="3" Grid.RowSpan="3" Color="#01000000"><BoxView.GestureRecognizers><PanGestureRecognizer PanUpdated="OnPagePan" /></BoxView.GestureRecognizers></BoxView>
 
         <!-- Верхняя панель -->
         <Grid ColumnDefinitions="44,*,44,44,44,44">
