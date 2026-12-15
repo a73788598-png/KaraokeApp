@@ -5,14 +5,10 @@
              Shell.TabBarIsVisible="False"
              Shell.PresentationMode="ModalAnimated">
     <Grid RowDefinitions="Auto,*,Auto" Padding="20,8,20,20" RowSpacing="12">
-        <Grid ColumnDefinitions="44,*,44">
-            <ImageButton Source="i_chevron.png" WidthRequest="44" HeightRequest="44" Padding="10"
-                         BackgroundColor="Transparent" Clicked="OnBack" SemanticProperties.Description="Назад" />
-            <Label Grid.Column="1" Text="ИЗМЕНИТЬ ТРЕК" Style="{StaticResource Caps}" HorizontalOptions="Center" VerticalOptions="Center" />
-        </Grid>
 
-        <ScrollView Grid.Row="1">
-            <VerticalStackLayout Spacing="18">
+
+        <ScrollView Grid.Row="0" Grid.RowSpan="2">
+            <VerticalStackLayout Spacing="18" Padding="0,56,0,0">
                 <!-- Обложка -->
                 <Border x:Name="Cover" WidthRequest="200" HeightRequest="200" StrokeThickness="0" HorizontalOptions="Center" Margin="0,8,0,0">
                     <Border.StrokeShape><RoundRectangle CornerRadius="22" /></Border.StrokeShape>
@@ -57,6 +53,11 @@
                         BackgroundColor="Transparent" TextColor="{StaticResource AccentColor}" />
             </VerticalStackLayout>
         </ScrollView>
+    <Grid VerticalOptions="Start" ColumnDefinitions="44,*,44">
+            <ImageButton Source="i_chevron.png" WidthRequest="44" HeightRequest="44" Padding="10"
+                         BackgroundColor="Transparent" Clicked="OnBack" SemanticProperties.Description="Назад" />
+            <Label Grid.Column="1" Text="ИЗМЕНИТЬ ТРЕК" Style="{StaticResource Caps}" HorizontalOptions="Center" VerticalOptions="Center" />
+        </Grid>
 
         <Button Grid.Row="2" Text="Сохранить" Clicked="OnSave" HeightRequest="52" />
     </Grid>

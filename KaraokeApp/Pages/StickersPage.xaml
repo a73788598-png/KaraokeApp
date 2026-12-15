@@ -4,12 +4,10 @@
              x:Class="KaraokeApp.Pages.StickersPage"
              Title="Стикерсы"
              Shell.TabBarIsVisible="False">
-    <ScrollView>
-        <VerticalStackLayout Padding="20,24,20,24" Spacing="18">
-            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
-                <ImageButton Source="i_chevron.png" WidthRequest="40" HeightRequest="40" Padding="8" BackgroundColor="Transparent" Clicked="OnBack" />
-                <Label Grid.Column="1" Text="Стикерсы" Style="{StaticResource H1}" VerticalOptions="Center" />
-            </Grid>
+    <Grid>
+  <ScrollView>
+        <VerticalStackLayout Padding="20,76,20,24" Spacing="18">
+
 
             <Grid ColumnDefinitions="*,Auto">
                 <Label Text="Стикерсы" FontSize="18" VerticalOptions="Center" />
@@ -22,4 +20,9 @@
             <VerticalStackLayout x:Name="List" Spacing="6" />
         </VerticalStackLayout>
     </ScrollView>
+  <Grid VerticalOptions="Start" Margin="20,24,20,0" ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                <ImageButton Source="i_chevron.png" WidthRequest="40" HeightRequest="40" Padding="8" BackgroundColor="Transparent" Clicked="OnBack" />
+                <Label Grid.Column="1" Text="Стикерсы" Style="{StaticResource H1}" VerticalOptions="Center" />
+            </Grid>
+  </Grid>
 </ContentPage>

@@ -4,13 +4,11 @@
              xmlns:m="clr-namespace:KaraokeApp.Models"
              xmlns:c="clr-namespace:KaraokeApp.Controls"
              x:Class="KaraokeApp.Pages.TracksPage">
-  <Grid RowDefinitions="Auto,*,Auto" Padding="20,24,20,0" RowSpacing="16">
-    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
-      <ImageButton Source="i_chevron.png" WidthRequest="40" HeightRequest="40" Padding="8" BackgroundColor="Transparent" Clicked="OnBack" />
-      <Label x:Name="TitleLabel" Grid.Column="1" Style="{StaticResource H1}" VerticalOptions="Center" />
-      <c:AvatarButton Grid.Column="2" Size="42" />
-    </Grid>
-    <CollectionView Grid.Row="1" x:Name="Tracks" SelectionMode="None">
+  <Grid RowDefinitions="Auto,*,Auto" Padding="20,24,20,0" RowSpacing="16" SafeAreaEdges="{OnPlatform iOS='Container,Container,Container,None', Android=Container}">
+
+    <CollectionView Grid.Row="0" Grid.RowSpan="3" x:Name="Tracks" SelectionMode="None">
+      <CollectionView.Header><BoxView HeightRequest="56" Color="Transparent" /></CollectionView.Header>
+      <CollectionView.Footer><BoxView HeightRequest="{OnPlatform iOS=200, Android=12}" Color="Transparent" /></CollectionView.Footer>
       <CollectionView.ItemsLayout>
         <GridItemsLayout Orientation="Vertical" Span="2" HorizontalItemSpacing="14" VerticalItemSpacing="18" />
       </CollectionView.ItemsLayout>
@@ -41,6 +39,11 @@
         </DataTemplate>
       </CollectionView.ItemTemplate>
     </CollectionView>
-    <c:MiniPlayer Grid.Row="2" />
+    <Grid VerticalOptions="Start" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+      <ImageButton Source="i_chevron.png" WidthRequest="40" HeightRequest="40" Padding="8" BackgroundColor="Transparent" Clicked="OnBack" />
+      <Label x:Name="TitleLabel" Grid.Column="1" Style="{StaticResource H1}" VerticalOptions="Center" />
+      <c:AvatarButton Grid.Column="2" Size="42" />
+    </Grid>
+    <c:MiniPlayer Grid.Row="2" Margin="{OnPlatform iOS='0,0,0,97', Android='0'}" />
   </Grid>
 </ContentPage>
