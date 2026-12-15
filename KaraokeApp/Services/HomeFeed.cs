@@ -38,6 +38,20 @@ public static class HomeFeed
         catch { return cached?.items; }
     }
 
+    /// <summary>Ключ для поиска одной и той же песни в разных чартах: без регистра, скобок, feat., «A, B» = «A & B».</summary>
+    static string NormKey(ChartEntry e)
+    {
+        static string Clean(string t)
+        {
+            t = (t ?? "").ToLowerInvariant().Replace('ё', 'е');
+            t = System.Text.RegularExpressions.Regex.Replace(t, @"[\(\[][^\)\]]*[\)\]]", " ");
+            t = System.Text.RegularExpressions.Regex.Replace(t, @"[^\p{L}\p{N} ]", " ");
+            return System.Text.RegularExpressions.Regex.Replace(t, @"\s+", " ").Trim();
+        }
+        var first = System.Text.RegularExpressions.Regex.Split(e.Artist ?? "", @",|&|\bfeat\.?\b|\bft\.?\b|\bx\b|\band\b|\bи\b|;", System.Text.RegularExpressions.RegexOptions.IgnoreCase)[0];
+        return Clean(e.Title) + "|" + Clean(first);
+    }
+
     static List<ChartEntry> Merge(IEnumerable<List<ChartEntry>> lists, int take)
     {
         var ls = lists.Where(l => l != null && l.Count > 0).ToList();
@@ -51,7 +65,7 @@ public static class HomeFeed
                 if (i >= l.Count) continue;
                 any = true;
                 var e = l[i];
-                if (!seen.Add(e.Key)) continue;
+                if (!seen.Add(NormKey(e))) continue;
                 res.Add(new ChartEntry
                 {
                     Title = e.Title, Artist = e.Artist, Duration = e.Duration, CoverUrl = e.CoverUrl, Trend = "same",
