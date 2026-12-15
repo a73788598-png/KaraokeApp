@@ -641,7 +641,7 @@ public partial class PlayerPage : ContentPage
         // «• • •» в начале — это точки вступления, а не текст: пока идут только они, подсказка остаётся
         int realIdx = idx;
         while (realIdx >= 0 && IsPause(lines[realIdx].Text)) realIdx--;
-        bool showNote = (track?.Mode == "neural" || HasTextBacking) && BackSlider.Value > 0 && realIdx < 0 && pos < 20;
+        bool showNote = (track?.Mode == "neural" || HasTextBacking) && BackSlider.Value > 0 && realIdx < 0;
         if (BackNote.IsVisible != showNote) BackNote.IsVisible = showNote;
     }
 
