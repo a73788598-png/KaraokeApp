@@ -19,7 +19,7 @@ public partial class SettingsPage : ContentPage
         ProfileSub.Text = Account.IsSignedIn ? Account.Email + " · управление аккаунтом" : "Треки не потеряются, а чарты станут общими";
         BackupStatus.Text = CloudBackup.HasStores ? "Треки копируются на ваши диски: " + CloudBackup.Stores.Count + " шт. Файлы лежат только у вас, не на нашем сервере." : "Сохраняйте треки на свой Google Диск, чтобы не потерять их при смене телефона.";
         NotifySwitch.IsToggled = Preferences.Get("notify_on", true);
-        BarSwitch.IsToggled = Preferences.Get("tint_bar", true);
+        BarSwitch.IsToggled = Preferences.Get("tint_bar", false);
         ShowStorage();
         Refresh();
         ShowMig();

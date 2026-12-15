@@ -37,7 +37,7 @@ static class IosTabs
         {
             var tc = FindTabController();
             if (tc == null) return;
-            bool tint = Microsoft.Maui.Storage.Preferences.Get("tint_bar", true);
+            bool tint = Microsoft.Maui.Storage.Preferences.Get("tint_bar", false);
             tc.TabBar.OverrideUserInterfaceStyle = tint ? UIUserInterfaceStyle.Dark : UIUserInterfaceStyle.Unspecified;
         }
         catch { }
