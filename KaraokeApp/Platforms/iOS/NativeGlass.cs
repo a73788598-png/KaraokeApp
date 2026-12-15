@@ -37,8 +37,9 @@ static class NativeGlass
                     if (h != IntPtr.Zero && Responds(h, "setTintColor:"))
                         MsgSendPtr(h, Selector.GetHandle("setTintColor:"), UIColor.FromWhiteAlpha(1f, tint).Handle);
                     // как в Telegram: UIGlassEffect.isInteractive — стекло «тянется» и пружинит под пальцем
+                    // отключено: интерактивное стекло перехватывало касание, и кнопка «назад» не нажималась
                     if (h != IntPtr.Zero && Responds(h, "setInteractive:"))
-                        MsgSendBool(h, Selector.GetHandle("setInteractive:"), 1);
+                        MsgSendBool(h, Selector.GetHandle("setInteractive:"), 0);
                     if (h != IntPtr.Zero && Runtime.GetNSObject<UIVisualEffect>(h) is { } glass) return glass;
                 }
             }
@@ -71,7 +72,7 @@ static class NativeGlass
             var ev = new GlassView(MakeEffect(tint), corner)
             {
                 Tag = Tag,
-                UserInteractionEnabled = true,   // интерактивное стекло само ловит касание и тянется; нажатия доходят до кнопки по цепочке ответчиков
+                UserInteractionEnabled = false,  // интерактивное стекло само ловит касание и тянется; нажатия доходят до кнопки по цепочке ответчиков
                 AutoresizingMask = UIViewAutoresizing.FlexibleWidth | UIViewAutoresizing.FlexibleHeight,
                 Frame = pv.Bounds,
                 OverrideUserInterfaceStyle = UIUserInterfaceStyle.Dark
