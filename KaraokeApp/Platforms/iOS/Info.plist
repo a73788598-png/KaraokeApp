@@ -32,6 +32,8 @@
 	<array>
 		<string>com.karaoke.app.job.make</string>
 		<string>com.karaoke.app.job.upgrade</string>
+		<string>com.karaoke.app.2QP6FG9773.job.make</string>
+		<string>com.karaoke.app.2QP6FG9773.job.upgrade</string>
 	</array>
 	<key>XSAppIconAssets</key>
 	<string>Assets.xcassets/appicon.appiconset</string>
