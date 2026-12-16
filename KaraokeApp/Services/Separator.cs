@@ -103,6 +103,15 @@ public static class Separator
                 }, ct);
             }
 
+            // Большие массивы звука больше не нужны — освобождаем память до следующего трека (иначе после 2–3 треков iPhone вылетает)
+            try
+            {
+                System.Runtime.GCSettings.LargeObjectHeapCompactionMode = System.Runtime.GCLargeObjectHeapCompactionMode.CompactOnce;
+                GC.Collect(2, GCCollectionMode.Forced, true, true);
+                GC.WaitForPendingFinalizers();
+            }
+            catch { }
+
             // 4. Текст песни
             string synced = job.SyncedLyrics, plain = job.PlainLyrics;
             string title = job.Title, artist = job.Artist;

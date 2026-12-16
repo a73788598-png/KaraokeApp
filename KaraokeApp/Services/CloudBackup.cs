@@ -978,6 +978,14 @@ public static class CloudBackup
     // ---------- главный цикл ----------
     public static async Task RunAsync(bool manual)
     {
+        bool ok = false;
+        if (manual) BgJob.Start("sync", "Синхронизация", "Резервная копия");
+        try { await RunCoreAsync(manual); ok = true; }
+        finally { if (manual) BgJob.End("sync", ok); }
+    }
+
+    static async Task RunCoreAsync(bool manual)
+    {
         if (!await Gate.WaitAsync(0)) { if (manual) SetStatus("Копирование уже идёт."); return; }
         runCts = new CancellationTokenSource();
         var ct = runCts.Token;

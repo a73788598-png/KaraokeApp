@@ -337,6 +337,23 @@ public static class OutputRoute
         catch { }
     }
 
+    /// <summary>Системный переключатель вывода звука Android (Output Switcher), иначе — настройки Bluetooth.</summary>
+    public static void OpenSystemPicker()
+    {
+        var ctx = Android.App.Application.Context;
+        try
+        {
+            var i = new Intent("com.android.settings.panel.action.MEDIA_OUTPUT");
+            i.PutExtra("com.android.settings.panel.extra.PACKAGE_NAME", ctx.PackageName);
+            i.AddFlags(ActivityFlags.NewTask);
+            ctx.StartActivity(i);
+        }
+        catch
+        {
+            try { var i = new Intent(Android.Provider.Settings.ActionBluetoothSettings); i.AddFlags(ActivityFlags.NewTask); ctx.StartActivity(i); } catch { }
+        }
+    }
+
     static string KindName(int t) => t switch
     {
         8 => "Bluetooth",

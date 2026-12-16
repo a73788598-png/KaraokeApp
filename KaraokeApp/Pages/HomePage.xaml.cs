@@ -16,6 +16,17 @@ public partial class HomePage : ContentPage
     protected override async void OnAppearing()
     {
         base.OnAppearing();
+        // защита от «пустой Главной» после свайпа/закрытия карточки: принудительно возвращаем видимость и пересчитываем раскладку
+        try
+        {
+            if (Content != null)
+            {
+                Content.IsVisible = true; Content.Opacity = 1; Content.TranslationX = 0; Content.TranslationY = 0;
+                Content.InvalidateMeasure();
+                Dispatcher.Dispatch(() => { try { Content?.InvalidateMeasure(); } catch { } });
+            }
+        }
+        catch { }
         _ = FillRecsAsync();
         var mine = Library.Items.ToList();
         MyList.ItemsSource = mine;

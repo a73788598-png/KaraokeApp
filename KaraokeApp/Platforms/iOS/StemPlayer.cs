@@ -42,8 +42,17 @@ public sealed class StemPlayer : IDisposable
     public void SetBackSegments(IReadOnlyList<(double s, double e)> segs)
     {
         if (segs == null || segs.Count == 0) { backStart = null; backEnd = null; return; }
-        var st = segs.Select(x => x.s).ToArray();
-        var en = segs.Select(x => x.e).ToArray();
+        // страховка: отрезки отсортированы, склеены, без «перевёрнутых» (иначе поиск по ним ломается и «минус» уезжает на полтрека)
+        var clean = segs.Where(x => x.e > x.s).OrderBy(x => x.s).ToList();
+        var mg = new List<(double s, double e)>();
+        foreach (var sg in clean)
+        {
+            if (mg.Count > 0 && sg.s <= mg[^1].e) mg[^1] = (mg[^1].s, Math.Max(mg[^1].e, sg.e));
+            else mg.Add(sg);
+        }
+        if (mg.Count == 0) { backStart = null; backEnd = null; return; }
+        var st = mg.Select(x => x.s).ToArray();
+        var en = mg.Select(x => x.e).ToArray();
         backEnd = en;
         backStart = st;
     }

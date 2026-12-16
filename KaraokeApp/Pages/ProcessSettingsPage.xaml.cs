@@ -61,18 +61,23 @@ public partial class ProcessSettingsPage : ContentPage
         DownloadButton.IsVisible = false;
         ModelProgress.IsVisible = true;
         ModelProgress.Progress = 0;
+        bool bgOk = false;
+        BgJob.Start("net", "Скачиваем нейросети", "KaraNova");
         try
         {
             await ModelManager.DownloadAsync(new Progress<double>(p =>
             {
                 ModelProgress.Progress = p;
                 ModelStatus.Text = $"Скачиваем… {(int)(p * 100)}%";
+                BgJob.Update(p, null, $"{(int)(p * 100)}%");
             }), CancellationToken.None);
+            bgOk = true;
         }
         catch (Exception ex)
         {
             await DisplayAlert("Не удалось скачать", ex.Message, "OK");
         }
+        BgJob.End("net", bgOk);
         downloading = false;
         ModelProgress.IsVisible = false;
         Refresh();

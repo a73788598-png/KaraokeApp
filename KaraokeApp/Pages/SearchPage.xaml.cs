@@ -9,13 +9,29 @@ public partial class SearchPage : ContentPage
 
     /// <summary>Вызывается при повторном нажатии на вкладку «Поиск»: ставит курсор в поле и открывает клавиатуру.</summary>
     public static Action FocusQuery;
+    static string pendingQuery;
+    /// <summary>Открыть вкладку «Поиск» и сразу искать этот запрос (меню по долгому нажатию).</summary>
+    public static async void RunQuery(string q)
+    {
+        pendingQuery = q;
+        try { await Shell.Current.GoToAsync("//search"); } catch { }
+        Instance?.ApplyPending();
+    }
+    static SearchPage Instance;
+    void ApplyPending()
+    {
+        var q = pendingQuery; pendingQuery = null;
+        if (string.IsNullOrEmpty(q)) return;
+        MainThread.BeginInvokeOnMainThread(() => { QueryEntry.Text = q; _ = SearchDebounced(q, 0); });
+    }
 
-    public SearchPage() { InitializeComponent(); FocusQuery = () => MainThread.BeginInvokeOnMainThread(() => QueryEntry.Focus()); }
+    public SearchPage() { InitializeComponent(); Instance = this; FocusQuery = () => MainThread.BeginInvokeOnMainThread(() => QueryEntry.Focus()); }
 
     protected override void OnAppearing()
     {
         base.OnAppearing();
         BuildIdle();
+        ApplyPending();
     }
 
     void BuildIdle()
@@ -83,7 +99,14 @@ public partial class SearchPage : ContentPage
         BuildIdle();
     }
 
-    void OnClear(object sender, EventArgs e) => ResetSearch();
+    void OnClear(object sender, EventArgs e)
+    {
+        // «×» только стирает текст, клавиатура остаётся — можно сразу писать заново
+        searchCts?.Cancel();
+        QueryEntry.Text = "";
+        ShowIdle();
+        QueryEntry.Focus();
+    }
 
     protected override bool OnBackButtonPressed()
     {

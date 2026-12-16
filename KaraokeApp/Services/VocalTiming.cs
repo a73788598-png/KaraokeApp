@@ -490,7 +490,15 @@ public static class VocalTiming
             state[i] = b;
             var w = words[i];
             if (b && w.VoiceStart >= 0 && !IsPause(lines[i].Text))
-                segs.Add((Math.Max(0, w.VoiceStart - 0.15), w.VoiceEnd + 0.25));
+            {
+                // интервал подпевки — только реальный отрезок самой строки: не дальше начала следующей строки и не длиннее 10 с
+                double a0 = Math.Max(0, w.VoiceStart - 0.15);
+                double e0 = w.VoiceEnd + 0.25;
+                double lineEnd = i + 1 < lines.Count ? lines[i + 1].Time + 0.3 : a0 + 8;
+                e0 = Math.Min(e0, Math.Max(lineEnd, a0 + 0.5));
+                e0 = Math.Min(e0, a0 + 10);
+                if (e0 > a0) segs.Add((a0, e0));
+            }
         }
         segs.Sort((x, y) => x.s.CompareTo(y.s));
         var merged = new List<(double s, double e)>();

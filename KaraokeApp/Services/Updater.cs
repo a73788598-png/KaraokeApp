@@ -295,6 +295,18 @@ public static class Updater
 
     public static async Task DownloadAndInstallAsync(Release r, IProgress<double> progress)
     {
+        bool ok = false;
+        BgJob.Start("update", "Обновление KaraNova", "Скачиваем");
+        try
+        {
+            await DownloadAndInstallCoreAsync(r, new Progress<double>(p => { BgJob.Update(p, null, $"{(int)(p * 100)}%"); progress?.Report(p); }));
+            ok = true;
+        }
+        finally { BgJob.End("update", ok); }
+    }
+
+    static async Task DownloadAndInstallCoreAsync(Release r, IProgress<double> progress)
+    {
         var path = Path.Combine(FileSystem.CacheDirectory, "update.apk");
         if (File.Exists(path)) File.Delete(path);
         using var http = new HttpClient { Timeout = TimeSpan.FromMinutes(20) };

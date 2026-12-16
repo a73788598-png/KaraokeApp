@@ -4,7 +4,7 @@
              x:Class="KaraokeApp.Pages.StickersPage"
              Title="Стикерсы"
              Shell.TabBarIsVisible="False">
-    <Grid>
+    <Grid SafeAreaEdges="{OnPlatform iOS='Container,Container,Container,None', Android=Container}">
   <ScrollView>
         <VerticalStackLayout Padding="20,76,20,24" Spacing="18">
 

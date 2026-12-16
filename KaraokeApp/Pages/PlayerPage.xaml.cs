@@ -245,11 +245,7 @@ public partial class PlayerPage : ContentPage
     async void OnDevices(object sender, EventArgs e)
     {
         Haptic.Press();
-        BuildDevices();
-        DevicesPanel.TranslationY = DevicesHeight;
-        DevicesDim.Opacity = 0;
-        DevicesOverlay.IsVisible = true;
-        await Task.WhenAll(DevicesPanel.TranslateTo(0, 0, 280, Easing.CubicOut), DevicesDim.FadeTo(1, 220));
+        await KaraokeApp.Controls.DeviceSheet.ShowAsync();
     }
 
     async void OnDevicesClose(object sender, EventArgs e)
@@ -641,7 +637,7 @@ public partial class PlayerPage : ContentPage
         // «• • •» в начале — это точки вступления, а не текст: пока идут только они, подсказка остаётся
         int realIdx = idx;
         while (realIdx >= 0 && IsPause(lines[realIdx].Text)) realIdx--;
-        bool showNote = realIdx < 0;   // всегда в начале трека, пока не пошёл настоящий текст
+        bool showNote = realIdx < 0 && pos < 6.0;   // в начале трека, пока не пошёл настоящий текст, но не дольше ~6 с
         if (BackNote.IsVisible != showNote) BackNote.IsVisible = showNote;
     }
 

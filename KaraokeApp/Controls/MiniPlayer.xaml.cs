@@ -7,12 +7,25 @@ namespace KaraokeApp.Controls;
 public partial class MiniPlayer : ContentView
 {
     string shownId;
+    bool hooked;
 
     public MiniPlayer()
     {
         InitializeComponent();
-        Loaded += (_, _) => { Playback.Changed += OnChanged; Refresh(); StartTimer(); };
-        Unloaded += (_, _) => { Playback.Changed -= OnChanged; timer?.Stop(); };
+        Loaded += (_, _) =>
+        {
+            Playback.Changed -= OnChanged; Playback.Changed += OnChanged;
+            Refresh(); StartTimer();
+            // при возврате на вкладку/страницу — сразу актуальное состояние (на каждой вкладке свой экземпляр)
+            try
+            {
+                Element e = Parent;
+                while (e != null && e is not Page) e = e.Parent;
+                if (e is Page pg && !hooked) { hooked = true; pg.Appearing += (_, _) => { Refresh(); UpdateProgress(); timer?.Start(); }; }
+            }
+            catch { }
+        };
+        Unloaded += (_, _) => { timer?.Stop(); };
     }
 
     IDispatcherTimer timer;
@@ -52,7 +65,7 @@ public partial class MiniPlayer : ContentView
         if (t == null) { shownId = null; return; }
         PlayButton.Source = Playback.IsPlaying ? "i_pause.png" : "i_play.png";
         SubLabel.Text = $"{t.Artist} · {Playback.ModeName}";
-        if (shownId == t.Id && TitleLabel.Text == t.Title) return;
+        if (shownId == t.Id && TitleLabel.Text == t.Title && CoverImage.Source != null) return;
         shownId = t.Id;
         TitleLabel.Text = t.Title;
         CoverLetter.Text = t.Initial;
@@ -74,16 +87,6 @@ public partial class MiniPlayer : ContentView
     async void OnDevices(object sender, EventArgs e)
     {
         Haptic.Tap();
-        try
-        {
-            var list = OutputRoute.List(Playback.Player?.RoutedId ?? 0).ToList();
-            var names = list.Select(d => (d.Active ? "✓ " : "") + d.Name).ToArray();
-            var pick = await Shell.Current.DisplayActionSheet("Устройство вывода звука", "Отмена", null, names);
-            var i = Array.IndexOf(names, pick);
-            if (i < 0) return;
-            OutputRoute.PreferredId = list[i].Id;
-            Playback.Player?.ReapplyOutput();
-        }
-        catch { }
+        await DeviceSheet.ShowAsync();
     }
 }

@@ -107,6 +107,26 @@ public static class OutputRoute
         return res;
     }
 
+    /// <summary>Системный выбор вывода звука (AirPlay / Bluetooth) — тот же, что в Пункте управления.</summary>
+    public static void OpenSystemPicker()
+    {
+        try
+        {
+            UIWindow win = null;
+            foreach (var sc in UIApplication.SharedApplication.ConnectedScenes)
+                if (sc is UIWindowScene ws) { win = ws.Windows.FirstOrDefault(w => w.IsKeyWindow) ?? ws.Windows.FirstOrDefault(); if (win != null) break; }
+            var vc = win?.RootViewController;
+            while (vc?.PresentedViewController != null) vc = vc.PresentedViewController;
+            if (vc?.View == null) { OpenBluetoothSettings(); return; }
+            var pv = new AVKit.AVRoutePickerView(new CoreGraphics.CGRect(0, 0, 2, 2)) { Alpha = 0.02f };
+            vc.View.AddSubview(pv);
+            foreach (var sub in pv.Subviews)
+                if (sub is UIButton b) b.SendActionForControlEvents(UIControlEvent.TouchUpInside);
+            NSTimer.CreateScheduledTimer(15, _ => pv.RemoveFromSuperview());
+        }
+        catch { OpenBluetoothSettings(); }
+    }
+
     public static void OpenBluetoothSettings()
     {
         try { UIApplication.SharedApplication.OpenUrl(new NSUrl(UIApplication.OpenSettingsUrlString), new UIApplicationOpenUrlOptions(), null); }

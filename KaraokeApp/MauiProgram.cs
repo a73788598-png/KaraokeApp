@@ -56,6 +56,27 @@ public static class MauiProgram
             }
             catch { }
         });
+        // Системные значки SF Symbols: Image со StyleId "sf:имя|ЦВЕТ" (шторка устройств)
+        Microsoft.Maui.Handlers.ImageHandler.Mapper.AppendToMapping("Sf", (handler, view) =>
+        {
+            try
+            {
+                var id = (view as Image)?.StyleId;
+                if (id == null || !id.StartsWith("sf:")) return;
+                var parts = id.Substring(3).Split('|');
+                var img = UIKit.UIImage.GetSystemImage(parts[0]);
+                if (img == null) return;
+                var col = UIKit.UIColor.White;
+                if (parts.Length > 1 && parts[1].Length == 6)
+                {
+                    int v = Convert.ToInt32(parts[1], 16);
+                    col = UIKit.UIColor.FromRGB((v >> 16) & 255, (v >> 8) & 255, v & 255);
+                }
+                handler.PlatformView.Image = img.ApplyTintColor(col, UIKit.UIImageRenderingMode.AlwaysOriginal);
+                handler.PlatformView.ContentMode = UIKit.UIViewContentMode.ScaleAspectFit;
+            }
+            catch { }
+        });
         Microsoft.Maui.Handlers.BorderHandler.Mapper.AppendToMapping("Glass", (handler, view) =>
         {
             try
@@ -80,7 +101,10 @@ public static class MauiProgram
 #if IOS
         // Прокрутка убирает клавиатуру
         Microsoft.Maui.Handlers.ScrollViewHandler.Mapper.AppendToMapping("KbDismiss", (h, v) =>
-        { try { h.PlatformView.KeyboardDismissMode = UIKit.UIScrollViewKeyboardDismissMode.Interactive; } catch { } });
+        { try { h.PlatformView.KeyboardDismissMode = UIKit.UIScrollViewKeyboardDismissMode.Interactive; h.PlatformView.ShowsVerticalScrollIndicator = false; h.PlatformView.ShowsHorizontalScrollIndicator = false; } catch { } });
+        // Системные полосы прокрутки убраны везде
+        Microsoft.Maui.Controls.Handlers.Items.CollectionViewHandler.Mapper.AppendToMapping("NoBar", (h, v) =>
+        { try { if (v is ItemsView iv) { iv.VerticalScrollBarVisibility = ScrollBarVisibility.Never; iv.HorizontalScrollBarVisibility = ScrollBarVisibility.Never; } } catch { } });
 
         // Поля ввода: видимая скруглённая окантовка (если поле не лежит внутри своей рамки), без панели подсказок над клавиатурой
         static bool InFrame(Element e) { var p = e?.Parent; return p is Border || (p is Grid && p.Parent is Border); }

@@ -60,8 +60,54 @@ static class NativeGlass
             double r = corner < 0 ? Math.Min(Bounds.Width, Bounds.Height) / 2 : Math.Min(corner, Math.Min(Bounds.Width, Bounds.Height) / 2);
             Layer.CornerRadius = (nfloat)r;
             Layer.CornerCurve = CoreAnimation.CACornerCurve.Continuous;
-            ClipsToBounds = true;
+            // iOS 26: стекло само скругляется по Layer.CornerRadius и тянется за границы без обрезки (как в Telegram); на старых iOS — обычная обрезка размытия
+            ClipsToBounds = !UIDevice.CurrentDevice.CheckSystemVersion(26, 0);
         }
+    }
+
+
+    /// <summary>Снимает обрезку у вида и его предков, чтобы растянутое стекло не резалось по границам (как в Telegram).</summary>
+    static void Unclip(UIView v, int levels = 8)
+    {
+        try
+        {
+            var p = v;
+            for (int i = 0; i < levels && p != null; i++, p = p.Superview)
+            {
+                if (p is UIScrollView && i > 0) { p.ClipsToBounds = true; break; }
+                p.ClipsToBounds = false;
+                if (p.Layer != null) p.Layer.MasksToBounds = false;
+            }
+        }
+        catch { }
+    }
+
+    static void UnclipLater(UIView v)
+    {
+        Unclip(v);
+        foreach (var t in new[] { 0.05, 0.4, 1.2, 3.0 })
+            Foundation.NSTimer.CreateScheduledTimer(t, _ => Unclip(v));
+    }
+
+    static UIImpactFeedbackGenerator? haptic;
+    static void LightHaptic()
+    {
+        try { haptic ??= new UIImpactFeedbackGenerator(UIImpactFeedbackStyle.Light); haptic.ImpactOccurred(0.6f); haptic.Prepare(); }
+        catch { }
+    }
+
+    /// <summary>Содержимое плашки переносим ВНУТРЬ стекла (как contentView в Telegram): тогда стекло тянется от любого места плашки, а не только от «голых» участков.</summary>
+    static void MoveContentInto(UIView pv, GlassView ev)
+    {
+        try
+        {
+            foreach (var sub in pv.Subviews)
+            {
+                if (sub == ev || sub.Tag == Tag) continue;
+                ev.ContentView.AddSubview(sub);
+            }
+        }
+        catch { }
     }
 
     sealed class PressDel : UIGestureRecognizerDelegate
@@ -105,6 +151,8 @@ static class NativeGlass
             btn.SetImage(null, UIControlState.Normal);
             MsgSendPtr(btn.Handle, Selector.GetHandle("setConfiguration:"), cfg);
             btn.BackgroundColor = UIColor.Clear;
+            btn.AddTarget((a, b) => LightHaptic(), UIControlEvent.TouchDown);
+            UnclipLater(btn);
             return true;
         }
         catch { return false; }
@@ -126,10 +174,18 @@ static class NativeGlass
                 OverrideUserInterfaceStyle = UIUserInterfaceStyle.Dark
             };
             pv.InsertSubview(ev, 0);
+            UnclipLater(pv);
+            if (interactive)
+            {
+                foreach (var t in new[] { 0.05, 0.3, 1.0, 3.0 })
+                    Foundation.NSTimer.CreateScheduledTimer(t, _ => MoveContentInto(pv, ev));
+                pv.AddGestureRecognizer(new UILongPressGestureRecognizer(r => { if (r.State == UIGestureRecognizerState.Began) LightHaptic(); })
+                { MinimumPressDuration = 0.0, CancelsTouchesInView = false, DelaysTouchesBegan = false, DelaysTouchesEnded = false, Delegate = new PressDel() });
+            }
             // «слайм» как в Telegram, но своими силами: стекло не ловит касания, а кнопка сама сообщает о нажатии
             if (pv is UIControl ctl)
             {
-                ctl.AddTarget((s, e) => Squish(ev, pv, true), UIControlEvent.TouchDown | UIControlEvent.TouchDragEnter);
+                ctl.AddTarget((s, e) => { Squish(ev, pv, true); LightHaptic(); }, UIControlEvent.TouchDown | UIControlEvent.TouchDragEnter);
                 ctl.AddTarget((s, e) => Squish(ev, pv, false), UIControlEvent.TouchUpInside | UIControlEvent.TouchUpOutside | UIControlEvent.TouchCancel | UIControlEvent.TouchDragExit);
             }
             else if (!interactive)

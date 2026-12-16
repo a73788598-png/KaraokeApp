@@ -4,7 +4,7 @@
              xmlns:c="clr-namespace:KaraokeApp.Controls"
              x:Class="KaraokeApp.Pages.ProcessSettingsPage"
              Title="Нейросети и обработка" Shell.PresentationMode="ModalAnimated" Shell.TabBarIsVisible="False">
-  <Grid RowDefinitions="*,Auto">
+  <Grid SafeAreaEdges="{OnPlatform iOS='Container,Container,Container,None', Android=Container}" RowDefinitions="*,Auto">
     <ScrollView Grid.RowSpan="2">
         <VerticalStackLayout Padding="20,76,20,24" Spacing="20">
 

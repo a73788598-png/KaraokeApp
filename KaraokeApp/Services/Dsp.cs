@@ -370,6 +370,7 @@ public static class MdxSeparator
         {
             GraphOptimizationLevel = GraphOptimizationLevel.ORT_ENABLE_ALL,
             IntraOpNumThreads = Cores,
+            InterOpNumThreads = 1,
             ExecutionMode = ExecutionMode.ORT_SEQUENTIAL
         };
         using var session = new InferenceSession(modelPath, opts);
@@ -435,6 +436,7 @@ public static class MdxSeparator
         for (int c = 0; c < chunks; c++)
         {
             ct.ThrowIfCancellationRequested();
+            if (c > 0) Thread.Sleep(CoolMs);
             long offset = (long)c * gen;
 
             // STFT: левый канал — в действительную часть, правый — в мнимую
@@ -539,5 +541,9 @@ public static class MdxSeparator
 
     /// <summary>Фоновая работа (пересборка старых треков): занимаем только половину ядер, чтобы не тормозил интерфейс.</summary>
     [ThreadStatic] public static bool Background;
-    static int Cores => Background ? Math.Max(1, Environment.ProcessorCount / 2) : Math.Max(1, Environment.ProcessorCount);
+    /// <summary>Не грузим все ядра на 100 %: на iPhone это сильно греет (падает яркость и частота). Берём ~60 % ядер, в фоне — треть.</summary>
+    static int Cores => Background ? Math.Max(1, Environment.ProcessorCount / 3)
+        : Math.Max(1, (int)Math.Round(Environment.ProcessorCount * 0.6));
+    /// <summary>Короткая пауза после каждого куска — телефон успевает остыть, результат тот же.</summary>
+    static int CoolMs => Background ? 120 : 60;
 }

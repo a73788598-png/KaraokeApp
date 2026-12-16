@@ -59,7 +59,12 @@ static class IosTabs
                 {
                     var pt = t.LocationInView(tc.TabBar);
                     int idx = TabIndexAt(tc.TabBar, pt);
-                    if (idx == 2) KaraokeApp.Pages.SearchPage.FocusQuery?.Invoke();
+                    double frac = pt.X / Math.Max(1.0, tc.TabBar.Bounds.Width);
+                    if (idx == 2 || (frac >= 0.5 && frac < 0.75))
+                    {
+                        KaraokeApp.Pages.SearchPage.FocusQuery?.Invoke();
+                        Foundation.NSTimer.CreateScheduledTimer(0.25, _ => KaraokeApp.Pages.SearchPage.FocusQuery?.Invoke());
+                    }
                 }
             }
             catch { }
@@ -94,6 +99,83 @@ static class IosTabs
         return (int)(pt.X / (bar.Bounds.Width / count));
     }
 
+
+    // ---------- долгое нажатие на вкладки: родное системное контекстное меню (как в Telegram) ----------
+    sealed class TabMenuDel : UIContextMenuInteractionDelegate
+    {
+        readonly int index;
+        public TabMenuDel(int i) { index = i; }
+
+        static UIAction Act(string title, string sf, Action run) =>
+            UIAction.Create(title, UIImage.GetSystemImage(sf), null, _ => MainThread.BeginInvokeOnMainThread(() => { try { run(); } catch { } }));
+
+        static async void Go(string route) { try { await Shell.Current.GoToAsync(route); } catch { } }
+
+        public override UIContextMenuConfiguration GetConfigurationForMenu(UIContextMenuInteraction interaction, CoreGraphics.CGPoint location)
+        {
+            return UIContextMenuConfiguration.Create(null, null, _ =>
+            {
+                var items = new List<UIMenuElement>();
+                switch (index)
+                {
+                    case 0:
+                        items.Add(Act("Рекомендации", "sparkles", () => Go("recs")));
+                        items.Add(Act("Мои скачанные", "arrow.down.circle", () => { KaraokeApp.Pages.TracksPage.Favorites = false; Go("tracks"); }));
+                        break;
+                    case 1:
+                        items.Add(Act("Яндекс Музыка", "music.note.list", () => { KaraokeApp.Services.HomeFeed.Filter = KaraokeApp.Services.Charts.Yandex; Go("//charts"); }));
+                        items.Add(Act("Spotify", "music.note.list", () => { KaraokeApp.Services.HomeFeed.Filter = KaraokeApp.Services.Charts.Spotify; Go("//charts"); }));
+                        items.Add(Act("Apple Music", "music.note.list", () => { KaraokeApp.Services.HomeFeed.Filter = KaraokeApp.Services.Charts.Apple; Go("//charts"); }));
+                        break;
+                    case 2:
+                        var rec = KaraokeApp.Services.HomeFeed.Recent.Take(3).ToList();
+                        if (rec.Count == 0) items.Add(UIAction.Create("Нет недавних запросов", null, null, _ => { }));
+                        foreach (var q in rec)
+                        {
+                            var qq = q;
+                            items.Add(Act(qq, "clock.arrow.circlepath", () => KaraokeApp.Pages.SearchPage.RunQuery(qq)));
+                        }
+                        break;
+                    default:
+                        items.Add(Act("Настройки", "gearshape", () => Go("settings")));
+                        items.Add(Act("Изменить нижний бар", "dock.rectangle", () => Go("settings")));
+                        break;
+                }
+                return UIMenu.Create("", items.ToArray());
+            });
+        }
+    }
+
+    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<UIView, object> menuDone = new();
+
+    /// <summary>Вешает меню на каждую кнопку вкладки (кнопки панели пересоздаются, поэтому проверяем при каждом Apply).</summary>
+    static void AttachMenus(UITabBarController tc)
+    {
+        try
+        {
+            var btns = new List<UIView>();
+            void Walk(UIView v, int d)
+            {
+                if (d > 4) return;
+                foreach (var c in v.Subviews)
+                {
+                    var n = c.GetType().Name;
+                    if (c is UIControl && (n.Contains("TabBarButton") || n.Contains("TabButton"))) btns.Add(c);
+                    else Walk(c, d + 1);
+                }
+            }
+            Walk(tc.TabBar, 0);
+            btns.Sort((a, b) => tc.TabBar.ConvertRectFromView(a.Bounds, a).X.CompareTo(tc.TabBar.ConvertRectFromView(b.Bounds, b).X));
+            for (int i = 0; i < btns.Count && i < 4; i++)
+            {
+                if (menuDone.TryGetValue(btns[i], out _)) continue;
+                menuDone.Add(btns[i], new object());
+                btns[i].AddInteraction(new UIContextMenuInteraction(new TabMenuDel(i)));
+            }
+        }
+        catch { }
+    }
+
     public static void Apply()
     {
         try
@@ -125,6 +207,8 @@ static class IosTabs
                     vc.EdgesForExtendedLayout = UIRectEdge.All;
                 }
             FullSwipe.Enable(tc);
+            AttachMenus(tc);
+            Foundation.NSTimer.CreateScheduledTimer(0.6, _ => AttachMenus(tc));
             if (!reselect)
             {
                 reselect = true;
