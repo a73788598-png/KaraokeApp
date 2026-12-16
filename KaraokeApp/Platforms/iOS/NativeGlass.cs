@@ -67,8 +67,6 @@ static class NativeGlass
     sealed class PressDel : UIGestureRecognizerDelegate
     {
         public override bool ShouldRecognizeSimultaneously(UIGestureRecognizer a, UIGestureRecognizer b) => true;
-        public override bool ShouldRequireFailureOfGestureRecognizer(UIGestureRecognizer a, UIGestureRecognizer b) => false;
-        public override bool ShouldBeRequiredToFailByGestureRecognizer(UIGestureRecognizer a, UIGestureRecognizer b) => false;
     }
 
     /// <summary>Пружинистое «растяжение» под пальцем: маленькие кнопки растут сильнее, широкие плашки — на несколько пунктов.</summary>
