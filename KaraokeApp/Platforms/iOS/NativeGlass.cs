@@ -77,7 +77,7 @@ static class NativeGlass
             double big = Math.Max(host.Bounds.Width, host.Bounds.Height);
             float k = (float)(1.0 + Math.Min(0.14, 9.0 / Math.Max(30.0, big)));
             float kx = k, ky = 1f + (k - 1f) * 0.8f;   // чуть сильнее по горизонтали — «желе»
-            UIView.AnimateNotify(down ? 0.22 : 0.5, 0, down ? 0.8 : 0.45, down ? 0.6 : 0.8,
+            UIView.AnimateNotify(down ? 0.22 : 0.5, 0, (nfloat)(down ? 0.8 : 0.45), (nfloat)(down ? 0.6 : 0.8),
                 UIViewAnimationOptions.AllowUserInteraction | UIViewAnimationOptions.BeginFromCurrentState,
                 () => glass.Transform = down ? CoreGraphics.CGAffineTransform.MakeScale(kx, ky) : CoreGraphics.CGAffineTransform.MakeIdentity(),
                 null);
