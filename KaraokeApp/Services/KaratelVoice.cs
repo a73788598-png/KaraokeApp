@@ -129,7 +129,7 @@ public static class KaratelVoice
     }
 
     /// <summary>Офлайн-пак Карателя: скачивает голосом Gemini все фиксированные ответы (команды и частые вопросы), чтобы они звучали без интернета.</summary>
-    public static async Task<string> DownloadPackAsync(Action<int, int> progress = null)
+    public static async Task<string> DownloadPackAsync(Action<int, int, long> progress = null)
     {
         if (prefetching) return "Уже скачивается…";
         try { if (Connectivity.Current.NetworkAccess != NetworkAccess.Internet) return "Нет интернета: скачайте пак, когда он появится."; } catch { return "Нет интернета."; }
@@ -137,35 +137,49 @@ public static class KaratelVoice
         string v = Voice;
         try
         {
-            int total = PackTexts().Count(), done = 0, fail = 0, streak = 0;
             TrimCache(v);
-            foreach (var text in PackTexts())
+            var all = PackTexts().ToList();
+            int total = all.Count, done = all.Count(t => File.Exists(CachePath(v, t))), fail = 0, streak = 0;
+            long bytes = PackBytes();
+            string stopMsg = null;
+            void Report() { int d = done; long b2 = bytes; try { MainThread.BeginInvokeOnMainThread(() => progress?.Invoke(d, total, b2)); } catch { } }
+            Report();
+            var todo = new Queue<string>(all.Where(t => !File.Exists(CachePath(v, t))));
+            // 3 фразы одновременно: у Gemini генерация одной фразы ~3–6 с, по одной это 10+ минут
+            const int Parallel = 3;
+            async Task Worker()
             {
-                if (Voice != v) return "Голос сменили — запустите скачивание ещё раз.";
-                string f = CachePath(v, text);
-                if (!File.Exists(f))
+                while (stopMsg == null)
                 {
+                    string text;
+                    lock (todo) { if (todo.Count == 0) return; text = todo.Dequeue(); }
+                    if (Voice != v) { stopMsg = "Голос сменили — запустите скачивание ещё раз."; return; }
+                    string f = CachePath(v, text);
                     byte[] wav = null;
-                    for (int tries = 0; tries < 2 && wav == null; tries++)
+                    for (int tries = 0; tries < 3 && wav == null; tries++)
                     {
                         try { wav = await FetchAsync(text, v, CancellationToken.None); } catch { }
-                        if (wav == null) await Task.Delay(2500);
+                        if (wav == null) await Task.Delay(2500 * (tries + 1));   // 2,5 → 5 → 7,5 с
                     }
-                    if (wav != null && wav.Length > 100) { await File.WriteAllBytesAsync(f, wav); streak = 0; }
+                    if (wav != null && wav.Length > 100)
+                    {
+                        await File.WriteAllBytesAsync(f, wav);
+                        lock (todo) { streak = 0; done++; bytes += wav.Length; }
+                        if (bytes > MaxPackBytes) { Dbg.Log("голос", "офлайн-пак: достигнут предел размера"); stopMsg = "Достигнут предел размера пака (72 МБ). Остальное докачивать не будем."; }
+                    }
                     else
                     {
-                        fail++; streak++;
-                        // у сервера лимит озвучки (около 60 фраз в час): после трёх подряд отказов останавливаемся, докачаем позже с того же места
-                        if (streak >= 3) { Dbg.Log("голос", $"офлайн-пак: остановка по лимиту, скачано {done} из {total}"); return $"Остановился на {done} из {total}: у сервера озвучки лимит (около 60 фраз в час). Нажмите кнопку позже, и пак продолжит с того же места."; }
+                        bool stop;
+                        lock (todo) { fail++; streak++; stop = streak >= 6; }
+                        if (stop) { Dbg.Log("голос", $"офлайн-пак: остановка после серии отказов, скачано {done} из {total}"); stopMsg = $"Остановился на {done} из {total}: сервер озвучки отказывает (лимит или перегрузка Gemini). Нажмите кнопку позже — продолжит с того же места."; }
                     }
-                    if (File.Exists(f) && PackBytes() > MaxPackBytes) { Dbg.Log("голос", "офлайн-пак: достигнут предел размера"); return "Достигнут предел размера пака (72 МБ). Остальное докачивать не будем."; }
-                    await Task.Delay(1500);   // у TTS на сервере есть лимит запросов — не частим
+                    Report();
                 }
-                done++;
-                try { MainThread.BeginInvokeOnMainThread(() => progress?.Invoke(done, total)); } catch { }
             }
-            Dbg.Log("голос", $"офлайн-пак голоса {v}: {total - fail} из {total}");
-            return fail == 0 ? "Готово: пак скачан, Каратель говорит голосом " + v + " и без интернета." : $"Скачано {total - fail} из {total}. Остальное — позже (лимит или сеть).";
+            await Task.WhenAll(Enumerable.Range(0, Parallel).Select(_ => Task.Run(Worker)));
+            if (stopMsg != null) return stopMsg;
+            Dbg.Log("голос", $"офлайн-пак голоса {v}: {done} из {total}");
+            return fail == 0 || done >= total ? "Готово: пак скачан, Каратель говорит голосом " + v + " и без интернета." : $"Скачано {done} из {total}. Остальное — позже (лимит или сеть).";
         }
         catch (Exception ex) { Dbg.Log("голос", "офлайн-пак: " + ex.Message); return "Не получилось: " + ex.Message; }
         finally { prefetching = false; }
