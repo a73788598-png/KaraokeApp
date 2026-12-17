@@ -300,7 +300,7 @@ function wavFromPcm(pcm, rate) {
   const out = new Uint8Array(44 + pcm.length); out.set(new Uint8Array(h), 0); out.set(pcm, 44); return out;
 }
 function b64bytes(b) { const s = atob(b); const a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return a; }
-const TTS_HOUR = 60, TTS_DAY = 400;
+const TTS_HOUR = 240, TTS_DAY = 2000;
 async function tts(req, env) {
   if (!env.GEMINI_KEY) return jsonNC({ error: "server key is not set" }, 500);
   if (limited(req, TTS_HOUR) || limitedDay(req, TTS_DAY)) return jsonNC({ error: "limit" }, 429);
@@ -308,15 +308,15 @@ async function tts(req, env) {
   const text = String(body?.text || "").replace(/\s+/g, " ").trim().slice(0, 450);
   if (!text) return jsonNC({ error: "no text" }, 400);
   const voice = TTS_VOICES.includes(body?.voice) ? body.voice : "Kore";
-  let last = 502;
-  for (const model of ["gemini-3.8-flash-tts", "gemini-3.1-flash-tts-preview", "gemini-2.5-flash-preview-tts"]) {
+  let last = 502; const stats = [];
+  for (const model of ["gemini-3.1-flash-tts-preview", "gemini-3.8-flash-tts", "gemini-2.5-flash-preview-tts"]) {
     try {
       const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
         method: "POST",
         headers: { "content-type": "application/json", "x-goog-api-key": env.GEMINI_KEY },
         body: JSON.stringify({ contents: [{ parts: [{ text }] }], generationConfig: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } } } } }),
       });
-      last = r.status;
+      last = r.status; stats.push(model + ":" + r.status);
       if (!r.ok) continue;
       const j = await r.json();
       const part = j?.candidates?.[0]?.content?.parts?.[0]?.inlineData;
@@ -329,7 +329,7 @@ async function tts(req, env) {
       return new Response(bytes, { status: 200, headers: { "content-type": "audio/wav", "cache-control": "no-store", "x-tts-model": model } });
     } catch (e) { continue; }
   }
-  return jsonNC({ error: "tts unavailable", status: last }, 502);
+  return jsonNC({ error: "tts unavailable", status: last, models: stats }, 502);
 }
 
 // ---------- Запасной ИИ для Карателя (без ключа; если Gemini недоступен) ----------
