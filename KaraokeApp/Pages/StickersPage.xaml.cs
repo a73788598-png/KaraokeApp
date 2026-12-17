@@ -8,8 +8,8 @@ public partial class StickersPage : ContentPage
     {
         InitializeComponent();
         OnSwitch.IsToggled = Stickers.On;
-        Info.Text = "Астра, Акита, Зефир или другой персонаж ходит по Dynamic Island, пока открыто приложение.\n\nДоступно для iPhone 14 Pro и более новых моделей."
-                    + (Stickers.Supported ? "" : "\n\nНа этом устройстве острова нет, поэтому питомец не показывается.");
+        Info.Text = "Выбранный герой (Астра, Акита или Зефир) — это ещё и лицо помощника Карателя: его цвета и глазки.\n\nНа iPhone 14 Pro и новее герой ещё ходит по Dynamic Island, пока открыто приложение."
+                    + (Stickers.Supported ? "" : "\n\nНа этом устройстве острова нет, поэтому по острову герой не ходит, но выбрать его для Карателя можно.");
         Build();
     }
 

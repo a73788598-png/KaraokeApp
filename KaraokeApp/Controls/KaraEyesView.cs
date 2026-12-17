@@ -16,7 +16,8 @@ public sealed class KaraEyesView : GraphicsView, IDrawable
         ["zefir"] = (Color.FromArgb("#C9619F"), Color.FromArgb("#FFE3F1"), Color.FromArgb("#9A7BFF")),
     };
 
-    public string Theme { get; set; } = "astra";
+    /// <summary>Герой лица: по умолчанию тот, что выбран в Настройки → Стикерсы (Астра / Акита / Зефир).</summary>
+    public string Theme { get; set; } = KaraokeApp.Services.Stickers.PetId;
     public string Mood { get; set; } = "idle";
     public bool Plate { get; set; } = true;
     /// <summary>Большой шар голосового режима: третье световое пятно, дыхание по громкости.</summary>
@@ -34,9 +35,14 @@ public sealed class KaraEyesView : GraphicsView, IDrawable
         Drawable = this;
         InputTransparent = true;
         HandlerChanged += (_, _) => { if (Handler != null) Start(); else Stop(); };
+        KaraokeApp.Services.Stickers.Changed += OnPet;
+        Unloaded += (_, _) => KaraokeApp.Services.Stickers.Changed -= OnPet;
+        Loaded += (_, _) => { KaraokeApp.Services.Stickers.Changed -= OnPet; KaraokeApp.Services.Stickers.Changed += OnPet; Theme = KaraokeApp.Services.Stickers.PetId; };
     }
 
     /// <summary>Куда смотрят глазки: смещение в «клетках» макета, −8…8 по каждой оси.</summary>
+    void OnPet() { Theme = KaraokeApp.Services.Stickers.PetId; Invalidate(); }
+
     public void Look(double dx, double dy) { tx = Math.Clamp(dx, -8, 8); ty = Math.Clamp(dy, -8, 8); }
 
     static (double sx, double sy, double sy2, double ox, double oy, double happy) M(string m) => m switch
