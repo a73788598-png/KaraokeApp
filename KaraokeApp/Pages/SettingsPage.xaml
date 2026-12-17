@@ -6,7 +6,7 @@
              Title="Настройки"
              Shell.TabBarIsVisible="{OnPlatform iOS=True, Android=False}">
   <Grid SafeAreaEdges="{OnPlatform iOS='Container,Container,Container,None', Android=Container}" RowDefinitions="*,Auto">
-    <ScrollView Grid.RowSpan="2">
+    <ScrollView x:Name="Scroller" Grid.RowSpan="2">
         <VerticalStackLayout Padding="20,76,20,110" Spacing="20">
 
 

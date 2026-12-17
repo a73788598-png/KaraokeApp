@@ -6,14 +6,57 @@ public partial class SettingsPage : ContentPage
 {
     bool downloading;
 
+    static WeakReference<SettingsPage> live;
+    static bool pendingBar;
+
     public SettingsPage()
     {
         InitializeComponent();
+        live = new WeakReference<SettingsPage>(this);
+    }
+
+    /// <summary>«Изменить нижний бар» из меню долгого нажатия: открыть Настройки и подсветить карточку «Нижняя панель» (пару раз мигает).</summary>
+    public static async void OpenBarCard()
+    {
+        try
+        {
+            pendingBar = true;
+            await Shell.Current.GoToAsync("settings");
+            // если страница уже была открыта, OnAppearing мог не сработать — подсветим сами
+            await Task.Delay(500);
+            if (pendingBar && live != null && live.TryGetTarget(out var pg)) { pendingBar = false; await pg.FlashBarAsync(); }
+        }
+        catch { }
+    }
+
+    async Task FlashBarAsync()
+    {
+        try
+        {
+            await Task.Delay(250);
+            await Scroller.ScrollToAsync(BarCard, ScrollToPosition.Center, true);
+            var old = BarCard.Stroke;
+            var accent = (Color)Application.Current.Resources["AccentColor"];
+            for (int i = 0; i < 3; i++)
+            {
+                BarCard.Stroke = new SolidColorBrush(accent);
+                BarCard.StrokeThickness = 3;
+                BarCard.BackgroundColor = accent.WithAlpha(0.28f);
+                await BarCard.ScaleToAsync(1.03, 140, Easing.CubicOut);
+                BarCard.Stroke = old;
+                BarCard.StrokeThickness = 1;
+                BarCard.BackgroundColor = (Color)Application.Current.Resources["SurfaceColor"];
+                await BarCard.ScaleToAsync(1.0, 160, Easing.CubicIn);
+                await Task.Delay(120);
+            }
+        }
+        catch { }
     }
 
     protected override void OnAppearing()
     {
         base.OnAppearing();
+        if (pendingBar) { pendingBar = false; _ = FlashBarAsync(); }
         VersionLabel.Text = "Версия " + Updater.CurrentVersion;
         ProfileName.Text = Account.IsSignedIn ? Profile.DisplayName : "Войти в KaraNova";
         ProfileSub.Text = Account.IsSignedIn ? Account.Email + " · управление аккаунтом" : "Треки не потеряются, а чарты станут общими";

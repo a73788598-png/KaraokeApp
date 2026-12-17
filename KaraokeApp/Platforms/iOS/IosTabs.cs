@@ -199,7 +199,7 @@ static class IosTabs
                         break;
                     default:
                         items.Add(Act("Настройки", "gearshape", () => Go("settings")));
-                        items.Add(Act("Изменить нижний бар", "dock.rectangle", () => Go("settings")));
+                        items.Add(Act("Изменить нижний бар", "dock.rectangle", () => KaraokeApp.Pages.SettingsPage.OpenBarCard()));
                         break;
                 }
                 return UIMenu.Create("", items.ToArray());
@@ -233,7 +233,7 @@ static class IosTabs
                 break;
             default:
                 items.Add(I("Настройки", "gearshape", () => Go("settings")));
-                items.Add(I("Изменить нижний бар", "dock.rectangle", () => Go("settings")));
+                items.Add(I("Изменить нижний бар", "dock.rectangle", () => KaraokeApp.Pages.SettingsPage.OpenBarCard()));
                 items.Add(I("Debug settings", "ladybug", () => Go("debug")));
                 break;
         }
