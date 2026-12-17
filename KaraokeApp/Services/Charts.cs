@@ -24,6 +24,19 @@ public class ChartEntry : INotifyPropertyChanged
     [JsonIgnore] public bool IsDownloaded => TrackId != null;
     [JsonIgnore] public string RightText => IsDownloaded ? "Скачан" : (Duration > 0 ? CoverPalette.Time(Duration) : "");
 
+    bool isExplicitFlag;
+    /// <summary>Значок «E»: источник (Яндекс, Apple, Deezer) пометил трек как «с ненормативной лексикой».</summary>
+    public bool Explicit
+    {
+        get => isExplicitFlag;
+        set
+        {
+            if (isExplicitFlag == value) return;
+            isExplicitFlag = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Explicit)));
+        }
+    }
+
     string coverUrl;
     public string CoverUrl
     {
@@ -197,6 +210,8 @@ public static class Charts
                     : "",
                 Trend = "same"
             };
+            if (tr.TryGetProperty("contentWarning", out var cw) && cw.ValueKind == JsonValueKind.String
+                && string.Equals(cw.GetString(), "explicit", StringComparison.OrdinalIgnoreCase)) e.Explicit = true;
             if (tr.TryGetProperty("coverUri", out var cu) && cu.GetString() is string uri && uri.Length > 0)
                 e.CoverUrl = "https://" + uri.Replace("%%", "400x400");
             if (t.TryGetProperty("chart", out var ch))
@@ -230,6 +245,8 @@ public static class Charts
                 Artist = r.TryGetProperty("artistName", out var an) ? an.GetString() : "",
                 Trend = "same"
             };
+            if (r.TryGetProperty("contentAdvisoryRating", out var car) && car.ValueKind == JsonValueKind.String
+                && string.Equals(car.GetString(), "Explicit", StringComparison.OrdinalIgnoreCase)) e.Explicit = true;
             if (r.TryGetProperty("artworkUrl100", out var a) && a.GetString() is string url)
                 e.CoverUrl = url.Replace("100x100bb", "400x400bb");
             list.Add(e);
@@ -301,7 +318,10 @@ public static class CoverCache
     {
         lock (Lock)
             foreach (var e in items)
+            {
                 if (!e.HasCover && Map.TryGetValue(e.Key, out var url) && !string.IsNullOrEmpty(url)) e.CoverUrl = url;
+                if (!e.Explicit && Map.ContainsKey(e.Key + "#e")) e.Explicit = true;
+            }
     }
 
     /// <summary>Догружает недостающие обложки, верх списка — раньше.</summary>
@@ -321,9 +341,10 @@ public static class CoverCache
             catch { return; }
             try
             {
-                var url = await Find(e, ct);
-                lock (Lock) Map[e.Key] = url ?? "";
+                var (url, expl) = await Find(e, ct);
+                lock (Lock) { Map[e.Key] = url ?? ""; if (expl) Map[e.Key + "#e"] = "1"; }
                 if (url != null) MainThread.BeginInvokeOnMainThread(() => e.CoverUrl = url);
+                if (expl) MainThread.BeginInvokeOnMainThread(() => e.Explicit = true);
                 if (Interlocked.Increment(ref count) % 20 == 0) Save();
                 await Task.Delay(150, ct);
             }
@@ -334,7 +355,7 @@ public static class CoverCache
         Save();
     }
 
-    static async Task<string> Find(ChartEntry e, CancellationToken ct)
+    static async Task<(string url, bool expl)> Find(ChartEntry e, CancellationToken ct)
     {
         var artist = e.Artist.Split(',', '&')[0].Trim();
         foreach (var q in new[] { $"artist:\"{artist}\" track:\"{e.Title}\"", $"{artist} {e.Title}" })
@@ -344,9 +365,12 @@ public static class CoverCache
             if (doc.RootElement.TryGetProperty("data", out var data))
                 foreach (var r in data.EnumerateArray())
                     if (r.TryGetProperty("album", out var al) && al.TryGetProperty("cover_medium", out var c))
-                        return c.GetString();
+                    {
+                        bool expl = r.TryGetProperty("explicit_lyrics", out var ex) && ex.ValueKind == JsonValueKind.True;
+                        return (c.GetString(), expl);
+                    }
         }
-        return null;
+        return (null, false);
     }
 
     static void Save()

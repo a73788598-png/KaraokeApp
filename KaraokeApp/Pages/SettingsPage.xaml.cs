@@ -77,6 +77,14 @@ public partial class SettingsPage : ContentPage
         await DisplayAlert("Готово", "Всё удалено с телефона.", "OK");
     }
 
+    async void OnWhatsNew(object sender, EventArgs e)
+    {
+        Haptic.Tap();
+        var items = Changelog.For(Updater.CurrentVersion);
+        if (items.Length == 0) { await DisplayAlert("Что нового", "Для этой версии список пуст.", "Ок"); return; }
+        Updater.Pending = null; Updater.PendingNews = items;
+        await Shell.Current.GoToAsync("update");
+    }
     async void OnKaratel(object sender, EventArgs e) { await KaratelPage.ShowAsync(); }
     async void OnAccount(object sender, EventArgs e) { Haptic.Tap(); await Shell.Current.GoToAsync("account"); }
     async void OnBackup(object sender, EventArgs e) { Haptic.Tap(); await Shell.Current.GoToAsync("backup"); }
@@ -113,19 +121,32 @@ public partial class SettingsPage : ContentPage
         if (running) text = "⏳ Обновляется… " + Migration.Status;
         else if (split > 0) text = $"Звук можно улучшить в треках: {split} (около 8 минут на каждый)";
         else text = "✓ Все треки обновлены";
+        int expl = Library.Items.Count(x => x.IsExplicit);
+        text += $"\nЗначок «E»: {expl} из {Library.Items.Count} треков";
         if (!string.IsNullOrEmpty(Migration.LastError)) text += "\nОшибка: " + Migration.LastError;
         MigStatus.Text = text;
-        MigButton.IsVisible = split > 0 && !running;
-        MigButton.Text = $"Улучшить звук ({split})";
+        MigButton.IsVisible = !running;
+        MigButton.Text = split > 0 ? $"Обновить все треки ({split})" : "Обновить все треки";
     }
 
     void OnMigrate(object sender, EventArgs e)
     {
         Haptic.Press();
         Migration.LastError = "";
-        Migration.Start(includeSplit: true);
-        MigStatus.Text = "⏳ Обновляется…";
-        MigButton.IsVisible = false;
+        // «E» считается по тексту каждого трека: пересчитываем сразу у всех (в том числе у старых)
+        int expl = 0;
+        try { foreach (var t in Library.Items) if (ExplicitCheck.Check(string.IsNullOrWhiteSpace(t.SyncedLyrics) ? t.PlainLyrics : t.SyncedLyrics)) expl++; } catch { }
+        if (Library.Items.Any(VocalSplit.NeedsUpdate))
+        {
+            Migration.Start(includeSplit: true);
+            MigStatus.Text = $"⏳ Обновляется… Значок «E» найден в {expl} треках";
+            MigButton.IsVisible = false;
+        }
+        else
+        {
+            ShowMig();
+            MigStatus.Text += $"\n✓ Проверил все треки: «E» у {expl}";
+        }
     }
 
     void Refresh()
