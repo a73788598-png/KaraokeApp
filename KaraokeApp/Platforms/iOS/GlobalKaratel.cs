@@ -15,6 +15,51 @@ static class GlobalKaratel
     static UIView wrap;
     const double Size = 54;
     static CGPoint? saved;
+    static KaraEyesView eyes;
+    static DateTime lastTouch = DateTime.UtcNow;
+    static Foundation.NSTimer idleTimer;
+    static readonly Random rnd = new();
+
+    /// <summary>Глазки смотрят на точку экрана (finger) — вызывается при касании/перетаскивании.</summary>
+    public static void LookAt(CGPoint pt)
+    {
+        try
+        {
+            if (eyes == null || wrap == null) return;
+            lastTouch = DateTime.UtcNow;
+            double dx = (double)pt.X - (double)wrap.Center.X, dy = (double)pt.Y - (double)wrap.Center.Y;
+            double d = Math.Sqrt(dx * dx + dy * dy); if (d < 1) { eyes.Look(0, 0); return; }
+            double k = Math.Min(1, d / 80) * 8 / d;
+            eyes.Look(dx * k, dy * k);
+            if (eyes.Mood == "sleepy") eyes.Mood = "idle";
+        }
+        catch { }
+    }
+
+    static void StartIdle()
+    {
+        idleTimer ??= Foundation.NSTimer.CreateRepeatingScheduledTimer(1.9, _ =>
+        {
+            try
+            {
+                if (eyes == null || wrap == null || wrap.Hidden) return;
+                double idle = (DateTime.UtcNow - lastTouch).TotalSeconds;
+                if (idle > 15) { eyes.Mood = "sleepy"; eyes.Look(0, 3); return; }
+                if (idle > 2.6)
+                {
+                    // осматривается: аватарка, нижняя панель, центр
+                    var sv = wrap.Superview; if (sv == null) return;
+                    var targets = new[] { new CGPoint(sv.Bounds.Width - 40, 70), new CGPoint(sv.Bounds.Width / 2, sv.Bounds.Height - 40), new CGPoint(sv.Bounds.Width / 2, sv.Bounds.Height / 2), new CGPoint(40, 70) };
+                    var tp = targets[rnd.Next(targets.Length)];
+                    double dx = (double)tp.X - (double)wrap.Center.X, dy = (double)tp.Y - (double)wrap.Center.Y;
+                    double d = Math.Max(1, Math.Sqrt(dx * dx + dy * dy));
+                    eyes.Look(dx / d * 6, dy / d * 6);
+                    if (eyes.Mood == "happy" || eyes.Mood == "surprised") eyes.Mood = "idle";
+                }
+            }
+            catch { }
+        });
+    }
 
     public static void Install()
     {
@@ -24,13 +69,8 @@ static class GlobalKaratel
             var tc = IosTabs.FindTabController();
             var ctx = Application.Current?.Windows.FirstOrDefault()?.Handler?.MauiContext;
             if (tc == null || ctx == null) return;
-            var face = new Border
-            {
-                WidthRequest = Size, HeightRequest = Size, StrokeThickness = 2, Stroke = Color.FromArgb("#FF3EA5"),
-                BackgroundColor = Color.FromArgb("#14101F"), InputTransparent = true,
-                StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = new CornerRadius(Size / 2) },
-                Content = new Image { Source = "karanova_logo.png", Aspect = Aspect.AspectFill, InputTransparent = true }
-            };
+            eyes = new KaraEyesView { WidthRequest = Size, HeightRequest = Size, InputTransparent = true };
+            var face = eyes;
             var native = Microsoft.Maui.Platform.ElementExtensions.ToPlatform(face, ctx);
             var host = tc.View;
             wrap = new UIView(new CGRect(host.Bounds.Width - Size - 14, host.Bounds.Height - 105 - 70 - Size - 12, Size, Size))
@@ -39,7 +79,7 @@ static class GlobalKaratel
                 BackgroundColor = UIColor.Clear,
                 Hidden = true
             };
-            wrap.Layer.ShadowColor = UIColor.FromRGB(255, 46, 147).CGColor;
+            wrap.Layer.CornerRadius = (nfloat)(Size / 2); wrap.Layer.ShadowColor = UIColor.FromRGB(255, 46, 147).CGColor;
             wrap.Layer.ShadowOpacity = 0.45f;
             wrap.Layer.ShadowRadius = 10;
             wrap.Layer.ShadowOffset = new CGSize(0, 4);
@@ -47,7 +87,13 @@ static class GlobalKaratel
             native.UserInteractionEnabled = false;
             wrap.AddSubview(native);
 
-            var tap = new UITapGestureRecognizer(() => { _ = KaratelPage.ShowAsync(); });
+            var tap = new UITapGestureRecognizer(() =>
+            {
+                lastTouch = DateTime.UtcNow;
+                if (eyes != null) { eyes.Mood = "happy"; eyes.Look(0, 0); }
+                Foundation.NSTimer.CreateScheduledTimer(0.45, _ => { _ = KaratelPage.ShowAsync(); });
+                Foundation.NSTimer.CreateScheduledTimer(1.4, _ => { if (eyes != null) eyes.Mood = "idle"; });
+            });
             var pan = new UIPanGestureRecognizer(() => { });
             pan.AddTarget(() =>
             {
@@ -59,17 +105,23 @@ static class GlobalKaratel
                 cx = Math.Clamp(cx, h + 6, bw - h - 6);
                 cy = Math.Clamp(cy, 90, bh - 100);
                 wrap.Center = new CGPoint(cx, cy);
+                lastTouch = DateTime.UtcNow;
+                if (eyes != null && pan.State == UIGestureRecognizerState.Began) eyes.Mood = "surprised";
+                if (eyes != null) eyes.Look(Math.Clamp((double)t.X, -8, 8), Math.Clamp((double)t.Y, -8, 8));
+                if (pan.State == UIGestureRecognizerState.Cancelled || pan.State == UIGestureRecognizerState.Failed) { if (eyes != null) eyes.Mood = "idle"; }
                 if (pan.State == UIGestureRecognizerState.Ended)
                 {
                     // прилипает к ближайшему краю
                     double x = cx < bw / 2 ? h + 12 : bw - h - 12;
                     UIView.Animate(0.2, () => wrap.Center = new CGPoint(x, cy));
                     saved = new CGPoint(x, cy);
+                    if (eyes != null) { eyes.Mood = "idle"; eyes.Look(0, 0); }
                 }
             });
             wrap.AddGestureRecognizer(tap);
             wrap.AddGestureRecognizer(pan);
             host.AddSubview(wrap);
+            StartIdle();
             if (Shell.Current != null)
             {
                 Shell.Current.Navigating += (_, e) => { if (e.Source == ShellNavigationSource.Push) Hide(); };

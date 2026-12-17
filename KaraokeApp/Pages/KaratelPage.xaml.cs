@@ -208,18 +208,43 @@ public partial class KaratelPage : ContentPage
         }
     }
 
+    IDispatcherTimer levelTimer;
+
+    void OnVoiceClose(object sender, EventArgs e) { Haptic.Tap(); VoiceInput.Stop(); }
+
     async void OnMic(object sender, EventArgs e)
     {
         Haptic.Tap();
         if (VoiceInput.Listening) { VoiceInput.Stop(); return; }
         if (busy) return;
-        MicBtn.BackgroundColor = Color.FromArgb("#FF3EA5"); MicBtn.Text = "■";
-        Input.Placeholder = "Слушаю… говори";
-        string said = await VoiceInput.ListenAsync(t => Input.Text = t);
-        MicBtn.BackgroundColor = Color.FromArgb("#2A2046"); MicBtn.Text = "🎤";
-        Input.Placeholder = "Напиши Карателю…";
-        if (!string.IsNullOrWhiteSpace(said)) await SendAsync(said);
-        else { Input.Text = ""; AddBubble("Не расслышал. Нажми 🎤 и скажи ещё раз (или проверь доступ к микрофону в настройках телефона).", false); }
+        VoiceLayer.IsVisible = true;
+        VoicePhase.Text = "Слушаю…"; VoiceText.Text = "";
+        OrbFace.Mood = "listen";
+        double lv = 0;
+        levelTimer = Dispatcher.CreateTimer();
+        levelTimer.Interval = TimeSpan.FromMilliseconds(33);
+        levelTimer.Tick += (_, _) =>
+        {
+            double target = VoiceInput.Level;
+            lv += (target - lv) * (target > lv ? 0.35 : 0.15);   // вверх быстрее, вниз плавнее
+            OrbFace.Level = lv;
+        };
+        levelTimer.Start();
+        string said = await VoiceInput.ListenAsync(t => { Input.Text = t; VoiceText.Text = t; });
+        try { levelTimer.Stop(); } catch { }
+        OrbFace.Level = 0;
+        if (!string.IsNullOrWhiteSpace(said))
+        {
+            VoicePhase.Text = "Думаю…"; OrbFace.Mood = "think";
+            await Task.Delay(250);
+            VoiceLayer.IsVisible = false; OrbFace.Mood = "idle";
+            await SendAsync(said);
+        }
+        else
+        {
+            VoiceLayer.IsVisible = false; OrbFace.Mood = "idle"; Input.Text = "";
+            AddBubble("Не расслышал. Нажми 🎤 и скажи ещё раз (или проверь доступ к микрофону в настройках телефона).", false);
+        }
     }
 
     async Task CloseAsync()

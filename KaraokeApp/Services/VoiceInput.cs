@@ -7,6 +7,8 @@ namespace KaraokeApp.Services;
 public static class VoiceInput
 {
     public static bool Listening { get; private set; }
+    /// <summary>Громкость голоса 0..1 (для анимации шара в голосовом режиме).</summary>
+    public static volatile float Level;
     static CancellationTokenSource cts;
 
     /// <summary>Остановить прослушивание досрочно (результат — то, что уже распознано).</summary>
@@ -16,7 +18,7 @@ public static class VoiceInput
     public static async Task<string> ListenAsync(Action<string> partial)
     {
         if (Listening) return "";
-        Listening = true;
+        Listening = true; Level = 0;
         cts = new CancellationTokenSource();
         try
         {
@@ -57,7 +59,20 @@ public static class VoiceInput
         var engine = new AVFoundation.AVAudioEngine();
         var req = new Speech.SFSpeechAudioBufferRecognitionRequest { ShouldReportPartialResults = true };
         var input = engine.InputNode;
-        input.InstallTapOnBus(0, 1024, input.GetBusOutputFormat(0), (buf, when) => req.Append(buf));
+        input.InstallTapOnBus(0, 1024, input.GetBusOutputFormat(0), (buf, when) =>
+        {
+            req.Append(buf);
+            try
+            {
+                int n = (int)Math.Min(buf.FrameLength, 512);
+                var ch0 = System.Runtime.InteropServices.Marshal.ReadIntPtr(buf.FloatChannelData);
+                var arr = new float[n];
+                System.Runtime.InteropServices.Marshal.Copy(ch0, arr, 0, n);
+                double sum = 0; for (int i = 0; i < n; i++) sum += arr[i] * arr[i];
+                Level = (float)Math.Clamp(Math.Sqrt(sum / Math.Max(1, n)) * 6, 0, 1);
+            }
+            catch { }
+        });
         engine.Prepare();
         if (!engine.StartAndReturnError(out _)) { input.RemoveTapOnBus(0); return ""; }
 
@@ -104,7 +119,7 @@ public static class VoiceInput
         public void OnError(Android.Speech.SpeechRecognizerError error) => Done.TrySetResult("");
         public void OnEvent(int eventType, Android.OS.Bundle @params) { }
         public void OnReadyForSpeech(Android.OS.Bundle @params) { }
-        public void OnRmsChanged(float rmsdB) { }
+        public void OnRmsChanged(float rmsdB) { VoiceInput.Level = Math.Clamp((rmsdB + 2f) / 12f, 0f, 1f); }
         static string First(Android.OS.Bundle b)
         {
             var l = b?.GetStringArrayList(Android.Speech.SpeechRecognizer.ResultsRecognition);

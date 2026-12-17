@@ -1,14 +1,12 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:ctl="clr-namespace:KaraokeApp.Controls"
              x:Class="KaraokeApp.Pages.KaratelPage"
              BackgroundColor="{OnPlatform iOS=Transparent, Android=#0E0A1A}">
   <Grid RowDefinitions="Auto,*,Auto,Auto" SafeAreaEdges="All" Padding="16,8,16,8" RowSpacing="8">
     <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
-      <Border WidthRequest="40" HeightRequest="40" StrokeThickness="0" BackgroundColor="#1C1530">
-        <Border.StrokeShape><RoundRectangle CornerRadius="20" /></Border.StrokeShape>
-        <Image Source="karanova_logo.png" Aspect="AspectFill" />
-      </Border>
+      <ctl:KaraEyesView x:Name="HeadFace" WidthRequest="40" HeightRequest="40" />
       <VerticalStackLayout Grid.Column="1" VerticalOptions="Center">
         <Label Text="Каратель" FontSize="18" FontAttributes="Bold" TextColor="White" />
         <Label Text="помощник KaraNova" FontSize="12" TextColor="#9A93B5" />
@@ -31,6 +29,16 @@
       </Border>
       <Button x:Name="MicBtn" Grid.Column="1" Text="🎤" FontSize="18" TextColor="White" BackgroundColor="#2A2046" CornerRadius="23" WidthRequest="46" HeightRequest="46" Padding="0" Clicked="OnMic" />
       <Button Grid.Column="2" Text="➤" FontSize="18" TextColor="White" BackgroundColor="#FF3EA5" CornerRadius="23" WidthRequest="46" HeightRequest="46" Padding="0" Clicked="OnSend" />
+    </Grid>
+
+    <!-- Голосовой режим: большой шар с глазками, дышит по громкости голоса -->
+    <Grid x:Name="VoiceLayer" Grid.RowSpan="4" IsVisible="False" BackgroundColor="#F00B0618" Margin="-16,-8" RowDefinitions="*,Auto,Auto" Padding="0,0,0,24">
+      <VerticalStackLayout VerticalOptions="Center" HorizontalOptions="Center" Spacing="26">
+        <ctl:KaraEyesView x:Name="OrbFace" WidthRequest="220" HeightRequest="220" Orb="True" EyeScale="1.25" />
+        <Label x:Name="VoicePhase" Text="Слушаю…" TextColor="White" FontSize="18" HorizontalTextAlignment="Center" />
+        <Label x:Name="VoiceText" Text="" TextColor="#9A93B5" FontSize="14" HorizontalTextAlignment="Center" MaxLines="3" Margin="24,0" />
+      </VerticalStackLayout>
+      <Button Grid.Row="2" Text="✕" FontSize="22" TextColor="Black" BackgroundColor="White" CornerRadius="28" WidthRequest="56" HeightRequest="56" Padding="0" HorizontalOptions="Center" Clicked="OnVoiceClose" />
     </Grid>
   </Grid>
 </ContentPage>
