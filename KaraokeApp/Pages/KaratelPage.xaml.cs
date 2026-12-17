@@ -44,6 +44,7 @@ public partial class KaratelPage : ContentPage
         open = true;
         autoVoice = voice; preText = pre;
         Dbg.Log("каратель", "открываю чат" + (voice ? " (голосовой режим)" : ""));
+        var swOpen = System.Diagnostics.Stopwatch.StartNew();
         try
         {
             Haptic.Tap();
@@ -64,7 +65,8 @@ public partial class KaratelPage : ContentPage
             native.AutoresizingMask = UIKit.UIViewAutoresizing.FlexibleWidth | UIKit.UIViewAutoresizing.FlexibleHeight;
             vc.View.AddSubview(native);
             sheetVc = vc;
-            await top.PresentViewControllerAsync(vc, false);   // выезд делаем сами — плавный и одинаковый с шторкой устройства
+            await top.PresentViewControllerAsync(vc, false);
+            Dbg.Log("каратель", $"окно чата показано за {swOpen.ElapsedMilliseconds} мс");   // выезд делаем сами — плавный и одинаковый с шторкой устройства
 #else
             await Shell.Current.Navigation.PushModalAsync(page);
 #endif

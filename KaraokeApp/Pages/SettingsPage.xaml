@@ -33,8 +33,6 @@
                     HeightRequest="60" FontSize="15" CornerRadius="16" Padding="10,0" />
             <Button Text="Debug settings" Clicked="OnDebug"
                     HeightRequest="48" FontSize="13" CornerRadius="16" Padding="10,0" Opacity="0.7" />
-            <Button Text="Что нового" Clicked="OnWhatsNew"
-                    HeightRequest="60" FontSize="15" CornerRadius="16" Padding="10,0" />
 
             <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
                 <Button Text="Воспроизведение"
