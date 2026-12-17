@@ -21,7 +21,7 @@ public static class GeminiBack
     public static string Status { get => Preferences.Get("gemini_status", ""); private set => Preferences.Set("gemini_status", value ?? ""); }
 
     // первая модель, которую отдаёт API; если её нет — пробуем следующую
-    static readonly string[] ModelIds = { "gemini-3.8-flash", "gemini-3.5-flash", "gemini-2.5-flash" };
+    static readonly string[] ModelIds = { "gemini-3.8-flash", "gemini-3.5-flash", "gemini-3.5-flash-lite", "gemini-2.5-flash" };
 
     static bool running;
     public static event Action Changed;

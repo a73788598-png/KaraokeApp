@@ -83,8 +83,23 @@ public partial class KaratelPage : ContentPage
         }
     }
 
+    async void OnMic(object sender, EventArgs e)
+    {
+        Haptic.Tap();
+        if (VoiceInput.Listening) { VoiceInput.Stop(); return; }
+        if (busy) return;
+        MicBtn.BackgroundColor = Color.FromArgb("#FF3EA5"); MicBtn.Text = "■";
+        Input.Placeholder = "Слушаю… говори";
+        string said = await VoiceInput.ListenAsync(t => Input.Text = t);
+        MicBtn.BackgroundColor = Color.FromArgb("#2A2046"); MicBtn.Text = "🎤";
+        Input.Placeholder = "Напиши Карателю…";
+        if (!string.IsNullOrWhiteSpace(said)) await SendAsync(said);
+        else { Input.Text = ""; AddBubble("Не расслышал. Нажми 🎤 и скажи ещё раз (или проверь доступ к микрофону в настройках телефона).", false); }
+    }
+
     async Task CloseAsync()
     {
+        VoiceInput.Stop();
         open = false;
         try { await Navigation.PopModalAsync(); } catch { }
     }

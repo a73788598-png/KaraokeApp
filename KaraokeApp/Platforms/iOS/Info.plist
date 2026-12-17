@@ -54,6 +54,10 @@
 			</array>
 		</dict>
 	</array>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Нужно, чтобы Каратель услышал ваш голос и выполнил команду.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Нужно, чтобы превратить вашу речь в текст команды для Карателя.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Нужно, чтобы выбрать фото профиля.</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
