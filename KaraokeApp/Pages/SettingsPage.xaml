@@ -92,6 +92,11 @@
                 <Border.StrokeShape><RoundRectangle CornerRadius="18" /></Border.StrokeShape>
                 <VerticalStackLayout Spacing="8">
                     <Label Text="Подпевки через Gemini" FontSize="17" FontAttributes="Bold" />
+                    <Border BackgroundColor="#2A1F10" Stroke="#6B4E1E" StrokeThickness="1" Padding="12,10">
+                        <Border.StrokeShape><RoundRectangle CornerRadius="12" /></Border.StrokeShape>
+                        <Label FontSize="13" TextColor="#F2C879" LineHeight="1.25"
+                               Text="⚠️ Gemini (Google) может быть заблокирован или ограничен в России. Если подпевки, распознавание текста или Каратель не работают — это не ошибка приложения, а ограничение на стороне Google. Проверьте доступ или включите VPN и попробуйте снова." />
+                    </Border>
                     <Label FontSize="14" TextColor="{StaticResource MutedColor}" LineHeight="1.25"
                            Text="(Разработчик о вас позаботился: в приложение уже встроен его ключ Google AI, поэтому подпевки работают сами и ничего вводить не нужно. Если хотите, вставьте свой ключ ниже — он сохранится на телефоне и будет использоваться дальше.)&#10;&#10;Как это работает: в фоне приложение отправит Gemini дорожку голоса (без музыки) и текст, а он назовёт строки, которые поют подпевки — даже без скобок. Ключ хранится только на телефоне. Треки разбираются по очереди, после окончания откройте трек заново.&#10;&#10;Где взять ключ: откройте aistudio.google.com, войдите в Google-аккаунт, нажмите «Get API key» → «Create API key», скопируйте ключ (начинается с AIza) и вставьте сюда. Свой ключ нужен только если встроенный перестал работать или вы хотите свои лимиты." />
                     <Entry x:Name="GeminiKeyEntry" Placeholder="Ключ Gemini (AIza…)" IsPassword="True" />
