@@ -282,7 +282,7 @@ static class IosTabs
             if (menuLp != null) { try { menuBar?.RemoveGestureRecognizer(menuLp); } catch { } }
             menuDone = true;
             menuBar = tc.TabBar;
-            Dbg.Log("меню", "жест долгого нажатия привязан к панели");
+            KaraokeApp.Services.Dbg.Log("меню", "жест долгого нажатия привязан к панели");
             var lp = new UILongPressGestureRecognizer(r =>
             {
                 try
@@ -293,14 +293,14 @@ static class IosTabs
                     {
                         activeMenu?.Cancel();
                         int idx = TabIndexAt(tc.TabBar, r.LocationInView(tc.TabBar));
-                        Dbg.Log("меню", "долгое нажатие, вкладка " + idx);
+                        KaraokeApp.Services.Dbg.Log("меню", "долгое нажатие, вкладка " + idx);
                         activeMenu = TabMenu.Show(win, TabMenuDel.ButtonAt(tc.TabBar, idx), MenuItems(idx));
                     }
                     else if (r.State == UIGestureRecognizerState.Changed) activeMenu?.Move(win, r.LocationInView(win));
                     else if (r.State == UIGestureRecognizerState.Ended) { activeMenu?.Move(win, r.LocationInView(win)); activeMenu?.Release(); }
                     else if (r.State == UIGestureRecognizerState.Cancelled || r.State == UIGestureRecognizerState.Failed) activeMenu?.Cancel();
                 }
-                catch (Exception ex) { Dbg.Log("меню", "ошибка меню: " + ex.Message); }
+                catch (Exception ex) { KaraokeApp.Services.Dbg.Log("меню", "ошибка меню: " + ex.Message); }
             }) { MinimumPressDuration = 0.35, AllowableMovement = 10000, CancelsTouchesInView = true };
             menuLp = lp;
             tc.TabBar.AddGestureRecognizer(lp);
