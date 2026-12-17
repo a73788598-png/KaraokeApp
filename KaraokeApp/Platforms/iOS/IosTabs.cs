@@ -42,36 +42,19 @@ static class IosTabs
             bool tint = Microsoft.Maui.Storage.Preferences.Get("tint_bar", false);
             var style = tint ? UIUserInterfaceStyle.Dark : UIUserInterfaceStyle.Unspecified;
             tc.TabBar.OverrideUserInterfaceStyle = style;
-            void Walk(UIView v, int d)
+            // прежние костыли (затемняющий слой под капсулой и тёмная схема на каждом внутреннем виде) убраны:
+            // они давали неровные края у «таблетки» выбранной вкладки; теперь темнеет само системное стекло
+            void Clean(UIView v, int d)
             {
                 if (d > 3) return;
-                foreach (var c in v.Subviews) { try { c.OverrideUserInterfaceStyle = style; } catch { } Walk(c, d + 1); }
-            }
-            Walk(tc.TabBar, 0);
-
-            // самая большая «подложка»-капсула внутри панели
-            UIView platter = null; double best = 0;
-            foreach (var c in tc.TabBar.Subviews)
-            {
-                double area = c.Bounds.Width * c.Bounds.Height;
-                if (area > best && c.Tag != DimTag) { best = area; platter = c; }
-            }
-            platter ??= tc.TabBar;
-            // убрать прежние слои
-            foreach (var v in new[] { platter, tc.TabBar })
-                foreach (var c in v.Subviews.ToArray()) if (c.Tag == DimTag) c.RemoveFromSuperview();
-            if (tint)
-            {
-                var dim = new UIView(platter.Bounds)
+                foreach (var c in v.Subviews.ToArray())
                 {
-                    Tag = DimTag,
-                    UserInteractionEnabled = false,
-                    BackgroundColor = UIColor.FromWhiteAlpha(0f, 0.42f),
-                    AutoresizingMask = UIViewAutoresizing.FlexibleWidth | UIViewAutoresizing.FlexibleHeight,
-                };
-                dim.Layer.CornerRadius = (nfloat)(platter.Bounds.Height / 2);
-                platter.InsertSubview(dim, 0);
+                    if (c.Tag == DimTag) { c.RemoveFromSuperview(); continue; }
+                    try { c.OverrideUserInterfaceStyle = UIUserInterfaceStyle.Unspecified; } catch { }
+                    Clean(c, d + 1);
+                }
             }
+            Clean(tc.TabBar, 0);
         }
         catch { }
     }
