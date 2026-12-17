@@ -35,7 +35,17 @@ public partial class DebugPage : ContentPage
     async void OnCopy(object s, EventArgs e)
     {
         Haptic.Tap();
-        await Clipboard.Default.SetTextAsync(Body.Text ?? "");
+        // чат обрезает длинную вставку с конца — поэтому копируем шапку + ПОСЛЕДНИЕ строки (самое свежее), не больше ~4500 знаков
+        var t = Body.Text ?? "";
+        if (t.Length > 4800)
+        {
+            int cut = t.IndexOf("=====================", StringComparison.Ordinal);
+            string head = cut > 0 ? t.Substring(0, Math.Min(cut, 900)) : "";
+            string tail = t.Substring(t.Length - 4200);
+            int nl = tail.IndexOf('\n'); if (nl >= 0) tail = tail.Substring(nl + 1);
+            t = head + "\n…(старые строки опущены)…\n" + tail;
+        }
+        await Clipboard.Default.SetTextAsync(t);
         await DisplayAlert("Debug", "Скопировано. Вставь в чат разработчику.", "Ок");
     }
 
