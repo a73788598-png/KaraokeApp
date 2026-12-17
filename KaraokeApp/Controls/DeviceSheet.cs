@@ -20,7 +20,7 @@ public sealed class DeviceSheet : ContentView
     static readonly Color Accent = Color.FromArgb("#FF3EA5");
     static readonly Color Dim = Color.FromArgb("#A9A9C0");
 
-    readonly Grid root = new() { BackgroundColor = Color.FromArgb("#66000000") };
+    readonly Grid root = new() { BackgroundColor = Color.FromArgb("#66000000"), SafeAreaEdges = SafeAreaEdges.None };
     readonly Border sheet;
     readonly Grid body = new();
     readonly List<View> screens = new();
@@ -82,7 +82,8 @@ public sealed class DeviceSheet : ContentView
             BackgroundColor = DeviceInfo.Platform == DevicePlatform.iOS ? Color.FromArgb("#99140E22") : Color.FromArgb("#F01A1424"),
             Stroke = Color.FromArgb("#26FFFFFF"), StrokeThickness = 1,
             StrokeShape = new RoundRectangle { CornerRadius = new CornerRadius(30, 30, 0, 0) },
-            Padding = new Thickness(18, 10, 18, 0),
+            Padding = new Thickness(18, 10, 18, 100),   // нижняя часть шторки уходит ЗА край экрана (Margin -70), поэтому снизу нет зазора и скруглений
+            Margin = new Thickness(0, 0, 0, -70),
             Content = new Grid
             {
                 RowDefinitions = { new RowDefinition(GridLength.Auto), new RowDefinition(GridLength.Star) },
@@ -121,10 +122,10 @@ public sealed class DeviceSheet : ContentView
         if (Math.Abs(h - H) < 1 && shown) return;
         H = h;
         double sheetH = H * 0.93;
-        sheet.HeightRequest = sheetH;
+        sheet.HeightRequest = sheetH + 70;
         openFull = 0;
         openMid = sheetH - Math.Max(360, H * 0.52);
-        closed = sheetH + 20;
+        closed = sheetH + 90;
         if (!shown)
         {
             shown = true;
