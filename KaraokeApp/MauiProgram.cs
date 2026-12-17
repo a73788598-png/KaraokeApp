@@ -348,7 +348,7 @@ public static class CrashLog
 
     static void Write(Exception ex)
     {
-        try { if (ex != null) File.WriteAllText(FilePath, DateTime.Now + "\n" + ex); } catch { }
+        try { if (ex != null) { File.WriteAllText(FilePath, DateTime.Now + "\n" + ex); Services.Dbg.Log("крах", ex.ToString().Replace('\n', ' ')); } } catch { }
     }
 
     /// <summary>Текст последнего падения (и удаляет его), либо null.</summary>
