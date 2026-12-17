@@ -39,8 +39,8 @@
             </Border>
         </VerticalStackLayout>
 
-        <ScrollView Grid.Row="1" Grid.RowSpan="2">
-            <VerticalStackLayout Spacing="14" Padding="{OnPlatform iOS='0,0,0,200', Android='0,0,0,12'}">
+        <ScrollView Grid.Row="1" Grid.RowSpan="2" Margin="-20,0,-20,0">
+            <VerticalStackLayout Spacing="14" Padding="{OnPlatform iOS='20,0,20,200', Android='20,0,20,12'}">
                 <Border Padding="16" BackgroundColor="{StaticResource SurfaceColor}" Stroke="{StaticResource CardStrokeColor}" StrokeThickness="1">
                     <Border.StrokeShape><RoundRectangle CornerRadius="20" /></Border.StrokeShape>
                     <Border.GestureRecognizers><TapGestureRecognizer Tapped="OnFavorites" /></Border.GestureRecognizers>

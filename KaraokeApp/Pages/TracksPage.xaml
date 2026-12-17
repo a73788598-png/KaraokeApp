@@ -6,18 +6,18 @@
              x:Class="KaraokeApp.Pages.TracksPage">
   <Grid RowDefinitions="Auto,*,Auto" Padding="20,24,20,0" RowSpacing="16" SafeAreaEdges="{OnPlatform iOS='Container,Container,Container,None', Android=Container}">
 
-    <CollectionView Grid.Row="0" Grid.RowSpan="3" x:Name="Tracks" SelectionMode="None">
+    <CollectionView Grid.Row="0" Grid.RowSpan="3" x:Name="Tracks" SelectionMode="None" Margin="-10,0,-10,0">
       <CollectionView.Header><BoxView HeightRequest="56" Color="Transparent" /></CollectionView.Header>
       <CollectionView.Footer><BoxView HeightRequest="{OnPlatform iOS=200, Android=12}" Color="Transparent" /></CollectionView.Footer>
       <CollectionView.ItemsLayout>
-        <GridItemsLayout Orientation="Vertical" Span="2" HorizontalItemSpacing="14" VerticalItemSpacing="18" />
+        <GridItemsLayout Orientation="Vertical" Span="2" HorizontalItemSpacing="0" VerticalItemSpacing="18" />
       </CollectionView.ItemsLayout>
       <CollectionView.EmptyView>
         <Label x:Name="EmptyLabel" FontSize="15" TextColor="{StaticResource MutedColor}" Margin="0,8,0,0" />
       </CollectionView.EmptyView>
       <CollectionView.ItemTemplate>
         <DataTemplate x:DataType="m:TrackItem">
-          <VerticalStackLayout Spacing="8">
+          <VerticalStackLayout Spacing="8" Margin="10,0">
             <VerticalStackLayout.GestureRecognizers><TapGestureRecognizer Tapped="OnTrackTapped" /></VerticalStackLayout.GestureRecognizers>
             <Border HeightRequest="160" StrokeThickness="0" BackgroundColor="{Binding CoverColor}">
               <Border.StrokeShape><RoundRectangle CornerRadius="20" /></Border.StrokeShape>

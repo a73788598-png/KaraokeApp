@@ -30,8 +30,8 @@
         </Border>
 
         <!-- Главная: один прокручиваемый список (чарты), сверху — загрузка и скачанные -->
-        <ScrollView Grid.Row="2" Grid.RowSpan="2" x:Name="IdlePanel">
-            <VerticalStackLayout Spacing="14" Padding="{OnPlatform iOS='0,0,0,200', Android='0,0,0,12'}">
+        <ScrollView Grid.Row="2" Grid.RowSpan="2" x:Name="IdlePanel" Margin="-20,0,-20,0">
+            <VerticalStackLayout Spacing="14" Padding="{OnPlatform iOS='20,0,20,200', Android='20,0,20,12'}">
                 <Label Text="Популярные запросы" FontSize="18" FontAttributes="Bold" />
                 <FlexLayout x:Name="PopularFlex" Wrap="Wrap" JustifyContent="Start" />
                 <Grid ColumnDefinitions="*,Auto" Margin="0,10,0,0" x:Name="RecentHeader">

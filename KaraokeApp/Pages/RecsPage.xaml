@@ -6,15 +6,15 @@
              x:Class="KaraokeApp.Pages.RecsPage">
   <Grid RowDefinitions="Auto,*,Auto" Padding="20,24,20,0" RowSpacing="16" SafeAreaEdges="{OnPlatform iOS='Container,Container,Container,None', Android=Container}">
 
-    <CollectionView Grid.Row="0" Grid.RowSpan="3" x:Name="Grid" SelectionMode="None">
+    <CollectionView Grid.Row="0" Grid.RowSpan="3" x:Name="Grid" SelectionMode="None" Margin="-10,0,-10,0">
       <CollectionView.Header><BoxView HeightRequest="56" Color="Transparent" /></CollectionView.Header>
       <CollectionView.Footer><BoxView HeightRequest="{OnPlatform iOS=200, Android=12}" Color="Transparent" /></CollectionView.Footer>
       <CollectionView.ItemsLayout>
-        <GridItemsLayout Orientation="Vertical" Span="3" HorizontalItemSpacing="10" VerticalItemSpacing="14" />
+        <GridItemsLayout Orientation="Vertical" Span="3" HorizontalItemSpacing="0" VerticalItemSpacing="14" />
       </CollectionView.ItemsLayout>
       <CollectionView.ItemTemplate>
         <DataTemplate x:DataType="s:ChartEntry">
-          <VerticalStackLayout Spacing="5">
+          <VerticalStackLayout Spacing="5" Margin="5,0">
             <VerticalStackLayout.GestureRecognizers><TapGestureRecognizer Tapped="OnTapped" /></VerticalStackLayout.GestureRecognizers>
             <Border HeightRequest="104" StrokeThickness="0" BackgroundColor="{Binding CoverColor}">
               <Border.StrokeShape><RoundRectangle CornerRadius="16" /></Border.StrokeShape>
