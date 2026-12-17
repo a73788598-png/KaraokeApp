@@ -13,7 +13,7 @@
     <HorizontalStackLayout Grid.Row="1" Spacing="8">
       <Button Text="Скопировать всё" Clicked="OnCopy" BackgroundColor="#FF3EA5" TextColor="White" CornerRadius="14" HeightRequest="40" Padding="14,0" FontSize="14" />
       <Button Text="Обновить" Clicked="OnRefresh" BackgroundColor="#241B3D" TextColor="White" CornerRadius="14" HeightRequest="40" Padding="14,0" FontSize="14" />
-      <Button Text="Очистить" Clicked="OnClear" BackgroundColor="#241B3D" TextColor="White" CornerRadius="14" HeightRequest="40" Padding="14,0" FontSize="14" />
+      <Button Text="Стереть логи" Clicked="OnClear" BackgroundColor="#7A1F4A" TextColor="White" CornerRadius="14" HeightRequest="40" Padding="14,0" FontSize="14" />
     </HorizontalStackLayout>
     <ScrollView Grid.Row="2" x:Name="Scroll">
       <Label x:Name="Body" FontFamily="Courier" FontSize="11" TextColor="#D8D2F0" LineBreakMode="WordWrap" />
