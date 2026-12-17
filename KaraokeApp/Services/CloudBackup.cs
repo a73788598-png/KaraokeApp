@@ -152,7 +152,7 @@ public sealed class GoogleDriveStore : IBackupStore
         var raw = await r.Content.ReadAsStringAsync(ct);
         if (!r.IsSuccessStatusCode)
         {
-            if (raw.Contains("invalid_grant")) throw new ReauthException("Доступ к " + Email + " отозван или истёк. Подключите диск заново.");
+            if (raw.Contains("invalid_grant") || raw.Contains("unauthorized_client")) throw new ReauthException("Доступ к " + Email + " отозван или истёк. Подключите диск заново.");
             throw new Exception("Google отказал: " + Short(raw));
         }
         using var d = JsonDocument.Parse(raw);

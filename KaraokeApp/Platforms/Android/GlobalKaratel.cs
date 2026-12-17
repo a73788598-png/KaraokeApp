@@ -1,4 +1,5 @@
 using Android.Views;
+using View = Android.Views.View;
 using Android.Widget;
 using KaraokeApp.Controls;
 using KaraokeApp.Pages;

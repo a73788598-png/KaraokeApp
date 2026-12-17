@@ -1,5 +1,6 @@
 using Android.Graphics;
 using Android.Views;
+using View = Android.Views.View;
 using Android.Content;
 
 namespace KaraokeApp;
