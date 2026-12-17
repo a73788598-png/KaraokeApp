@@ -38,6 +38,7 @@ static class PageRevive
                 cp.Content.InvalidateMeasure();
             }
             v.SetNeedsLayout();
+            KaraokeApp.Services.Dbg.Log("страница", page.GetType().Name + (notes.Count > 0 ? " ПРОБЛЕМА: " + string.Join(", ", notes) : " ок"));
             if (notes.Count > 0)
             {
                 LastFix = DateTime.Now.ToString("HH:mm:ss") + " " + page.GetType().Name + ": " + string.Join(", ", notes);

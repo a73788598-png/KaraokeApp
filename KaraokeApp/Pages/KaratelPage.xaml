@@ -5,13 +5,16 @@
              x:Class="KaraokeApp.Pages.KaratelPage"
              BackgroundColor="{OnPlatform iOS=Transparent, Android=#0E0A1A}">
   <Grid RowDefinitions="Auto,*,Auto,Auto" SafeAreaEdges="All" Padding="16,8,16,8" RowSpacing="8">
-    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+    <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto,Auto" ColumnSpacing="8">
       <ctl:KaraEyesView x:Name="HeadFace" WidthRequest="40" HeightRequest="40" />
       <VerticalStackLayout Grid.Column="1" VerticalOptions="Center">
         <Label Text="Каратель" FontSize="18" FontAttributes="Bold" TextColor="White" />
         <Label Text="помощник KaraNova" FontSize="12" TextColor="#9A93B5" />
       </VerticalStackLayout>
-      <Button Grid.Column="2" Text="✕" FontSize="18" TextColor="White" BackgroundColor="#1C1530" CornerRadius="20" WidthRequest="40" HeightRequest="40" Padding="0" Clicked="OnClose" />
+      <Button Grid.Column="2" Text="＋" FontSize="20" TextColor="White" BackgroundColor="#1C1530" CornerRadius="20" WidthRequest="40" HeightRequest="40" Padding="0" Clicked="OnNewChat" />
+      <Button Grid.Column="3" Text="🕘" FontSize="16" TextColor="White" BackgroundColor="#1C1530" CornerRadius="20" WidthRequest="40" HeightRequest="40" Padding="0" Clicked="OnHistory" />
+      <Button Grid.Column="4" Text="⚙" FontSize="18" TextColor="White" BackgroundColor="#1C1530" CornerRadius="20" WidthRequest="40" HeightRequest="40" Padding="0" Clicked="OnSettings" />
+      <Button Grid.Column="5" Text="✕" FontSize="18" TextColor="White" BackgroundColor="#1C1530" CornerRadius="20" WidthRequest="40" HeightRequest="40" Padding="0" Clicked="OnClose" />
     </Grid>
 
     <ScrollView Grid.Row="1" x:Name="Scroll" VerticalScrollBarVisibility="Never" Margin="-16,0">
@@ -29,6 +32,17 @@
       </Border>
       <Button x:Name="MicBtn" Grid.Column="1" Text="🎤" FontSize="18" TextColor="White" BackgroundColor="#2A2046" CornerRadius="23" WidthRequest="46" HeightRequest="46" Padding="0" Clicked="OnMic" />
       <Button Grid.Column="2" Text="➤" FontSize="18" TextColor="White" BackgroundColor="#FF3EA5" CornerRadius="23" WidthRequest="46" HeightRequest="46" Padding="0" Clicked="OnSend" />
+    </Grid>
+
+    <!-- Список прошлых чатов -->
+    <Grid x:Name="HistoryLayer" Grid.RowSpan="4" IsVisible="False" BackgroundColor="#F20B0618" Margin="-16,-8" Padding="16,8" RowDefinitions="Auto,*" RowSpacing="10" SafeAreaEdges="All">
+      <Grid ColumnDefinitions="*,Auto">
+        <Label Text="Прошлые чаты" FontSize="18" FontAttributes="Bold" TextColor="White" VerticalOptions="Center" />
+        <Button Grid.Column="1" Text="✕" FontSize="18" TextColor="White" BackgroundColor="#1C1530" CornerRadius="20" WidthRequest="40" HeightRequest="40" Padding="0" Clicked="OnHistoryClose" />
+      </Grid>
+      <ScrollView Grid.Row="1" VerticalScrollBarVisibility="Never">
+        <VerticalStackLayout x:Name="HistoryList" Spacing="8" />
+      </ScrollView>
     </Grid>
 
     <!-- Голосовой режим: большой шар с глазками, дышит по громкости голоса -->

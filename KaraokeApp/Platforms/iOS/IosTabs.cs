@@ -234,6 +234,7 @@ static class IosTabs
             default:
                 items.Add(I("Настройки", "gearshape", () => Go("settings")));
                 items.Add(I("Изменить нижний бар", "dock.rectangle", () => Go("settings")));
+                items.Add(I("Debug settings", "ladybug", () => Go("debug")));
                 break;
         }
         return items;

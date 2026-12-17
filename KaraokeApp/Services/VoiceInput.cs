@@ -19,6 +19,7 @@ public static class VoiceInput
     {
         if (Listening) return "";
         Listening = true; Level = 0;
+        Dbg.Log("голос", "слушаю (распознавание речи)");
         cts = new CancellationTokenSource();
         try
         {
@@ -54,6 +55,7 @@ public static class VoiceInput
 
         var session = AVFoundation.AVAudioSession.SharedInstance();
         session.SetCategory(AVFoundation.AVAudioSession.CategoryPlayAndRecord, AVFoundation.AVAudioSessionCategoryOptions.DefaultToSpeaker | AVFoundation.AVAudioSessionCategoryOptions.AllowBluetooth, out _);
+        try { session.SetMode(AVFoundation.AVAudioSession.ModeVoiceChat, out _); } catch { }   // эхоподавление: свой голос Карателя не слышится как речь
         session.SetActive(true, out _);
 
         var engine = new AVFoundation.AVAudioEngine();
@@ -102,7 +104,7 @@ public static class VoiceInput
         finally
         {
             try { engine.Stop(); input.RemoveTapOnBus(0); req.EndAudio(); task?.Cancel(); } catch { }
-            try { session.SetCategory(AVFoundation.AVAudioSession.CategoryPlayback, out _); session.SetActive(true, out _); } catch { }
+            try { session.SetMode(AVFoundation.AVAudioSession.ModeDefault, out _); session.SetCategory(AVFoundation.AVAudioSession.CategoryPlayback, out _); session.SetActive(true, out _); } catch { }
         }
         return text;
     }

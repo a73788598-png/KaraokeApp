@@ -14,7 +14,68 @@ public static class Karatel
     public sealed record Act(string Type, string Query, string Name);
     public sealed record Answer(string Reply, List<Act> Actions);
 
-    public static readonly List<Msg> History = new();
+    public static List<Msg> History = new();
+
+    // ---------- сохранённые чаты (локально, в файле на телефоне; на сервер не уходят) ----------
+    public sealed class StoredMsg { public string Role { get; set; } public string Text { get; set; } }
+    public sealed class Chat { public string Id { get; set; } public string Title { get; set; } public DateTime Updated { get; set; } public List<StoredMsg> Msgs { get; set; } = new(); }
+    static List<Chat> chats;
+    static Chat curChat;
+    static string ChatsPath => Path.Combine(FileSystem.AppDataDirectory, "karatel_chats.json");
+
+    public static IReadOnlyList<Chat> Chats { get { LoadChats(); return chats.OrderByDescending(c => c.Updated).ToList(); } }
+
+    static void LoadChats()
+    {
+        if (chats != null) return;
+        try { chats = File.Exists(ChatsPath) ? JsonSerializer.Deserialize<List<Chat>>(File.ReadAllText(ChatsPath)) ?? new() : new(); }
+        catch { chats = new(); }
+    }
+
+    static void SaveChats()
+    {
+        try { File.WriteAllText(ChatsPath, JsonSerializer.Serialize(chats)); } catch { }
+    }
+
+    /// <summary>Новый пустой чат.</summary>
+    public static void NewChat() { History = new(); curChat = null; Dbg.Log("каратель", "новый чат"); }
+
+    /// <summary>Открыть сохранённый чат.</summary>
+    public static void OpenChat(string id)
+    {
+        LoadChats();
+        var c = chats.FirstOrDefault(x => x.Id == id);
+        if (c == null) return;
+        curChat = c;
+        History = c.Msgs.Select(m => new Msg(m.Role, m.Text)).ToList();
+        Dbg.Log("каратель", "открыт чат «" + c.Title + "» (" + c.Msgs.Count + " сообщений)");
+    }
+
+    public static void DeleteChat(string id)
+    {
+        LoadChats();
+        chats.RemoveAll(x => x.Id == id);
+        if (curChat != null && curChat.Id == id) { curChat = null; History = new(); }
+        SaveChats();
+    }
+
+    static void Persist(string role, string text)
+    {
+        try
+        {
+            LoadChats();
+            if (curChat == null)
+            {
+                curChat = new Chat { Id = Guid.NewGuid().ToString("N"), Title = text.Length > 42 ? text[..42] + "…" : text };
+                chats.Add(curChat);
+            }
+            curChat.Msgs.Add(new StoredMsg { Role = role, Text = text });
+            curChat.Updated = DateTime.Now;
+            while (chats.Count > 40) chats.Remove(chats.OrderBy(c => c.Updated).First());
+            SaveChats();
+        }
+        catch { }
+    }
     static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(25) };
 
     // то же, что разрешает сервер; всё остальное игнорируется и здесь
@@ -30,7 +91,9 @@ public static class Karatel
         if (text.Length == 0) return new Answer("", new());
         if (text.Length > 400) text = text[..400];
         History.Add(new Msg("user", text));
-        while (History.Count > 12) History.RemoveAt(0);
+        Persist("user", text);
+        while (History.Count > 200) History.RemoveAt(0);
+        Dbg.Log("каратель", "вопрос: " + (text.Length > 60 ? text[..60] + "…" : text));
         try
         {
             var t = Playback.Track;
@@ -61,11 +124,15 @@ public static class Karatel
                 }
             if (string.IsNullOrWhiteSpace(reply)) reply = "Не расслышал, повтори ещё раз 🙂";
             History.Add(new Msg("model", reply));
+            Persist("model", reply);
+            Dbg.Log("каратель", $"ответ получен ({reply.Length} симв., действий {acts.Count})");
             return new Answer(reply, acts);
         }
-        catch
+        catch (Exception ex)
         {
+            Dbg.Log("каратель", "ошибка запроса: " + ex.Message);
             if (History.Count > 0 && History[^1].Role == "user") History.RemoveAt(History.Count - 1);
+            try { if (curChat != null && curChat.Msgs.Count > 0 && curChat.Msgs[^1].Role == "user") { curChat.Msgs.RemoveAt(curChat.Msgs.Count - 1); SaveChats(); } } catch { }
             return new Answer("Не получилось связаться с сервером. Проверь интернет и попробуй ещё раз.", new());
         }
     }

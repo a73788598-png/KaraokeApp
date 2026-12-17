@@ -18,8 +18,16 @@ public partial class App : Application
         KaraokeApp.Services.Migration.StartAuto();
         KaraokeApp.Services.GeminiBack.StartAuto();
         var w = new Window(new AppShell());
-        w.Stopped += (_, _) => KaraokeApp.Services.Playback.SaveState();
-        w.Deactivated += (_, _) => KaraokeApp.Services.Playback.SaveState();
+        KaraokeApp.Services.Dbg.Log("app", "запуск: " + KaraokeApp.Services.Dbg.Snapshot());
+#if IOS
+        var crash = KaraokeApp.Services.BgJob.TakeCrash();
+        if (crash != null) KaraokeApp.Services.Dbg.Log("фон", "ПРОШЛЫЙ ЗАПУСК ЗАКРЫЛСЯ ПОСРЕДИ ЗАДАЧИ. Последнее состояние: " + crash);
+#endif
+        w.Stopped += (_, _) => { KaraokeApp.Services.Dbg.Log("app", "Stopped (свернуто/закрыто)"); KaraokeApp.Services.Playback.SaveState(); };
+        w.Deactivated += (_, _) => { KaraokeApp.Services.Dbg.Log("app", "Deactivated"); KaraokeApp.Services.Playback.SaveState(); KaraokeApp.Services.WakeWord.Pause(); };
+        w.Activated += (_, _) => { KaraokeApp.Services.Dbg.Log("app", "Activated"); KaraokeApp.Services.WakeWord.Resume(); };
+        w.Resumed += (_, _) => KaraokeApp.Services.Dbg.Log("app", "Resumed");
+        w.Destroying += (_, _) => KaraokeApp.Services.Dbg.Log("app", "Destroying");
         MainThread.BeginInvokeOnMainThread(async () => { await Task.Delay(1200); KaraokeApp.Services.Stickers.Apply(); });
         MainThread.BeginInvokeOnMainThread(async () => { await Task.Delay(600); await KaraokeApp.Services.Playback.RestoreLastAsync(); });
         return w;

@@ -42,7 +42,9 @@ public static class BgJob
             long mb = (long)(os_proc_available_memory() / 1024 / 1024);
             var st = UIApplication.SharedApplication.ApplicationState.ToString();
             var th = NSProcessInfo.ProcessInfo.ThermalState.ToString();
-            Preferences.Set("bg_last", $"{DateTime.Now:HH:mm:ss} {why}; ключ {curKey}; прогресс {lastShown / 10}%; экран: {st}; свободно памяти {mb} МБ; нагрев {th}");
+            var line = $"{DateTime.Now:HH:mm:ss} {why}; ключ {curKey}; прогресс {lastShown / 10}%; экран: {st}; свободно памяти {mb} МБ; нагрев {th}";
+            Preferences.Set("bg_last", line);
+            Dbg.Log("фон", line);
         }
         catch { }
     }

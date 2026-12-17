@@ -1,4 +1,5 @@
 // KaraNova: посредник. Ключи лежат в секретах Cloudflare, в приложении и в репозитории их нет.
+//   POST /tts                  -> озвучка Gemini TTS (WAV), тот же секрет GEMINI_KEY
 //   POST /assistant            -> ассистент «Каратель» (тот же секрет GEMINI_KEY)
 //   POST /gemini?model=...     -> Gemini (секрет GEMINI_KEY)
 //   GET  /cover?title=&artist= -> обложка из Spotify (секреты SPOTIFY_ID, SPOTIFY_SECRET), только при точном совпадении
@@ -286,6 +287,72 @@ function scrub(t) {
 }
 
 function jsonNC(o, status = 200) { return new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } }); }
+
+// ---------- Озвучка Gemini TTS (ключ только здесь) ----------
+const TTS_VOICES = ["Kore", "Puck", "Charon", "Fenrir", "Aoede", "Leda", "Zephyr", "Orus", "Callirrhoe", "Autonoe"];
+function wavFromPcm(pcm, rate) {
+  const h = new ArrayBuffer(44), v = new DataView(h);
+  const w = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+  w(0, "RIFF"); v.setUint32(4, 36 + pcm.length, true); w(8, "WAVE"); w(12, "fmt ");
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+  w(36, "data"); v.setUint32(40, pcm.length, true);
+  const out = new Uint8Array(44 + pcm.length); out.set(new Uint8Array(h), 0); out.set(pcm, 44); return out;
+}
+function b64bytes(b) { const s = atob(b); const a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return a; }
+const TTS_HOUR = 60, TTS_DAY = 400;
+async function tts(req, env) {
+  if (!env.GEMINI_KEY) return jsonNC({ error: "server key is not set" }, 500);
+  if (limited(req, TTS_HOUR) || limitedDay(req, TTS_DAY)) return jsonNC({ error: "limit" }, 429);
+  let body; try { body = await req.json(); } catch (e) { return jsonNC({ error: "bad json" }, 400); }
+  const text = String(body?.text || "").replace(/\s+/g, " ").trim().slice(0, 450);
+  if (!text) return jsonNC({ error: "no text" }, 400);
+  const voice = TTS_VOICES.includes(body?.voice) ? body.voice : "Kore";
+  let last = 502;
+  for (const model of ["gemini-3.8-flash-tts", "gemini-3.1-flash-tts-preview", "gemini-2.5-flash-preview-tts"]) {
+    try {
+      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-goog-api-key": env.GEMINI_KEY },
+        body: JSON.stringify({ contents: [{ parts: [{ text }] }], generationConfig: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } } } } }),
+      });
+      last = r.status;
+      if (!r.ok) continue;
+      const j = await r.json();
+      const part = j?.candidates?.[0]?.content?.parts?.[0]?.inlineData;
+      if (!part?.data) continue;
+      let bytes = b64bytes(part.data);
+      const mime = String(part.mimeType || "").toLowerCase();
+      if (!(mime.includes("wav") || (bytes[0] === 0x52 && bytes[1] === 0x49))) {
+        const m = /rate=(\d+)/.exec(mime); bytes = wavFromPcm(bytes, m ? Number(m[1]) : 24000);
+      }
+      return new Response(bytes, { status: 200, headers: { "content-type": "audio/wav", "cache-control": "no-store", "x-tts-model": model } });
+    } catch (e) { continue; }
+  }
+  return jsonNC({ error: "tts unavailable", status: last }, 502);
+}
+
+// ---------- Запасной ИИ для Карателя (без ключа; если Gemini недоступен) ----------
+async function fallbackLLM(sys, msgs) {
+  const messages = [{ role: "system", content: sys + "\n\nОтветь СТРОГО одним JSON-объектом вида {\"reply\":\"...\",\"actions\":[{\"type\":\"...\",\"query\":\"...\",\"name\":\"...\"}]} без пояснений и без markdown." },
+    ...msgs.map(m => ({ role: m.role === "model" ? "assistant" : "user", content: m.parts[0].text }))];
+  for (const model of ["openai", "mistral"]) {
+    try {
+      const r = await fetch("https://text.pollinations.ai/openai", {
+        method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ model, messages, temperature: 0.7, max_tokens: 500, response_format: { type: "json_object" } }),
+      });
+      if (!r.ok) continue;
+      const j = await r.json();
+      let t = j?.choices?.[0]?.message?.content || "";
+      t = t.replace(/^```(?:json)?/i, "").replace(/```$/, "").trim();
+      const o = JSON.parse(t);
+      if (o && typeof o.reply === "string") return o;
+    } catch (e) { continue; }
+  }
+  return null;
+}
+
 async function assistant(req, env) {
   if (!env.GEMINI_KEY) return jsonNC({ error: "server key is not set" }, 500);
   if (limited(req, ASSIST_HOUR) || limitedDay(req, ASSIST_DAY)) return jsonNC({ reply: "Я немного устал, давай продолжим позже 🙂", actions: [] }, 429);
@@ -344,6 +411,15 @@ async function assistant(req, env) {
       return jsonNC({ reply: scrub(o.reply).slice(0, 700) || "Хм, не расслышал. Повтори?", actions });
     } catch (e) { continue; }
   }
+  try {
+    const fb = await fallbackLLM(systemPrompt(ctx, release), contents);
+    if (fb) {
+      const actions = (Array.isArray(fb.actions) ? fb.actions : [])
+        .filter(a => a && ACTIONS.includes(a.type)).slice(0, 3)
+        .map(a => ({ type: a.type, query: scrub(a.query).slice(0, 120), name: scrub(a.name).slice(0, 40) }));
+      return jsonNC({ reply: scrub(fb.reply).slice(0, 700) || "Хм, не расслышал. Повтори?", actions, via: "fallback" });
+    }
+  } catch (e) { }
   return jsonNC({ reply: "Сейчас не могу ответить, попробуй чуть позже.", actions: [], status: lastStatus }, 502);
 }
 
@@ -368,6 +444,11 @@ export default {
     if (req.method === "POST" && url.pathname === "/assistant") {
       try { return await assistant(req, env); }
       catch (e) { return jsonNC({ reply: "Что-то пошло не так, попробуй ещё раз.", actions: [] }, 502); }
+    }
+
+    if (req.method === "POST" && url.pathname === "/tts") {
+      try { return await tts(req, env); }
+      catch (e) { return jsonNC({ error: "tts failed" }, 502); }
     }
 
     if (req.method !== "POST" || url.pathname !== "/gemini") return new Response("not found", { status: 404 });

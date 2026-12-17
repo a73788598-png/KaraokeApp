@@ -6,6 +6,9 @@ namespace KaraokeApp.Pages;
 public partial class KaratelPage : ContentPage
 {
     static bool open, reopen, hooked;
+    public static bool IsOpen => open;
+    static bool autoVoice; static string preText;
+    bool voiceActive;
     bool busy;
     Label typing;
     CancellationTokenSource cardCts;
@@ -14,7 +17,7 @@ public partial class KaratelPage : ContentPage
     static UIKit.UIViewController sheetVc;
     sealed class SheetDel : UIKit.UIAdaptivePresentationControllerDelegate
     {
-        public override void DidDismiss(UIKit.UIPresentationController presentationController) { open = false; sheetVc = null; try { VoiceInput.Stop(); } catch { } }
+        public override void DidDismiss(UIKit.UIPresentationController presentationController) { open = false; sheetVc = null; try { VoiceInput.Stop(); KaratelVoice.Stop(); } catch { } Dbg.Log("каратель", "шторка закрыта"); }
     }
 #endif
 
@@ -35,10 +38,12 @@ public partial class KaratelPage : ContentPage
     }
 
     /// <summary>Открыть окно ассистента (из пузыря или Настроек).</summary>
-    public static async Task ShowAsync()
+    public static async Task ShowAsync(bool voice = false, string pre = null)
     {
         if (open) return;
         open = true;
+        autoVoice = voice; preText = pre;
+        Dbg.Log("каратель", "открываю чат" + (voice ? " (голосовой режим)" : ""));
         try
         {
             Haptic.Tap();
@@ -54,6 +59,11 @@ public partial class KaratelPage : ContentPage
             var native = Microsoft.Maui.Platform.ElementExtensions.ToPlatform(page, ctx);
             var vc = new UIKit.UIViewController { ModalPresentationStyle = UIKit.UIModalPresentationStyle.PageSheet };
             vc.OverrideUserInterfaceStyle = UIKit.UIUserInterfaceStyle.Dark;
+            // страховка от «пропавшего фона»: под страницей всегда лежит тёмное размытие (раньше фон мог стать прозрачным насквозь)
+            var blur = new UIKit.UIVisualEffectView(UIKit.UIBlurEffect.FromStyle(UIKit.UIBlurEffectStyle.SystemThinMaterialDark))
+            { Frame = vc.View.Bounds, AutoresizingMask = UIKit.UIViewAutoresizing.FlexibleWidth | UIKit.UIViewAutoresizing.FlexibleHeight };
+            vc.View.BackgroundColor = UIKit.UIColor.FromRGBA(0.043f, 0.024f, 0.094f, 0.88f);
+            vc.View.AddSubview(blur);
             native.Frame = vc.View.Bounds;
             native.AutoresizingMask = UIKit.UIViewAutoresizing.FlexibleWidth | UIKit.UIViewAutoresizing.FlexibleHeight;
             vc.View.AddSubview(native);
@@ -87,11 +97,15 @@ public partial class KaratelPage : ContentPage
                 AddBubble(m.Text, m.Role == "user");
                 if (m.Cards != null) foreach (var c in m.Cards) AddCard(c);
             }
+        Loaded += (_, _) =>
+        {
+            if (autoVoice) { var pre = preText; autoVoice = false; preText = null; _ = StartVoiceAsync(pre); }
+        };
         foreach (var c in new[] { "Найди популярный трек", "Что нового в приложении?", "Как сделать резервную копию?", "Включи следующий" })
         {
             var b = new Button { Text = c, FontSize = 13, TextColor = Colors.White, BackgroundColor = Color.FromArgb("#241B3D"), CornerRadius = 16, Padding = new Thickness(14, 0), HeightRequest = 34 };
             var cc = c;
-            b.Clicked += (_, _) => { Haptic.Tap(); _ = SendAsync(cc); };
+            b.Clicked += (_, _) => { Haptic.Tap(); _ = SendAsync(cc, KaratelVoice.Mode == "always"); };
             Chips.Add(b);
         }
     }
@@ -180,12 +194,13 @@ public partial class KaratelPage : ContentPage
         try { await Scroll.ScrollToAsync(0, Math.Max(0, Chat.Height), false); } catch { }
     }
 
-    void OnSend(object sender, EventArgs e) => _ = SendAsync(Input.Text);
+    void OnSend(object sender, EventArgs e) => _ = SendAsync(Input.Text, KaratelVoice.Mode == "always");
 
-    async Task SendAsync(string text)
+    /// <summary>Отправить вопрос. speak — озвучить ответ; waitSpeech — дождаться конца озвучки (голосовой режим делает это сам). Возвращает ответ (null — занят).</summary>
+    async Task<Karatel.Answer> SendAsync(string text, bool speak = false)
     {
         text = (text ?? "").Trim();
-        if (busy || text.Length == 0) return;
+        if (busy || text.Length == 0) return null;
         busy = true;
         Input.Text = "";
         AddBubble(text, true);
@@ -196,60 +211,178 @@ public partial class KaratelPage : ContentPage
         AddBubble(ans.Reply, false);
         var sug = ans.Actions.Where(a => a.Type == "suggest_track").ToList();
         var rest = ans.Actions.Where(a => a.Type != "suggest_track").ToList();
+        if (speak && !voiceActive) _ = KaratelVoice.SpeakAsync(ans.Reply);
         if (sug.Count > 0) await AddSuggestionsAsync(sug);
         Chat.Remove(typing);
         busy = false;
         // карточки трека чат не закрывают; остальные команды (открыть раздел, включить, поиск) — как раньше
         if (rest.Count > 0)
         {
-            await Task.Delay(600);
+            Closing = true;
+            if (voiceActive) { try { await KaratelVoice.SpeakAsync(ans.Reply); } catch { } }
+            else await Task.Delay(600);
             await CloseAsync();
             await Karatel.RunAsync(rest);
         }
+        return ans;
+    }
+
+    bool Closing;
+
+    // ---------- история чатов ----------
+    void OnNewChat(object s, EventArgs e)
+    {
+        Haptic.Tap();
+        VoiceInput.Stop(); KaratelVoice.Stop();
+        Karatel.NewChat();
+        Chat.Children.Clear();
+        AddBubble("Новый чат. Что делаем? 😎", false);
+    }
+
+    void OnHistory(object s, EventArgs e)
+    {
+        Haptic.Tap();
+        HistoryList.Children.Clear();
+        var list = Karatel.Chats;
+        if (list.Count == 0) HistoryList.Add(new Label { Text = "Пока нет сохранённых чатов.", TextColor = Color.FromArgb("#9A93B5"), FontSize = 14 });
+        foreach (var c in list)
+        {
+            var chat = c;
+            var g = new Grid { ColumnDefinitions = new ColumnDefinitionCollection(new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Auto)), Padding = new Thickness(14, 10), ColumnSpacing = 8 };
+            var t = new VerticalStackLayout { Spacing = 2 };
+            t.Add(new Label { Text = chat.Title, TextColor = Colors.White, FontSize = 15, LineBreakMode = LineBreakMode.TailTruncation });
+            t.Add(new Label { Text = chat.Updated.ToString("dd.MM HH:mm") + " · " + chat.Msgs.Count + " сообщ.", TextColor = Color.FromArgb("#9A93B5"), FontSize = 12 });
+            g.Add(t, 0, 0);
+            var del = new Button { Text = "🗑", FontSize = 15, BackgroundColor = Color.FromArgb("#241B3D"), TextColor = Colors.White, CornerRadius = 16, WidthRequest = 36, HeightRequest = 32, Padding = 0 };
+            del.Clicked += (_, _) => { Haptic.Tap(); Karatel.DeleteChat(chat.Id); OnHistory(null, null); };
+            g.Add(del, 1, 0);
+            var card = new Border { Content = g, StrokeThickness = 1, Stroke = Color.FromArgb("#2A2046"), BackgroundColor = Color.FromArgb("#150F26"), StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = new CornerRadius(16) } };
+            var tp = new TapGestureRecognizer();
+            tp.Tapped += (_, _) =>
+            {
+                Haptic.Tap();
+                VoiceInput.Stop(); KaratelVoice.Stop();
+                Karatel.OpenChat(chat.Id);
+                Chat.Children.Clear();
+                foreach (var m in Karatel.History) { AddBubble(m.Text, m.Role == "user"); }
+                HistoryLayer.IsVisible = false;
+            };
+            card.GestureRecognizers.Add(tp);
+            HistoryList.Add(card);
+        }
+        HistoryLayer.IsVisible = true;
+    }
+
+    void OnHistoryClose(object s, EventArgs e) { Haptic.Tap(); HistoryLayer.IsVisible = false; }
+
+    async void OnSettings(object s, EventArgs e)
+    {
+        Haptic.Tap();
+        await CloseAsync();
+        await Task.Delay(300);
+        try { await Shell.Current.GoToAsync("karatel-settings"); } catch { }
     }
 
     IDispatcherTimer levelTimer;
 
-    void OnVoiceClose(object sender, EventArgs e) { Haptic.Tap(); VoiceInput.Stop(); }
+    void OnVoiceClose(object sender, EventArgs e)
+    {
+        Haptic.Tap();
+        voiceActive = false;
+        VoiceInput.Stop(); KaratelVoice.Stop();
+    }
 
     async void OnMic(object sender, EventArgs e)
     {
         Haptic.Tap();
-        if (VoiceInput.Listening) { VoiceInput.Stop(); return; }
+        if (VoiceInput.Listening || voiceActive) { OnVoiceClose(null, null); return; }
         if (busy) return;
+        await StartVoiceAsync(null);
+    }
+
+    /// <summary>Голосовой разговор как у ChatGPT: слушаю → думаю → отвечаю вслух → снова слушаю. Если во время ответа начать говорить — он замолкает и слушает.</summary>
+    async Task StartVoiceAsync(string first)
+    {
+        if (voiceActive) return;
+        voiceActive = true;
+        Dbg.Log("каратель", "голосовой режим: старт");
         VoiceLayer.IsVisible = true;
-        VoicePhase.Text = "Слушаю…"; VoiceText.Text = "";
-        OrbFace.Mood = "listen";
+        VoiceText.Text = "";
+        OrbFace.Mood = "listen"; VoicePhase.Text = "Слушаю…";
         double lv = 0;
         levelTimer = Dispatcher.CreateTimer();
         levelTimer.Interval = TimeSpan.FromMilliseconds(33);
         levelTimer.Tick += (_, _) =>
         {
-            double target = VoiceInput.Level;
+            double target = KaratelVoice.Speaking ? KaratelVoice.Level : VoiceInput.Level;
             lv += (target - lv) * (target > lv ? 0.35 : 0.15);   // вверх быстрее, вниз плавнее
             OrbFace.Level = lv;
         };
         levelTimer.Start();
-        string said = await VoiceInput.ListenAsync(t => { Input.Text = t; VoiceText.Text = t; });
-        try { levelTimer.Stop(); } catch { }
-        OrbFace.Level = 0;
-        if (!string.IsNullOrWhiteSpace(said))
+        int empties = 0;
+        string said = first;
+        try
         {
-            VoicePhase.Text = "Думаю…"; OrbFace.Mood = "think";
-            await Task.Delay(250);
-            VoiceLayer.IsVisible = false; OrbFace.Mood = "idle";
-            await SendAsync(said);
+            while (voiceActive && !Closing)
+            {
+                if (string.IsNullOrWhiteSpace(said))
+                {
+                    OrbFace.Mood = "listen"; VoicePhase.Text = "Слушаю…";
+                    said = await VoiceInput.ListenAsync(t => { Input.Text = t; VoiceText.Text = t; });
+                    if (!voiceActive) break;
+                    if (string.IsNullOrWhiteSpace(said))
+                    {
+                        if (++empties >= 2) { Dbg.Log("каратель", "голосовой режим: тишина, выхожу"); break; }
+                        continue;
+                    }
+                }
+                empties = 0;
+                VoiceText.Text = said;
+                VoicePhase.Text = "Думаю…"; OrbFace.Mood = "think";
+                string q = said; said = null;
+                var ans = await SendAsync(q, false);
+                if (ans == null || Closing || !voiceActive) break;
+                if (KaratelVoice.Mode == "off") continue;
+
+                // отвечает вслух; параллельно слушаем: настоящие слова (не шум) — прерывают ответ
+                VoicePhase.Text = "Каратель отвечает…"; OrbFace.Mood = "happy"; VoiceText.Text = ans.Reply;
+                bool barged = false;
+                var speak = KaratelVoice.SpeakAsync(ans.Reply);
+                var listen = VoiceInput.ListenAsync(t =>
+                {
+                    if (barged || !KaratelVoice.Speaking) return;
+                    var words = t.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+                    if (words.Length >= 2 && t.Length >= 6)
+                    {
+                        barged = true;
+                        Dbg.Log("каратель", "прерван голосом: «" + t + "»");
+                        KaratelVoice.Stop();
+                        MainThread.BeginInvokeOnMainThread(() => { VoicePhase.Text = "Стоп, слушаю тебя…"; OrbFace.Mood = "listen"; VoiceText.Text = t; });
+                    }
+                });
+                await speak;
+                if (!barged) { VoiceInput.Stop(); }
+                string heard = await listen;
+                if (barged && !string.IsNullOrWhiteSpace(heard)) said = heard;   // продолжаем с тем, что он сказал, перебив
+                OrbFace.Mood = "idle";
+            }
         }
-        else
+        catch (Exception ex) { Dbg.Log("каратель", "голосовой режим: ошибка " + ex.Message); }
+        finally
         {
-            VoiceLayer.IsVisible = false; OrbFace.Mood = "idle"; Input.Text = "";
-            AddBubble("Не расслышал. Нажми 🎤 и скажи ещё раз (или проверь доступ к микрофону в настройках телефона).", false);
+            try { levelTimer?.Stop(); } catch { }
+            OrbFace.Level = 0; OrbFace.Mood = "idle";
+            voiceActive = false;
+            VoiceLayer.IsVisible = false;
+            Input.Text = "";
+            Dbg.Log("каратель", "голосовой режим: конец");
         }
     }
 
     async Task CloseAsync()
     {
-        VoiceInput.Stop();
+        voiceActive = false;
+        VoiceInput.Stop(); KaratelVoice.Stop();
         open = false;
 #if IOS
         try { var v = sheetVc; sheetVc = null; if (v != null) await v.DismissViewControllerAsync(true); } catch { }

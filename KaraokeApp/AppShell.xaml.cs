@@ -21,7 +21,10 @@ public partial class AppShell : Shell
         Routing.RegisterRoute("recs", typeof(Pages.RecsPage));
         Routing.RegisterRoute("stickers", typeof(Pages.StickersPage));
         Routing.RegisterRoute("backup", typeof(Pages.BackupPage));
-        Navigated += (_, _) => { UpdateTabIcons(); NativeTabs(); };
+        Routing.RegisterRoute("debug", typeof(Pages.DebugPage));
+        Routing.RegisterRoute("karatel-settings", typeof(Pages.KaratelSettingsPage));
+        Navigating += (_, e) => Services.Dbg.Log("nav", "→ " + e.Target?.Location?.OriginalString + " (" + e.Source + ")");
+        Navigated += (_, e) => { Services.Dbg.Log("nav", "готово: " + e.Current?.Location?.OriginalString + " страница " + Shell.Current?.CurrentPage?.GetType().Name); UpdateTabIcons(); NativeTabs(); };
         Loaded += (_, _) => { UpdateTabIcons(); NativeTabs(); };
         Services.CloudBackup.Ask = (t, m, ok, no) => MainThread.InvokeOnMainThreadAsync(() => Shell.Current.DisplayAlert(t, m, ok, no));
         Services.CloudBackup.Tell = (t, m) => MainThread.InvokeOnMainThreadAsync(() => Shell.Current.DisplayAlert(t, m, "Понятно"));
@@ -33,6 +36,9 @@ public partial class AppShell : Shell
 #if IOS
         Dispatcher.Dispatch(() => { IosTabs.Apply(); KeyboardDismiss.Install(); GlobalMini.Install(); GlobalKaratel.Install(); });
         Dispatcher.StartTimer(TimeSpan.FromMilliseconds(500), () => { IosTabs.Apply(); return false; });
+        Dispatcher.StartTimer(TimeSpan.FromSeconds(2), () => { Services.WakeWord.Resume(); return false; });
+#elif ANDROID
+        Dispatcher.Dispatch(() => GlobalKaratel.Install());
 #endif
     }
 
