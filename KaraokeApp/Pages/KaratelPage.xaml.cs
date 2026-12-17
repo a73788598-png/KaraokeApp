@@ -5,16 +5,74 @@ namespace KaraokeApp.Pages;
 /// <summary>Окно ассистента «Каратель»: чат, быстрые подсказки, выполнение команд из белого списка.</summary>
 public partial class KaratelPage : ContentPage
 {
-    static bool open;
+    static bool open, reopen, hooked;
     bool busy;
     Label typing;
+    CancellationTokenSource cardCts;
+
+#if IOS
+    static UIKit.UIViewController sheetVc;
+    sealed class SheetDel : UIKit.UIAdaptivePresentationControllerDelegate
+    {
+        public override void DidDismiss(UIKit.UIPresentationController presentationController) { open = false; sheetVc = null; try { VoiceInput.Stop(); } catch { } }
+    }
+#endif
+
+    /// <summary>Когда человек вышел из карточки трека «назад», чат Карателя открывается снова; если ушёл дальше (скачивание, плеер) — нет.</summary>
+    static void Hook()
+    {
+        if (hooked || Shell.Current == null) return;
+        hooked = true;
+        Shell.Current.Navigated += (s, e) =>
+        {
+            if (!reopen) return;
+            var loc = e.Current?.Location?.OriginalString ?? "";
+            if (loc.Contains("chart-track")) return;
+            reopen = false;
+            if (loc.Contains("processing") || loc.Contains("player")) return;
+            MainThread.BeginInvokeOnMainThread(async () => { await Task.Delay(350); await ShowAsync(); });
+        };
+    }
 
     /// <summary>Открыть окно ассистента (из пузыря или Настроек).</summary>
     public static async Task ShowAsync()
     {
         if (open) return;
         open = true;
-        try { Haptic.Tap(); await Shell.Current.Navigation.PushModalAsync(new KaratelPage()); }
+        try
+        {
+            Haptic.Tap();
+            Hook();
+            var page = new KaratelPage();
+#if IOS
+            var win = Application.Current?.Windows.FirstOrDefault();
+            var ctx = win?.Handler?.MauiContext;
+            var top = UIKit.UIApplication.SharedApplication.ConnectedScenes.OfType<UIKit.UIWindowScene>()
+                .SelectMany(w => w.Windows).FirstOrDefault(w => w.IsKeyWindow)?.RootViewController;
+            while (top?.PresentedViewController != null) top = top.PresentedViewController;
+            if (ctx == null || top == null) { open = false; return; }
+            var native = Microsoft.Maui.Platform.ElementExtensions.ToPlatform(page, ctx);
+            var vc = new UIKit.UIViewController { ModalPresentationStyle = UIKit.UIModalPresentationStyle.PageSheet };
+            vc.OverrideUserInterfaceStyle = UIKit.UIUserInterfaceStyle.Dark;
+            native.Frame = vc.View.Bounds;
+            native.AutoresizingMask = UIKit.UIViewAutoresizing.FlexibleWidth | UIKit.UIViewAutoresizing.FlexibleHeight;
+            vc.View.AddSubview(native);
+            var sp = vc.SheetPresentationController;
+            if (sp != null)
+            {
+                // половина экрана, можно вытянуть на весь
+                sp.Detents = new[] { UIKit.UISheetPresentationControllerDetent.CreateMediumDetent(), UIKit.UISheetPresentationControllerDetent.CreateLargeDetent() };
+                sp.PrefersGrabberVisible = true;
+                sp.PreferredCornerRadius = 28;
+                sp.SelectedDetentIdentifier = UIKit.UISheetPresentationControllerDetentIdentifier.Medium;
+            }
+            vc.PresentationController.Delegate = new SheetDel();
+            sheetVc = vc;
+            await top.PresentViewControllerAsync(vc, true);
+#else
+            await Shell.Current.Navigation.PushModalAsync(page);
+#endif
+        }
         catch { open = false; }
     }
 
@@ -24,7 +82,11 @@ public partial class KaratelPage : ContentPage
         if (Karatel.History.Count == 0)
             AddBubble("Привет! Я Каратель 😎 Найду трек, включу или переключу, открою нужный раздел, объясню, как тут всё устроено, и просто поболтаю. Что делаем?", false);
         else
-            foreach (var m in Karatel.History) AddBubble(m.Text, m.Role == "user");
+            foreach (var m in Karatel.History)
+            {
+                AddBubble(m.Text, m.Role == "user");
+                if (m.Cards != null) foreach (var c in m.Cards) AddCard(c);
+            }
         foreach (var c in new[] { "Найди популярный трек", "Что нового в приложении?", "Как сделать резервную копию?", "Включи следующий" })
         {
             var b = new Button { Text = c, FontSize = 13, TextColor = Colors.White, BackgroundColor = Color.FromArgb("#241B3D"), CornerRadius = 16, Padding = new Thickness(14, 0), HeightRequest = 34 };
@@ -34,7 +96,7 @@ public partial class KaratelPage : ContentPage
         }
     }
 
-    protected override void OnDisappearing() { base.OnDisappearing(); }
+    
 
     void AddBubble(string text, bool mine)
     {
@@ -51,6 +113,65 @@ public partial class KaratelPage : ContentPage
         };
         Chat.Add(b);
         _ = ScrollDown();
+    }
+
+    /// <summary>Карточка предложенного трека: обложка, название, исполнитель. Тап — наша карточка (скачать / сделать караоке).</summary>
+    void AddCard(ChartEntry c)
+    {
+        var cover = new Border
+        {
+            WidthRequest = 56, HeightRequest = 56, StrokeThickness = 0, BackgroundColor = Color.FromArgb("#2A2046"),
+            StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = new CornerRadius(12) },
+            Content = new Image { Source = c.CoverUrl, Aspect = Aspect.AspectFill }
+        };
+        var texts = new VerticalStackLayout { Spacing = 2, VerticalOptions = LayoutOptions.Center };
+        texts.Add(new Label { Text = c.Title, TextColor = Colors.White, FontSize = 15, FontAttributes = FontAttributes.Bold, LineBreakMode = LineBreakMode.TailTruncation });
+        texts.Add(new Label { Text = c.Artist, TextColor = Color.FromArgb("#9A93B5"), FontSize = 13, LineBreakMode = LineBreakMode.TailTruncation });
+        var g = new Grid { ColumnDefinitions = new ColumnDefinitionCollection(new ColumnDefinition(56), new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Auto)), ColumnSpacing = 12 };
+        g.Add(cover, 0, 0); g.Add(texts, 1, 0);
+        g.Add(new Label { Text = "›", TextColor = Color.FromArgb("#FF3EA5"), FontSize = 26, VerticalOptions = LayoutOptions.Center }, 2, 0);
+        var card = new Border
+        {
+            Content = g, Padding = new Thickness(10), StrokeThickness = 1, Stroke = Color.FromArgb("#3A2F5C"), BackgroundColor = Color.FromArgb("#1A1430"),
+            HorizontalOptions = LayoutOptions.Fill, StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = new CornerRadius(18) }
+        };
+        var tap = new TapGestureRecognizer();
+        tap.Tapped += async (_, _) => { Haptic.Tap(); await OpenCardAsync(c); };
+        card.GestureRecognizers.Add(tap);
+        Chat.Add(card);
+        _ = ScrollDown();
+    }
+
+    async Task OpenCardAsync(ChartEntry c)
+    {
+        AppState.ChartPick = c;
+        AppState.ChartPickSource = null;
+        reopen = true;
+        await CloseAsync();
+        await Task.Delay(250);
+        try { await Shell.Current.GoToAsync("chart-track"); } catch { reopen = false; }
+    }
+
+    async Task AddSuggestionsAsync(List<Karatel.Act> sug)
+    {
+        var cards = new List<ChartEntry>();
+        cardCts?.Cancel();
+        cardCts = new CancellationTokenSource();
+        foreach (var a in sug.Take(3))
+        {
+            try
+            {
+                string q = (a.Name + " " + a.Query).Trim();
+                if (q.Length == 0) continue;
+                var found = await MusicSearch.SearchAsync(q, cardCts.Token);
+                var best = found.FirstOrDefault(x => LyricsMatch.Norm(x.Title) == LyricsMatch.Norm(a.Query)) ?? found.FirstOrDefault();
+                if (best == null || cards.Any(x => x.Title == best.Title && x.Artist == best.Artist)) continue;
+                cards.Add(best);
+                AddCard(best);
+            }
+            catch { }
+        }
+        if (cards.Count > 0 && Karatel.History.Count > 0) Karatel.History[^1].Cards = cards;
     }
 
     async Task ScrollDown()
@@ -72,14 +193,18 @@ public partial class KaratelPage : ContentPage
         Chat.Add(typing);
         _ = ScrollDown();
         var ans = await Karatel.AskAsync(text);
-        Chat.Remove(typing);
         AddBubble(ans.Reply, false);
+        var sug = ans.Actions.Where(a => a.Type == "suggest_track").ToList();
+        var rest = ans.Actions.Where(a => a.Type != "suggest_track").ToList();
+        if (sug.Count > 0) await AddSuggestionsAsync(sug);
+        Chat.Remove(typing);
         busy = false;
-        if (ans.Actions.Count > 0)
+        // карточки трека чат не закрывают; остальные команды (открыть раздел, включить, поиск) — как раньше
+        if (rest.Count > 0)
         {
             await Task.Delay(600);
             await CloseAsync();
-            await Karatel.RunAsync(ans.Actions);
+            await Karatel.RunAsync(rest);
         }
     }
 
@@ -101,7 +226,11 @@ public partial class KaratelPage : ContentPage
     {
         VoiceInput.Stop();
         open = false;
+#if IOS
+        try { var v = sheetVc; sheetVc = null; if (v != null) await v.DismissViewControllerAsync(true); } catch { }
+#else
         try { await Navigation.PopModalAsync(); } catch { }
+#endif
     }
 
     async void OnClose(object sender, EventArgs e) { Haptic.Tap(); await CloseAsync(); }

@@ -10,7 +10,7 @@ namespace KaraokeApp.Services;
 /// </summary>
 public static class Karatel
 {
-    public sealed record Msg(string Role, string Text);
+    public sealed record Msg(string Role, string Text) { public List<ChartEntry> Cards { get; set; } }
     public sealed record Act(string Type, string Query, string Name);
     public sealed record Answer(string Reply, List<Act> Actions);
 
@@ -20,7 +20,7 @@ public static class Karatel
     // то же, что разрешает сервер; всё остальное игнорируется и здесь
     static readonly HashSet<string> Allowed = new()
     {
-        "search", "play_pause", "next", "prev", "shuffle", "open_player", "open_home", "open_charts",
+        "suggest_track", "search", "play_pause", "next", "prev", "shuffle", "open_player", "open_home", "open_charts",
         "open_recs", "open_library", "open_settings", "open_backup", "open_account", "check_update"
     };
 
@@ -79,6 +79,7 @@ public static class Karatel
             {
                 switch (a.Type)
                 {
+                    case "suggest_track": break;   // карточки показывает окно чата
                     case "search":
                         if (!string.IsNullOrWhiteSpace(a.Query)) Pages.SearchPage.RunQuery(a.Query);
                         break;
