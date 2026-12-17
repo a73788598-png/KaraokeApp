@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:c="clr-namespace:KaraokeApp.Controls"
              x:Class="KaraokeApp.Pages.ChartTrackPage"
              Shell.TabBarIsVisible="{OnPlatform iOS=True, Android=False}">
     <Grid RowDefinitions="Auto,*,Auto" Padding="{OnPlatform iOS='20,8,20,110', Android='20,8,20,20'}" RowSpacing="12">
@@ -34,6 +35,29 @@
                     </Border>
                 </HorizontalStackLayout>
 
+                <Grid x:Name="StatsRow" IsVisible="False" ColumnDefinitions="*,*,*,*" Margin="0,2,0,0">
+                    <VerticalStackLayout Spacing="4" HorizontalOptions="Center">
+                        <Image Source="i_eye.png" WidthRequest="22" HeightRequest="22" Opacity="0.85" HorizontalOptions="Center" />
+                        <Label x:Name="StatV" FontSize="14" FontAttributes="Bold" HorizontalOptions="Center" />
+                        <Label Text="просмотры" FontSize="10" TextColor="{StaticResource MutedColor}" HorizontalOptions="Center" />
+                    </VerticalStackLayout>
+                    <VerticalStackLayout Grid.Column="1" Spacing="4" HorizontalOptions="Center">
+                        <Image Source="i_listen.png" WidthRequest="22" HeightRequest="22" Opacity="0.85" HorizontalOptions="Center" />
+                        <Label x:Name="StatL" FontSize="14" FontAttributes="Bold" HorizontalOptions="Center" />
+                        <Label Text="прослушивания" FontSize="10" TextColor="{StaticResource MutedColor}" HorizontalOptions="Center" />
+                    </VerticalStackLayout>
+                    <VerticalStackLayout Grid.Column="2" Spacing="4" HorizontalOptions="Center">
+                        <Image Source="i_mic.png" WidthRequest="22" HeightRequest="22" Opacity="0.85" HorizontalOptions="Center" />
+                        <Label x:Name="StatC" FontSize="14" FontAttributes="Bold" HorizontalOptions="Center" />
+                        <Label Text="сделали караоке" FontSize="10" TextColor="{StaticResource MutedColor}" HorizontalOptions="Center" />
+                    </VerticalStackLayout>
+                    <VerticalStackLayout Grid.Column="3" Spacing="4" HorizontalOptions="Center">
+                        <Image Source="i_heart_solid.png" WidthRequest="22" HeightRequest="22" Opacity="0.85" HorizontalOptions="Center" />
+                        <Label x:Name="StatH" FontSize="14" FontAttributes="Bold" HorizontalOptions="Center" />
+                        <Label Text="в избранном" FontSize="10" TextColor="{StaticResource MutedColor}" HorizontalOptions="Center" />
+                    </VerticalStackLayout>
+                </Grid>
+
                 <Border BackgroundColor="{StaticResource SurfaceColor}" Stroke="#23232F" StrokeThickness="1" Padding="16">
                     <Border.StrokeShape><RoundRectangle CornerRadius="16" /></Border.StrokeShape>
                     <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
@@ -48,6 +72,7 @@
             <ImageButton Source="i_chevron.png" WidthRequest="44" HeightRequest="44" Padding="10"
                          BackgroundColor="Transparent" Clicked="OnBack" SemanticProperties.Description="Назад" />
             <Label Grid.Column="1" x:Name="ChartLabel" Style="{StaticResource Caps}" HorizontalOptions="Center" VerticalOptions="Center" />
+            <c:HeartToggle x:Name="HeartTop" Grid.Column="2" Plain="True" Box="44" />
         </Grid>
 
         <VerticalStackLayout Grid.Row="2" Spacing="10">

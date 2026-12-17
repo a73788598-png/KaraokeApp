@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="KaraokeApp.Pages.BanPage"
+             Shell.TabBarIsVisible="False" Shell.NavBarIsVisible="False">
+    <VerticalStackLayout Padding="28" Spacing="14" VerticalOptions="Center">
+        <Label Text="Доступ ограничен" Style="{StaticResource H1}" HorizontalTextAlignment="Center" />
+        <Label x:Name="ReasonLabel" FontSize="16" HorizontalTextAlignment="Center" />
+        <Label x:Name="UntilLabel" FontSize="16" FontAttributes="Bold" TextColor="{StaticResource AccentColor}" HorizontalTextAlignment="Center" />
+        <Label FontSize="14" TextColor="{StaticResource MutedColor}" HorizontalTextAlignment="Center"
+               Text="Скачанные треки и караоке работают как обычно. Закрыты только функции, которым нужен наш сервер: статистика, Каратель, озвучка." />
+        <Label Text="Это ошибка? Написать" FontSize="16" FontAttributes="Bold" TextColor="{StaticResource AccentColor}"
+               TextDecorations="Underline" HorizontalTextAlignment="Center" Padding="0,8">
+            <Label.GestureRecognizers><TapGestureRecognizer Tapped="OnWrite" /></Label.GestureRecognizers>
+        </Label>
+        <Button Text="Закрыть" Clicked="OnClose" HeightRequest="50" CornerRadius="16" Margin="0,10,0,0" />
+    </VerticalStackLayout>
+</ContentPage>

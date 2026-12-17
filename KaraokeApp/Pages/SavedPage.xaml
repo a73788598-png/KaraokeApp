@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:s="clr-namespace:KaraokeApp.Services"
+             xmlns:c="clr-namespace:KaraokeApp.Controls"
+             x:Class="KaraokeApp.Pages.SavedPage"
+             Shell.TabBarIsVisible="{OnPlatform iOS=True, Android=False}">
+    <Grid RowDefinitions="Auto,*" Padding="0,8,0,0">
+        <Grid ColumnDefinitions="44,*" Padding="20,0">
+            <ImageButton Source="i_chevron.png" WidthRequest="44" HeightRequest="44" Padding="10"
+                         BackgroundColor="Transparent" Clicked="OnBack" SemanticProperties.Description="Назад" />
+            <Label Grid.Column="1" Text="Сохранённые" Style="{StaticResource H1}" VerticalOptions="Center" Margin="6,0,0,0" />
+        </Grid>
+        <CollectionView x:Name="List" Grid.Row="1" SelectionMode="None">
+            <CollectionView.EmptyView>
+                <Label x:Name="EmptyLabel" Margin="20,16" FontSize="15" TextColor="{StaticResource MutedColor}"
+                       Text="Нажмите сердечко у любого трека в чартах, поиске или рекомендациях — он появится здесь. Скачивать его не обязательно." />
+            </CollectionView.EmptyView>
+            <CollectionView.Footer><BoxView HeightRequest="{OnPlatform iOS=200, Android=20}" Color="Transparent" /></CollectionView.Footer>
+            <CollectionView.ItemTemplate>
+                <DataTemplate x:DataType="s:SavedItem">
+                    <Grid Padding="20,7" ColumnDefinitions="56,*,Auto" ColumnSpacing="12">
+                        <Grid.GestureRecognizers><TapGestureRecognizer Tapped="OnTapped" /></Grid.GestureRecognizers>
+                        <Border WidthRequest="56" HeightRequest="56" StrokeThickness="0" BackgroundColor="#2A2A3A">
+                            <Border.StrokeShape><RoundRectangle CornerRadius="12" /></Border.StrokeShape>
+                            <Image Source="{Binding CoverUrl}" Aspect="AspectFill" />
+                        </Border>
+                        <VerticalStackLayout Grid.Column="1" VerticalOptions="Center" Spacing="2">
+                            <Label Text="{Binding Title}" FontSize="16" FontAttributes="Bold" LineBreakMode="TailTruncation" />
+                            <Label Text="{Binding Artist}" FontSize="14" TextColor="{StaticResource MutedColor}" LineBreakMode="TailTruncation" />
+                        </VerticalStackLayout>
+                        <c:HeartToggle Grid.Column="2" Plain="True" Box="40" VerticalOptions="Center" />
+                    </Grid>
+                </DataTemplate>
+            </CollectionView.ItemTemplate>
+        </CollectionView>
+    </Grid>
+</ContentPage>

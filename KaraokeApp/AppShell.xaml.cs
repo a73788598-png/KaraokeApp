@@ -25,6 +25,8 @@ public partial class AppShell : Shell
         Routing.RegisterRoute("stickers", typeof(Pages.StickersPage));
         Routing.RegisterRoute("backup", typeof(Pages.BackupPage));
         Routing.RegisterRoute("debug", typeof(Pages.DebugPage));
+        Routing.RegisterRoute("saved", typeof(Pages.SavedPage));
+        Routing.RegisterRoute("ban", typeof(Pages.BanPage));
         Routing.RegisterRoute("karatel-settings", typeof(Pages.KaratelSettingsPage));
         Navigating += (_, e) => Services.Dbg.Log("nav", "→ " + e.Target?.Location?.OriginalString + " (" + e.Source + ")");
         Navigated += (_, e) => { Services.Dbg.Log("nav", "готово: " + e.Current?.Location?.OriginalString + " страница " + Shell.Current?.CurrentPage?.GetType().Name); UpdateTabIcons(); NativeTabs(); };

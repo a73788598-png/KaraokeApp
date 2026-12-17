@@ -34,7 +34,7 @@
         </CollectionView.Header>
         <CollectionView.ItemTemplate>
           <DataTemplate x:DataType="s:ChartEntry">
-            <Grid Padding="20,6" ColumnDefinitions="40,56,*" ColumnSpacing="12">
+            <Grid Padding="20,6" ColumnDefinitions="40,56,*,Auto" ColumnSpacing="12">
               <Grid.GestureRecognizers><TapGestureRecognizer Tapped="OnChartTapped" /></Grid.GestureRecognizers>
               <VerticalStackLayout VerticalOptions="Center" Spacing="1">
                 <Label Text="{Binding PositionText}" FontSize="17" FontAttributes="Bold" HorizontalOptions="Center" />
@@ -54,6 +54,7 @@
                   <Label Grid.Column="1" Text="{Binding Artist}" FontSize="13" TextColor="{StaticResource MutedColor}" LineBreakMode="TailTruncation" />
                 </Grid>
               </VerticalStackLayout>
+              <c:HeartToggle Grid.Column="3" Plain="True" Box="38" VerticalOptions="Center" />
             </Grid>
           </DataTemplate>
         </CollectionView.ItemTemplate>

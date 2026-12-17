@@ -30,6 +30,17 @@ public partial class App : Application
         w.Destroying += (_, _) => KaraokeApp.Services.Dbg.Log("app", "Destroying");
         MainThread.BeginInvokeOnMainThread(async () => { await Task.Delay(1200); KaraokeApp.Services.Stickers.Apply(); });
         MainThread.BeginInvokeOnMainThread(async () => { await Task.Delay(600); await KaraokeApp.Services.Playback.RestoreLastAsync(); });
+        // статистика/бан: отправить накопленные офлайн-события, узнать статус; если бан ещё действует — показать экран
+        MainThread.BeginInvokeOnMainThread(async () =>
+        {
+            try
+            {
+                await Task.Delay(2500);
+                if (KaraokeApp.Services.Stats.Banned) KaraokeApp.Services.Stats.ShowBanPage();
+                await KaraokeApp.Services.Stats.FlushAsync(null);
+            }
+            catch { }
+        });
         return w;
     }
 }

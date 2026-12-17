@@ -58,6 +58,21 @@
                 </Border>
                 <Border Padding="16" BackgroundColor="{StaticResource SurfaceColor}" Stroke="{StaticResource CardStrokeColor}" StrokeThickness="1">
                     <Border.StrokeShape><RoundRectangle CornerRadius="20" /></Border.StrokeShape>
+                    <Border.GestureRecognizers><TapGestureRecognizer Tapped="OnSaved" /></Border.GestureRecognizers>
+                    <Grid ColumnDefinitions="52,*,Auto" ColumnSpacing="14">
+                        <Border Background="{StaticResource NeonBrush}" StrokeThickness="0" WidthRequest="52" HeightRequest="52">
+                            <Border.StrokeShape><RoundRectangle CornerRadius="16" /></Border.StrokeShape>
+                            <Image Source="i_heart_solid.png" WidthRequest="26" HeightRequest="26" HorizontalOptions="Center" VerticalOptions="Center" />
+                        </Border>
+                        <VerticalStackLayout Grid.Column="1" VerticalOptions="Center" Spacing="2">
+                            <Label Text="Сохранённые" FontSize="17" FontAttributes="Bold" />
+                            <Label x:Name="SavedCount" FontSize="13" TextColor="{StaticResource MutedColor}" />
+                        </VerticalStackLayout>
+                        <Label Grid.Column="2" Text="›" FontSize="26" TextColor="{StaticResource DimColor}" VerticalOptions="Center" />
+                    </Grid>
+                </Border>
+                <Border Padding="16" BackgroundColor="{StaticResource SurfaceColor}" Stroke="{StaticResource CardStrokeColor}" StrokeThickness="1">
+                    <Border.StrokeShape><RoundRectangle CornerRadius="20" /></Border.StrokeShape>
                     <Border.GestureRecognizers><TapGestureRecognizer Tapped="OnDownloaded" /></Border.GestureRecognizers>
                     <Grid ColumnDefinitions="52,*,Auto" ColumnSpacing="14">
                         <Border Background="{StaticResource NeonBrush}" StrokeThickness="0" WidthRequest="52" HeightRequest="52">

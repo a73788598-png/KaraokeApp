@@ -369,6 +369,7 @@ public static class Playback
     {
         var p = Player;
         if (p == null) return;
+        Stats.ListenTick(Track, p.IsPlaying, p);
 
         // идёт переход: новый трек нарастает, прежний затихает (равная мощность, без провала громкости)
         if (outgoing != null)

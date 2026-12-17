@@ -175,7 +175,7 @@ public partial class PlayerPage : ContentPage
         Glow(DevicesButton, OutputRoute.PreferredId != 0);
         Glow(MixerToggle, MixerBox.IsVisible);
         if (QueueOverlay.IsVisible) BuildQueue();
-        if (track != null) HeartButton.Source = track.Favorite ? "i_heart_on.png" : "i_heart_off.png";
+        if (track != null) HeartButton.Source = track.Favorite ? "i_heart_red.png" : "i_heart_line.png";
     }
 
     /// <summary>Включённая кнопка подсвечивается мягкой розовой заливкой, выключенная — прозрачная.</summary>
@@ -191,8 +191,7 @@ public partial class PlayerPage : ContentPage
     {
         if (track == null) return;
         Haptic.Tap();
-        track.Favorite = !track.Favorite;
-        Library.Save();
+        Hearts.Toggle(track);
         UpdateOptions();
     }
 

@@ -51,7 +51,7 @@
             <CollectionView x:Name="Results" SelectionMode="None" Margin="-20,0,-20,0">
                 <CollectionView.ItemTemplate>
                     <DataTemplate x:DataType="s:ChartEntry">
-                        <Grid Padding="20,7" ColumnDefinitions="56,*,Auto" ColumnSpacing="14">
+                        <Grid Padding="20,7" ColumnDefinitions="56,*,Auto,Auto" ColumnSpacing="10">
                             <Grid.GestureRecognizers><TapGestureRecognizer Tapped="OnResultTapped" /></Grid.GestureRecognizers>
                             <Border WidthRequest="56" HeightRequest="56" StrokeThickness="0" BackgroundColor="{Binding CoverColor}">
                                 <Border.StrokeShape><RoundRectangle CornerRadius="10" /></Border.StrokeShape>
@@ -73,6 +73,7 @@
                                 <Border.StrokeShape><RoundRectangle CornerRadius="10" /></Border.StrokeShape>
                                 <Label Text="Скачан" FontSize="11" FontAttributes="Bold" TextColor="{StaticResource AccentColor}" />
                             </Border>
+                            <c:HeartToggle Grid.Column="3" Plain="True" Box="38" VerticalOptions="Center" />
                         </Grid>
                     </DataTemplate>
                 </CollectionView.ItemTemplate>

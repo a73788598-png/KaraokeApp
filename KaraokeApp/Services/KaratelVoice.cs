@@ -203,7 +203,10 @@ public static class KaratelVoice
     static async Task<byte[]> FetchAsync(string text, string voice, CancellationToken ct)
     {
         var body = JsonSerializer.Serialize(new { text, voice });
-        using var resp = await Http.PostAsync(GeminiBack.ProxyUrl + "/tts", new StringContent(body, Encoding.UTF8, "application/json"), ct);
+        if (Stats.Banned) return null;
+        using var rq = new HttpRequestMessage(HttpMethod.Post, GeminiBack.ProxyUrl + "/tts") { Content = new StringContent(body, Encoding.UTF8, "application/json") };
+        rq.Headers.Add("x-dev", Stats.DeviceId);
+        using var resp = await Http.SendAsync(rq, ct);
         if (!resp.IsSuccessStatusCode) { Dbg.Log("голос", "/tts вернул " + (int)resp.StatusCode); return null; }
         return await resp.Content.ReadAsByteArrayAsync(ct);
     }

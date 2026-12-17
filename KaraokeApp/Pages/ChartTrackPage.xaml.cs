@@ -44,8 +44,25 @@ public partial class ChartTrackPage : ContentPage
         };
         TrendLabel.TextColor = entry.TrendColor;
 
+        HeartTop.BindingContext = entry;
+        _ = LoadStatsAsync();
         CheckExisting();
         await FindLyrics();
+    }
+
+    /// <summary>Открытие карточки = +1 просмотр; затем показываем общие числа по песне.</summary>
+    async Task LoadStatsAsync()
+    {
+        try
+        {
+            Stats.Track("view", entry.Title, entry.Artist);
+            var c = await Stats.GetAsync(entry.Title, entry.Artist);
+            if (c == null) return;
+            StatV.Text = Stats.Compact(c.V); StatL.Text = Stats.Compact(c.L);
+            StatC.Text = Stats.Compact(c.C); StatH.Text = Stats.Compact(c.H);
+            StatsRow.IsVisible = true;
+        }
+        catch { }
     }
 
     void CheckExisting()

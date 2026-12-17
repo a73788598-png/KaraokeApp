@@ -423,7 +423,10 @@ public static class Karatel
                     settings = BuildSettingsCtx()
                 }
             });
-            using var resp = await Http.PostAsync(GeminiBack.ProxyUrl + "/assistant", new StringContent(body, Encoding.UTF8, "application/json"));
+            if (Stats.Banned) { Stats.ShowBanPage(); return new Answer("Доступ к серверным функциям ограничен. Подробности — на экране «Доступ ограничен».", new()); }
+            using var rq = new HttpRequestMessage(HttpMethod.Post, GeminiBack.ProxyUrl + "/assistant") { Content = new StringContent(body, Encoding.UTF8, "application/json") };
+            rq.Headers.Add("x-dev", Stats.DeviceId);
+            using var resp = await Http.SendAsync(rq);
             if ((int)resp.StatusCode >= 500) throw new HttpRequestException("сервер/Gemini недоступен: " + (int)resp.StatusCode);
             var json = await resp.Content.ReadAsStringAsync();
             using var doc = JsonDocument.Parse(json);

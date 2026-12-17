@@ -23,6 +23,7 @@ public partial class LibraryPage : ContentPage
         int fav = Library.Items.Count(t => t.Favorite);
         FavCount.Text = fav == 0 ? "Отмечайте треки сердечком в плеере" : $"{fav} шт.";
         DownCount.Text = $"{n} шт.";
+        SavedCount.Text = Hearts.Saved.Count == 0 ? "Сердечко у трека в чартах и поиске" : $"{Hearts.Saved.Count} шт.";
         EmptyHint.IsVisible = n == 0;
         _ = CheckBackupAsync();
     }
@@ -108,6 +109,12 @@ public partial class LibraryPage : ContentPage
         Haptic.Tap();
         TracksPage.Favorites = true;
         await Shell.Current.GoToAsync("tracks");
+    }
+
+    async void OnSaved(object sender, TappedEventArgs e)
+    {
+        Haptic.Tap();
+        await Shell.Current.GoToAsync("saved");
     }
 
     async void OnDownloaded(object sender, TappedEventArgs e)

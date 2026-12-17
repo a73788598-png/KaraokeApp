@@ -184,6 +184,7 @@ public static class Separator
                 Created = DateTime.Now
             };
             Library.Add(item);
+            Stats.Track("karaoke", item.Title, item.Artist);
             return item;
         }
         catch

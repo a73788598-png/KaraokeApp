@@ -94,6 +94,7 @@
                     <Label Text="{Binding Initial}" FontSize="48" FontAttributes="Bold" TextColor="#0A0A0F" HorizontalOptions="Center" VerticalOptions="Center" />
                     <Image Source="{Binding CoverUrl}" Aspect="AspectFill" IsVisible="{Binding HasCover}" />
                     <Image Source="i_explicit.png" WidthRequest="20" HeightRequest="20" HorizontalOptions="End" VerticalOptions="Start" Margin="0,8,8,0" IsVisible="{Binding Explicit}" />
+                    <c:HeartToggle Box="30" HorizontalOptions="End" VerticalOptions="End" Margin="0,0,6,6" />
                   </Grid>
                 </Border>
                 <Label Text="{Binding Title}" FontSize="13" FontAttributes="Bold" LineBreakMode="TailTruncation" />
@@ -142,6 +143,7 @@
                     <Label Text="{Binding Initial}" FontSize="48" FontAttributes="Bold" TextColor="#0A0A0F" HorizontalOptions="Center" VerticalOptions="Center" />
                     <Image Source="{Binding CoverFile}" Aspect="AspectFill" />
                     <Image Source="i_explicit.png" WidthRequest="20" HeightRequest="20" HorizontalOptions="End" VerticalOptions="Start" Margin="0,8,8,0" IsVisible="{Binding IsExplicit}" />
+                    <c:HeartToggle Box="30" HorizontalOptions="End" VerticalOptions="End" Margin="0,0,6,6" />
                   </Grid>
                 </Border>
                 <Label Text="{Binding Title}" FontSize="13" FontAttributes="Bold" LineBreakMode="TailTruncation" />
