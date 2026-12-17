@@ -69,9 +69,21 @@ static class IosTabs
                     BackgroundColor = UIColor.FromWhiteAlpha(0f, 0.42f),
                     AutoresizingMask = UIViewAutoresizing.FlexibleWidth | UIViewAutoresizing.FlexibleHeight,
                 };
-                dim.Layer.CornerRadius = (nfloat)(platter.Bounds.Height / 2);
+                var pr = platter.Layer.CornerRadius;
+                dim.Layer.CornerRadius = pr > 0 ? pr : (nfloat)(platter.Bounds.Height / 2);   // скругление берём у самой подложки, чтобы форма совпала
+                try { dim.Layer.CornerCurve = platter.Layer.CornerCurve; } catch { }
                 platter.InsertSubview(dim, 0);
             }
+            void Dump(UIView v, int d)
+            {
+                if (d > 4) return;
+                foreach (var c in v.Subviews)
+                {
+                    KaraokeApp.Services.Dbg.Log("панель-дерево", new string(' ', d * 2) + c.GetType().Name + " кадр " + (int)c.Frame.X + "," + (int)c.Frame.Y + " " + (int)c.Frame.Width + "x" + (int)c.Frame.Height + " радиус " + c.Layer.CornerRadius.ToString("0") + " обрезка " + c.ClipsToBounds + " тег " + c.Tag);
+                    Dump(c, d + 1);
+                }
+            }
+            if (changed) Dump(tc.TabBar, 0);
             KaraokeApp.Services.Dbg.Log("панель", "стиль: " + (tint ? "тёмная" : "обычная") + ", подложка " + platter.GetType().Name + " " + (int)platter.Bounds.Width + "x" + (int)platter.Bounds.Height);
         }
         catch { }
