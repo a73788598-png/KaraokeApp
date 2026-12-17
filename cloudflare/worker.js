@@ -311,7 +311,7 @@ async function assistant(req, env) {
     contents,
     generationConfig: {
       temperature: 0.7,
-      maxOutputTokens: 500,
+      maxOutputTokens: 1200,
       responseMimeType: "application/json",
       responseSchema: {
         type: "OBJECT",
@@ -325,7 +325,7 @@ async function assistant(req, env) {
   };
 
   let lastStatus = 502;
-  for (const model of ["gemini-2.5-flash", "gemini-2.0-flash"]) {
+  for (const model of ["gemini-3.5-flash-lite", "gemini-3.5-flash"]) {
     const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
       method: "POST",
       headers: { "content-type": "application/json", "x-goog-api-key": env.GEMINI_KEY },
