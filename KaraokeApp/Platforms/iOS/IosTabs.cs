@@ -184,9 +184,9 @@ static class IosTabs
                         items.Add(Act("Мои скачанные", "arrow.down.circle", () => { KaraokeApp.Pages.TracksPage.Favorites = false; Go("tracks"); }));
                         break;
                     case 1:
-                        items.Add(Act("Яндекс Музыка", "music.note.list", () => { KaraokeApp.Services.HomeFeed.Filter = KaraokeApp.Services.Charts.Yandex; Go("//charts"); }));
-                        items.Add(Act("Spotify", "music.note.list", () => { KaraokeApp.Services.HomeFeed.Filter = KaraokeApp.Services.Charts.Spotify; Go("//charts"); }));
-                        items.Add(Act("Apple Music", "music.note.list", () => { KaraokeApp.Services.HomeFeed.Filter = KaraokeApp.Services.Charts.Apple; Go("//charts"); }));
+                        items.Add(Act("Яндекс Музыка", "music.note.list", () => KaraokeApp.Pages.ChartsPage.Pick(KaraokeApp.Services.Charts.Yandex)));
+                        items.Add(Act("Spotify", "music.note.list", () => KaraokeApp.Pages.ChartsPage.Pick(KaraokeApp.Services.Charts.Spotify)));
+                        items.Add(Act("Apple Music", "music.note.list", () => KaraokeApp.Pages.ChartsPage.Pick(KaraokeApp.Services.Charts.Apple)));
                         break;
                     case 2:
                         var rec = KaraokeApp.Services.HomeFeed.Recent.Take(3).ToList();
@@ -222,9 +222,9 @@ static class IosTabs
                 items.Add(I("Мои скачанные", "arrow.down.circle", () => { KaraokeApp.Pages.TracksPage.Favorites = false; Go("tracks"); }));
                 break;
             case 1:
-                items.Add(I("Яндекс Музыка", "music.note.list", () => { KaraokeApp.Services.HomeFeed.Filter = KaraokeApp.Services.Charts.Yandex; Go("//charts"); }));
-                items.Add(I("Spotify", "music.note.list", () => { KaraokeApp.Services.HomeFeed.Filter = KaraokeApp.Services.Charts.Spotify; Go("//charts"); }));
-                items.Add(I("Apple Music", "music.note.list", () => { KaraokeApp.Services.HomeFeed.Filter = KaraokeApp.Services.Charts.Apple; Go("//charts"); }));
+                items.Add(I("Яндекс Музыка", "music.note.list", () => KaraokeApp.Pages.ChartsPage.Pick(KaraokeApp.Services.Charts.Yandex)));
+                items.Add(I("Spotify", "music.note.list", () => KaraokeApp.Pages.ChartsPage.Pick(KaraokeApp.Services.Charts.Spotify)));
+                items.Add(I("Apple Music", "music.note.list", () => KaraokeApp.Pages.ChartsPage.Pick(KaraokeApp.Services.Charts.Apple)));
                 break;
             case 2:
                 var rec = KaraokeApp.Services.HomeFeed.Recent.Take(3).ToList();

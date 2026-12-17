@@ -146,9 +146,9 @@ public sealed class MatteTabBar : ContentView
                 l.Add(("Мои скачанные", () => { Pages.TracksPage.Favorites = false; Go("tracks"); }));
                 break;
             case 1:
-                l.Add(("Яндекс Музыка", () => { HomeFeed.Filter = Charts.Yandex; Go("//charts"); }));
-                l.Add(("Spotify", () => { HomeFeed.Filter = Charts.Spotify; Go("//charts"); }));
-                l.Add(("Apple Music", () => { HomeFeed.Filter = Charts.Apple; Go("//charts"); }));
+                l.Add(("Яндекс Музыка", () => KaraokeApp.Pages.ChartsPage.Pick(Charts.Yandex)));
+                l.Add(("Spotify", () => KaraokeApp.Pages.ChartsPage.Pick(Charts.Spotify)));
+                l.Add(("Apple Music", () => KaraokeApp.Pages.ChartsPage.Pick(Charts.Apple)));
                 break;
             case 2:
                 var rec = HomeFeed.Recent.Take(3).ToList();

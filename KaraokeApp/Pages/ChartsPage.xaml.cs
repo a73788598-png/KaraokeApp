@@ -9,7 +9,22 @@ public partial class ChartsPage : ContentPage
     DateTime shownAt;
     CancellationTokenSource cts;
 
-    public ChartsPage() { InitializeComponent(); }
+    static WeakReference<ChartsPage> live;
+    public ChartsPage() { InitializeComponent(); live = new WeakReference<ChartsPage>(this); }
+
+    /// <summary>Выбрать чарт из меню долгого нажатия: работает и когда страница уже открыта (OnAppearing тогда не вызывается).</summary>
+    public static async void Pick(string f)
+    {
+        try
+        {
+            HomeFeed.Filter = f;
+            await Shell.Current.GoToAsync("//charts");
+            if (live != null && live.TryGetTarget(out var pg)) { shownResetFor(pg); _ = pg.Load(f, false); }
+        }
+        catch { }
+    }
+    static void shownResetFor(ChartsPage pg) { pg.shown = null; }
+
 
     protected override void OnAppearing()
     {
