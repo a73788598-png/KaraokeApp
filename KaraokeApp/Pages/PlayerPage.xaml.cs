@@ -83,6 +83,7 @@ public partial class PlayerPage : ContentPage
         {
             opening = true;
             TitleLabel.Text = t.Title;
+            try { ExpBadge.IsVisible = t.IsExplicit; } catch { }
             ArtistLabel.Text = $"{t.Artist} · {t.ModeText}";
             CoverLetter.Text = t.Initial;
             Cover.BackgroundColor = t.CoverColor;
@@ -136,6 +137,7 @@ public partial class PlayerPage : ContentPage
         track = t;
         AppState.Current = t;
         TitleLabel.Text = t.Title;
+        try { ExpBadge.IsVisible = t.IsExplicit; } catch { }
         ArtistLabel.Text = $"{t.Artist} · {t.ModeText}";
         CoverLetter.Text = t.Initial;
         Cover.BackgroundColor = t.CoverColor;

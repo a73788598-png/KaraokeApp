@@ -41,7 +41,10 @@
             <VerticalStackLayout Grid.Column="1" VerticalOptions="Center" Spacing="4">
                 <VerticalStackLayout.GestureRecognizers><TapGestureRecognizer Tapped="OnEditTrack" /></VerticalStackLayout.GestureRecognizers>
                 <Label x:Name="TitleLabel" FontSize="19" FontAttributes="Bold" LineBreakMode="TailTruncation" />
-                <Label x:Name="ArtistLabel" FontSize="14" TextColor="{StaticResource MutedColor}" LineBreakMode="TailTruncation" />
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6">
+                    <Image x:Name="ExpBadge" Source="i_explicit.png" WidthRequest="16" HeightRequest="16" VerticalOptions="Center" IsVisible="False" />
+                    <Label x:Name="ArtistLabel" Grid.Column="1" FontSize="14" TextColor="{StaticResource MutedColor}" LineBreakMode="TailTruncation" />
+                </Grid>
             </VerticalStackLayout>
             <ImageButton Grid.Column="2" Source="i_pencil.png" WidthRequest="44" HeightRequest="44" Padding="11"
                          BackgroundColor="Transparent" Clicked="OnEditTrack" SemanticProperties.Description="Изменить название и обложку" />

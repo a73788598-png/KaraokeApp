@@ -19,7 +19,10 @@
             </Border>
             <VerticalStackLayout Grid.Column="1" VerticalOptions="Center" Spacing="2">
                 <Label x:Name="TitleLabel" FontSize="14" FontAttributes="Bold" LineBreakMode="TailTruncation" />
-                <Label x:Name="SubLabel" FontSize="12" TextColor="#9A9AB0" LineBreakMode="TailTruncation" />
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="5">
+                    <Image x:Name="ExpBadge" Source="i_explicit.png" WidthRequest="14" HeightRequest="14" VerticalOptions="Center" IsVisible="False" />
+                    <Label x:Name="SubLabel" Grid.Column="1" FontSize="12" TextColor="#9A9AB0" LineBreakMode="TailTruncation" />
+                </Grid>
             </VerticalStackLayout>
             <ImageButton Grid.Column="2" Source="i_devices.png" Padding="9" WidthRequest="40" HeightRequest="44"
                          BackgroundColor="Transparent" Clicked="OnDevices" SemanticProperties.Description="Устройство вывода звука" />

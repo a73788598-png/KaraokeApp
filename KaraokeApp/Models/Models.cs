@@ -73,6 +73,21 @@ public class TrackItem
 
     [JsonIgnore] public string Initial => CoverPalette.Initial(Title);
     [JsonIgnore] public Color CoverColor => CoverPalette.For(Title + Artist);
+
+    string expSynced, expPlain; bool expValue, expKnown;
+    /// <summary>Значок «E»: в тексте есть мат или явные упоминания наркотиков (считается по тексту, пересчитывается при его смене).</summary>
+    [JsonIgnore] public bool IsExplicit
+    {
+        get
+        {
+            if (!expKnown || !ReferenceEquals(expSynced, SyncedLyrics) || !ReferenceEquals(expPlain, PlainLyrics))
+            {
+                expSynced = SyncedLyrics; expPlain = PlainLyrics; expKnown = true;
+                try { expValue = KaraokeApp.Services.ExplicitCheck.Check(string.IsNullOrWhiteSpace(SyncedLyrics) ? PlainLyrics : SyncedLyrics); } catch { expValue = false; }
+            }
+            return expValue;
+        }
+    }
     [JsonIgnore] public string ModeText => Mode == "neural" ? "Нейросеть" : "Быстрый режим";
     public string CoverName { get; set; } = "cover.jpg";
     /// <summary>Тайминги текста уже выровнены по дорожке вокала.</summary>

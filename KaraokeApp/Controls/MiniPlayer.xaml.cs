@@ -71,6 +71,7 @@ public partial class MiniPlayer : ContentView
         if (shownId == t.Id && TitleLabel.Text == t.Title && CoverImage.Source != null) return;
         shownId = t.Id;
         TitleLabel.Text = t.Title;
+        try { ExpBadge.IsVisible = t.IsExplicit; } catch { }
         CoverLetter.Text = t.Initial;
         Cover.BackgroundColor = t.CoverColor;
         CoverImage.Source = t.CoverFile;
