@@ -12,7 +12,7 @@ public static class Karatel
 {
     public sealed record Msg(string Role, string Text) { public List<ChartEntry> Cards { get; set; } }
     public sealed record Act(string Type, string Query, string Name);
-    public sealed record Answer(string Reply, List<Act> Actions);
+    public sealed record Answer(string Reply, List<Act> Actions, bool Local = false);
 
     public static List<Msg> History = new();
 
@@ -85,6 +85,48 @@ public static class Karatel
         "open_recs", "open_library", "open_settings", "open_backup", "open_account", "check_update"
     };
 
+
+    // ---------- простые команды плеера: понимаем сами, без сервера и без раздумий ----------
+    static readonly System.Text.RegularExpressions.Regex Fill = new(@"\b(кара|каратель|карателя|пожалуйста|плиз|давай|ну|а|и|мне|нам|ка|быстро|сейчас)\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.Compiled);
+
+    /// <summary>Распознать базовую команду («следующий трек», «перемешай», «пауза»…). null — это не простая команда.</summary>
+    public static (string Reply, Act Act)? MatchLocal(string text)
+    {
+        string t = (text ?? "").ToLowerInvariant().Replace('ё', 'е');
+        t = System.Text.RegularExpressions.Regex.Replace(t, @"[^\p{L}\p{N}\s]", " ");
+        t = Fill.Replace(t, " ");
+        t = System.Text.RegularExpressions.Regex.Replace(t, @"\s+", " ").Trim();
+        if (t.Length == 0 || t.Split(' ').Length > 7) return null;
+        bool has = Playback.Track != null;
+        bool Any(params string[] k) => k.Any(x => t.Contains(x));
+
+        if (Any("перемеша", "смеша", "вперемешку", "шафл", "shuffle"))
+        {
+            if (Any("выключи", "отключи", "не мешай", "убери", "останови", "хватит"))
+                { if (Playback.Shuffle) return ("Выключил перемешивание", new Act("shuffle", "", "")); return ("Перемешивание и так выключено", null); }
+            if (Playback.Shuffle) return ("Треки уже перемешаны 😉", null);
+            return ("Перемешал треки", new Act("shuffle", "", ""));
+        }
+        if (Any("следующ", "дальше", "скип", "пропусти", "переключи", "next") && !Any("предыдущ"))
+            return has ? ("Включаю следующий трек", new Act("next", "", "")) : ("Сейчас ничего не играет — выбери трек", null);
+        if (Any("предыдущ", "прошл", "вернись", "верни трек", "верни песн", "назад", "previous"))
+            return has ? ("Включаю предыдущий трек", new Act("prev", "", "")) : ("Сейчас ничего не играет — выбери трек", null);
+        if (Any("пауза", "паузу", "стоп", "останови", "замолч", "выключи музыку", "выключи трек", "выключи песню"))
+        {
+            if (!has) return ("Сейчас ничего не играет", null);
+            if (!Playback.IsPlaying) return ("Уже на паузе", null);
+            return ("Ставлю на паузу", new Act("play_pause", "", ""));
+        }
+        if (t is "играй" or "продолжай" or "продолжи" or "плей" or "включи" or "включи музыку" or "включи трек" or "включи песню" or "play" or "запусти"
+            || Any("сними с паузы", "продолжи воспроизведение", "продолжи музыку"))
+        {
+            if (!has) return ("Сейчас ничего не играет — выбери трек", null);
+            if (Playback.IsPlaying) return ("Уже играет 🎶", null);
+            return ("Включаю", new Act("play_pause", "", ""));
+        }
+        return null;
+    }
+
     public static async Task<Answer> AskAsync(string text)
     {
         text = (text ?? "").Trim();
@@ -94,6 +136,14 @@ public static class Karatel
         Persist("user", text);
         while (History.Count > 200) History.RemoveAt(0);
         Dbg.Log("каратель", "вопрос: " + (text.Length > 60 ? text[..60] + "…" : text));
+        var loc = MatchLocal(text);
+        if (loc != null)
+        {
+            History.Add(new Msg("model", loc.Value.Reply));
+            Persist("model", loc.Value.Reply);
+            Dbg.Log("каратель", "простая команда без сервера: " + loc.Value.Reply);
+            return new Answer(loc.Value.Reply, loc.Value.Act == null ? new() : new List<Act> { loc.Value.Act }, true);
+        }
         try
         {
             var t = Playback.Track;

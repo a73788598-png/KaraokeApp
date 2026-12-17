@@ -226,10 +226,20 @@ public partial class KaratelPage : ContentPage
         busy = true;
         Input.Text = "";
         AddBubble(text, true);
+        bool quick = Karatel.MatchLocal(text) != null;
         typing = new Label { Text = "Каратель печатает…", TextColor = Color.FromArgb("#9A93B5"), FontSize = 13 };
-        Chat.Add(typing);
-        _ = ScrollDown();
+        if (!quick) { Chat.Add(typing); _ = ScrollDown(); }
         var ans = await Karatel.AskAsync(text);
+        if (ans.Local)
+        {
+            // простая команда: сразу делаем, чат остаётся открытым, ответ короткий
+            AddBubble(ans.Reply, false);
+            _ = ScrollDown();
+            busy = false;
+            if (ans.Actions.Count > 0) { try { await Karatel.RunAsync(ans.Actions); } catch { } }
+            if ((speak || KaratelVoice.Mode == "always") && !voiceActive) _ = KaratelVoice.SpeakAsync(ans.Reply);
+            return ans;
+        }
         AddBubble(ans.Reply, false);
         var sug = ans.Actions.Where(a => a.Type == "suggest_track").ToList();
         var rest = ans.Actions.Where(a => a.Type != "suggest_track").ToList();
