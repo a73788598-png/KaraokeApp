@@ -123,7 +123,7 @@ public static class Karatel
     };
 
     public static IEnumerable<string> PackPhrases => FixedReplies.Concat(Faq.Select(f => f.Answer)).Concat(KaratelChat.AllReplies);
-    public const int PhrasesVersion = 3;
+    public const int PhrasesVersion = 4;
 
     /// <summary>Ответ на частый вопрос без интернета; null — не нашли.</summary>
     public static string MatchFaq(string text)

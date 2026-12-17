@@ -223,6 +223,18 @@ public partial class KaratelPage : ContentPage
     void AddBubble(string text, bool mine)
     {
         var lbl = new Label { Text = text, TextColor = Colors.White, FontSize = 15 };
+        int li = mine ? -1 : text.IndexOf("LocalEX", StringComparison.Ordinal);
+        if (li >= 0)
+        {
+            // название мессенджера — нажимаемая ссылка (в озвучку ссылка не попадает)
+            var fs = new FormattedString();
+            fs.Spans.Add(new Span { Text = text.Substring(0, li) });
+            var link = new Span { Text = "LocalEX", TextColor = Color.FromArgb("#FF3EA5"), TextDecorations = TextDecorations.Underline };
+            link.GestureRecognizers.Add(new TapGestureRecognizer { Command = new Command(() => { _ = Launcher.OpenAsync("https://localexx.ru"); }) });
+            fs.Spans.Add(link);
+            fs.Spans.Add(new Span { Text = text.Substring(li + 7) });
+            lbl.Text = null; lbl.FormattedText = fs;
+        }
         var b = new Border
         {
             Content = lbl,
