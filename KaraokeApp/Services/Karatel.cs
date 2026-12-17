@@ -76,6 +76,7 @@ public static class Karatel
         }
         catch { }
     }
+    const string NoConnectMsg = "Не получилось получить ответ. Проверь интернет. Если интернет в порядке — возможно, Gemini недоступен в твоём регионе: попробуй включить VPN и повтори.";
     static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(25) };
 
     // то же, что разрешает сервер; всё остальное игнорируется и здесь
@@ -95,7 +96,7 @@ public static class Karatel
         "Включаю следующий трек", "Включаю предыдущий трек", "Перемешал треки", "Треки уже перемешаны",
         "Выключил перемешивание", "Перемешивание и так выключено", "Ставлю на паузу", "Уже на паузе", "Включаю", "Уже играет",
         "Сейчас ничего не играет — выбери трек", "Сейчас ничего не играет",
-        "Без интернета я умею простые команды: следующий трек, предыдущий, пауза, играть, перемешать — и отвечаю на частые вопросы про приложение."
+        "Похоже, нет интернета — проверь подключение. Без него я умею простые команды: следующий трек, предыдущий, пауза, играть, перемешать — и отвечаю на частые вопросы про приложение."
     };
 
     /// <summary>Частые вопросы про приложение — отвечаем сами, без интернета. Все слова вопроса сопоставляются по началу слова; нужна хотя бы одна из каждой группы.</summary>
@@ -229,6 +230,7 @@ public static class Karatel
                 }
             });
             using var resp = await Http.PostAsync(GeminiBack.ProxyUrl + "/assistant", new StringContent(body, Encoding.UTF8, "application/json"));
+            if ((int)resp.StatusCode >= 500) throw new HttpRequestException("сервер/Gemini недоступен: " + (int)resp.StatusCode);
             var json = await resp.Content.ReadAsStringAsync();
             using var doc = JsonDocument.Parse(json);
             var root = doc.RootElement;
@@ -254,7 +256,7 @@ public static class Karatel
             Dbg.Log("каратель", "ошибка запроса: " + ex.Message);
             if (History.Count > 0 && History[^1].Role == "user") History.RemoveAt(History.Count - 1);
             try { if (curChat != null && curChat.Msgs.Count > 0 && curChat.Msgs[^1].Role == "user") { curChat.Msgs.RemoveAt(curChat.Msgs.Count - 1); SaveChats(); } } catch { }
-            return new Answer("Не получилось связаться с сервером. Проверь интернет и попробуй ещё раз.", new());
+            return new Answer(NoConnectMsg, new());
         }
     }
 
