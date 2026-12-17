@@ -93,5 +93,6 @@
                         CornerRadius="16" />
             </Grid>
         </VerticalStackLayout>
-    </Grid>
+        <c:MiniPlayerSpace Grid.RowSpan="3" VerticalOptions="End" IsVisible="{OnPlatform iOS=False, Android=True}" />
+</Grid>
 </ContentPage>

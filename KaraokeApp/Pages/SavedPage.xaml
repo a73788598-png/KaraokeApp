@@ -34,5 +34,6 @@
                 </DataTemplate>
             </CollectionView.ItemTemplate>
         </CollectionView>
-    </Grid>
+        <c:MiniPlayerSpace Grid.RowSpan="2" VerticalOptions="End" IsVisible="{OnPlatform iOS=False, Android=True}" />
+</Grid>
 </ContentPage>
