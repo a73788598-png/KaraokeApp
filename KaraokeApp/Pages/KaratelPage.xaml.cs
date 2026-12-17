@@ -74,7 +74,7 @@ public partial class KaratelPage : ContentPage
 
     // ---------- своя шторка: одинаково плавная на обеих платформах, заполняет низ экрана, тянется на полный и обратно ----------
     static readonly Easing Smooth = new(t => 1 - Math.Pow(1 - t, 4));
-    Grid sRoot; Border sSheet; View sInner;
+    Grid sRoot; Border sSheet; View sInner; BoxView sScrim;
     double sH, sFull, sMid, sClosed, sStart, sLastY, sVel; long sTick; bool sShown;
 
     void BuildSheet()
@@ -107,7 +107,9 @@ public partial class KaratelPage : ContentPage
                 Content = col
             };
             sSheet.GestureRecognizers.Add(new TapGestureRecognizer());
-            sRoot = new Grid { BackgroundColor = Color.FromArgb("#66000000"), SafeAreaEdges = SafeAreaEdges.None };
+            sRoot = new Grid { BackgroundColor = Color.FromArgb("#01000000"), SafeAreaEdges = SafeAreaEdges.None };
+            sScrim = new BoxView { Color = Color.FromArgb("#66000000"), InputTransparent = true, Opacity = 0 };
+            sRoot.Add(sScrim);   // затемнение отдельно: прозрачность стеклянной шторки не трогаем (дорого, рвёт кадры)
             var tap = new TapGestureRecognizer();
             tap.Tapped += async (_, _) => await CloseAsync();
             sRoot.GestureRecognizers.Add(tap);
@@ -116,7 +118,6 @@ public partial class KaratelPage : ContentPage
             sRoot.GestureRecognizers.Add(pan);   // на неподвижном корне, иначе координаты «плывут» вместе со шторкой
             sRoot.Add(sSheet);
             sSheet.TranslationY = 2500;   // до первой раскладки шторка уже за экраном и невидима (иначе на кадр появляется резко)
-            sRoot.Opacity = 0;
             sRoot.SizeChanged += (_, _) => LayoutSheet();
             Content = sRoot;
         }
@@ -127,8 +128,7 @@ public partial class KaratelPage : ContentPage
     void SetY(double y)
     {
         if (sSheet == null) return;
-        sSheet.TranslationY = y;
-        if (sInner != null) sInner.Margin = new Thickness(0, 0, 0, Math.Clamp(y, 0, Math.Max(0, sH * 0.93 - 260)));
+        sSheet.TranslationY = y;   // только сдвиг — без перераскладки чата на каждом кадре
     }
 
     Task AnimateY(double target, uint ms, Easing ease)
@@ -137,6 +137,7 @@ public partial class KaratelPage : ContentPage
         if (sSheet == null) { tcs.TrySetResult(true); return tcs.Task; }
         sSheet.AbortAnimation("KaraSheetY");
         double from = sSheet.TranslationY;
+        if (sInner != null) sInner.Margin = new Thickness(0, 0, 0, Math.Clamp(target >= sClosed ? sMid : target, 0, Math.Max(0, sH * 0.93 - 260)));   // отступ меняем один раз, не на каждом кадре
         new Animation(v => SetY(v), from, target, ease).Commit(sSheet, "KaraSheetY", 16, ms, ease, (_, _) => tcs.TrySetResult(true));
         return tcs.Task;
     }
@@ -156,11 +157,11 @@ public partial class KaratelPage : ContentPage
         {
             sShown = true;
             SetY(sClosed);
-            sRoot.Opacity = 0;
+            sScrim.Opacity = 0;
             Dispatcher.Dispatch(async () =>
             {
                 await Task.Delay(30);
-                _ = sRoot.FadeTo(1, 300, Smooth);
+                _ = sScrim.FadeTo(1, 300, Smooth);
                 await AnimateY(sMid, 520, Smooth);
             });
         }
@@ -184,7 +185,7 @@ public partial class KaratelPage : ContentPage
                 double y = sStart + e.TotalY;
                 if (y < sFull) y = sFull + (y - sFull) * 0.25;
                 SetY(Math.Min(y, sClosed));
-                sRoot.Opacity = Math.Clamp(1 - Math.Max(0, sSheet.TranslationY - sMid) / Math.Max(1, sClosed - sMid) * 0.8, 0.2, 1);
+                sScrim.Opacity = Math.Clamp(1 - Math.Max(0, sSheet.TranslationY - sMid) / Math.Max(1, sClosed - sMid) * 0.8, 0.2, 1);
                 break;
             }
             case GestureStatus.Completed:
@@ -204,7 +205,7 @@ public partial class KaratelPage : ContentPage
                 Dbg.Log("шторка", $"жест: старт {sStart:0}, конец {ty:0}, скорость {sVel:0.00}, цель {target:0} (полная {sFull:0}, средняя {sMid:0}, закрыта {sClosed:0})");
                 if (target >= sClosed) { await CloseAsync(); return; }
                 Haptic.Tap();
-                _ = sRoot.FadeTo(1, 200, Smooth);
+                _ = sScrim.FadeTo(1, 200, Smooth);
                 uint ms = (uint)Math.Clamp(Math.Abs(ty - target) * 1.4 + 260, 300, 560);
                 await AnimateY(target, ms, Smooth);
                 break;
@@ -215,7 +216,7 @@ public partial class KaratelPage : ContentPage
     async Task SlideOutAsync()
     {
         if (sSheet == null || !sShown) return;
-        _ = sRoot.FadeTo(0, 340, Easing.CubicIn);
+        _ = sScrim.FadeTo(0, 340, Easing.CubicIn);
         await AnimateY(sClosed, 380, new Easing(t => t * t * (3 - 2 * t)));
     }
 
