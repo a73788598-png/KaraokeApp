@@ -31,6 +31,34 @@ public static class BgJob
     static System.Threading.Timer beat;
     static long lastShown;
 
+    [System.Runtime.InteropServices.DllImport("/usr/lib/libSystem.dylib")]
+    static extern nuint os_proc_available_memory();
+
+    /// <summary>Записываем «последнее известное состояние» работы: если приложение убьют, при следующем запуске покажем, что было (память, нагрев, прогресс).</summary>
+    static void Snap(string why)
+    {
+        try
+        {
+            long mb = (long)(os_proc_available_memory() / 1024 / 1024);
+            var st = UIApplication.SharedApplication.ApplicationState.ToString();
+            var th = NSProcessInfo.ProcessInfo.ThermalState.ToString();
+            Preferences.Set("bg_last", $"{DateTime.Now:HH:mm:ss} {why}; ключ {curKey}; прогресс {lastShown / 10}%; экран: {st}; свободно памяти {mb} МБ; нагрев {th}");
+        }
+        catch { }
+    }
+
+    /// <summary>Если прошлый запуск закончился посреди задачи — вернуть текст с последним состоянием (один раз).</summary>
+    public static string TakeCrash()
+    {
+        try
+        {
+            if (!Preferences.Get("bg_active", false)) return null;
+            Preferences.Set("bg_active", false);
+            return Preferences.Get("bg_last", "нет данных");
+        }
+        catch { return null; }
+    }
+
     /// <summary>Система считает задачу зависшей, если прогресс долго не двигается (например, пока идёт один долгий шаг). Раз в несколько секунд чуть сдвигаем счётчик, пока работа реально идёт.</summary>
     static void Heartbeat()
     {
@@ -40,6 +68,7 @@ public static class BgJob
             lock (Gate) { t = cur; f = pendF; }
             if (t == null) return;
             long real = (long)(Math.Clamp(f, 0, 1) * 1000);
+            Snap("пульс");
             long v = Math.Max(real, lastShown);
             if (v == lastShown && v < 995) v++;
             lastShown = v;
@@ -71,6 +100,7 @@ public static class BgJob
                             t.ExpirationHandler = () =>
                             {
                                 Action cb;
+                                Snap("система остановила задачу (ExpirationHandler)");
                                 lock (Gate) { cb = cancelCb; cur = null; }
                                 try { cb?.Invoke(); } catch { }
                             };
@@ -126,6 +156,7 @@ public static class BgJob
                 bgId = UIApplication.SharedApplication.BeginBackgroundTask("karanova-job", () => { bgId = UIApplication.BackgroundTaskInvalid; });
             if (!UIDevice.CurrentDevice.CheckSystemVersion(26, 0)) return;
             lock (Gate) { pendF = 0; pendTitle = title; pendSub = subtitle; cancelCb = onCancel; }
+            Preferences.Set("bg_active", true); curKey = key; Snap("старт");
             if (!Permitted(Prefix + key)) { Diag ??= "bundle id " + NSBundle.MainBundle.BundleIdentifier + ": идентификатор не разрешён"; return; }
             var req = new BGContinuedProcessingTaskRequest(Prefix + key, title, subtitle);
             bool okSubmit = BGTaskScheduler.Shared.Submit(req, out NSError err);
@@ -139,6 +170,8 @@ public static class BgJob
     public static string TakeProblem()
     {
 #if IOS
+        var crash = TakeCrash();
+        if (crash != null) return "Прошлый раз приложение закрылось во время задачи. Последнее состояние: " + crash;
         if (diagShown || Diag == null || Diag.StartsWith("ok")) return null;
         diagShown = true;
         return Diag;
@@ -165,6 +198,7 @@ public static class BgJob
             if (bgId != UIApplication.BackgroundTaskInvalid) { UIApplication.SharedApplication.EndBackgroundTask(bgId); bgId = UIApplication.BackgroundTaskInvalid; }
             BGContinuedProcessingTask t;
             lock (Gate) { t = cur; cur = null; cancelCb = null; }
+            Preferences.Set("bg_active", false);
             try { beat?.Dispose(); beat = null; lastShown = 0; } catch { }
             if (t != null) t.SetTaskCompleted(ok);
             else BGTaskScheduler.Shared.Cancel(Prefix + key);
