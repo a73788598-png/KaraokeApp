@@ -141,6 +141,20 @@ public static class Karatel
 
     static (string Reply, Act Act)? MatchOffer(string text)
     {
+        if (offers.Count == 0)
+        {
+            // запасной вариант: сервер назвал скачанный трек в тексте, но не поставил offer_track — берём его из последнего ответа
+            try
+            {
+                var lm = History.Count >= 2 && History[^2].Role == "model" ? Norm(History[^2].Text) : "";
+                if (lm.Length > 0 && lm.Contains("включ"))
+                {
+                    var found = Library.Items.Where(x => !string.IsNullOrWhiteSpace(x.Title) && Norm(x.Title).Length >= 3 && lm.Contains(Norm(x.Title))).Take(2).ToList();
+                    if (found.Count == 1) offers.Add((found[0].Id, string.IsNullOrWhiteSpace(found[0].Artist) ? found[0].Title : found[0].Title + " — " + found[0].Artist));
+                }
+            }
+            catch { }
+        }
         if (offers.Count == 0) return null;
         var list = offers.ToList();
         var t = Norm(text);
@@ -502,6 +516,24 @@ public static class Karatel
         return res.ToArray();
     }
 
+    /// <summary>Найти скачанный трек по Id, номеру из списка или по названию/исполнителю (на случай, если модель назвала текстом).</summary>
+    public static TrackItem ResolveTrack(string name)
+    {
+        name = (name ?? "").Trim();
+        if (name.Length == 0) return null;
+        var tr = Library.Items.FirstOrDefault(x => x.Id == name);
+        if (tr == null && int.TryParse(name.TrimEnd('.'), out var num) && num >= 1 && num <= libIds.Count)
+            tr = Library.Items.FirstOrDefault(x => x.Id == libIds[num - 1]);
+        if (tr == null)
+        {
+            var n = Norm(name);
+            if (n.Length >= 3)
+                tr = Library.Items.FirstOrDefault(x => { var t = Norm(x.Title); return t.Length >= 3 && (n.Contains(t) || t.Contains(n)); });
+        }
+        if (tr == null) Dbg.Log("каратель", "play_track: трек не найден по «" + name + "»");
+        return tr;
+    }
+
     /// <summary>Выполнить действия из белого списка. Вызывать на главном потоке после закрытия окна ассистента.</summary>
     public static async Task RunAsync(IEnumerable<Act> acts)
     {
@@ -517,9 +549,7 @@ public static class Karatel
                         break;
                     case "play_track":
                     {
-                        var tr = Library.Items.FirstOrDefault(x => x.Id == a.Name);
-                        if (tr == null && int.TryParse((a.Name ?? "").Trim().TrimEnd('.'), out var num) && num >= 1 && num <= libIds.Count)
-                            tr = Library.Items.FirstOrDefault(x => x.Id == libIds[num - 1]);
+                        var tr = ResolveTrack(a.Name);
                         if (tr != null) { await Playback.StartQuietAsync(tr, null); TrackStarted = true; }
                         break;
                     }

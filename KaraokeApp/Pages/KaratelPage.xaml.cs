@@ -422,7 +422,7 @@ public partial class KaratelPage : ContentPage
         }
         AddBubble(ans.Reply, false);
         var sug = ans.Actions.Where(a => a.Type == "suggest_track").ToList();
-        var rest = ans.Actions.Where(a => a.Type != "suggest_track").ToList();
+        var rest = ans.Actions.Where(a => a.Type != "suggest_track" && !(a.Type == "play_track" && Karatel.ResolveTrack(a.Name) == null)).ToList();   // play_track без найденного трека чат не закрывает
         bool playRest = rest.Any(a => a.Type == "play_track");
         if (speak && !voiceActive && !playRest) _ = KaratelVoice.SpeakAsync(ans.Reply);
         if (sug.Count > 0) await AddSuggestionsAsync(sug);
