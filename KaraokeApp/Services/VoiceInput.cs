@@ -63,6 +63,14 @@ public static class VoiceInput
         var req = new Speech.SFSpeechAudioBufferRecognitionRequest { ShouldReportPartialResults = true };
         // без интернета — распознаём прямо на телефоне (если язык поддерживает), чтобы простые команды работали офлайн
         try { if (Connectivity.Current.NetworkAccess != NetworkAccess.Internet && rec.SupportsOnDeviceRecognition) req.RequiresOnDeviceRecognition = true; } catch { }
+        // подсказка распознавателю: свои слова (иначе «Кара» слышится как «карась») и названия скачанных треков
+        try
+        {
+            var hints = new List<string> { "Кара", "Каратель", "KaraNova", "Кара включи трек", "включи трек", "следующий трек", "предыдущий трек", "перемешай треки", "поставь на паузу" };
+            foreach (var it in Library.Items.Take(150)) { if (!string.IsNullOrWhiteSpace(it.Title)) hints.Add(it.Title); if (!string.IsNullOrWhiteSpace(it.Artist)) hints.Add(it.Artist); }
+            req.ContextualStrings = hints.Distinct().Take(300).ToArray();
+        }
+        catch { }
         var input = engine.InputNode;
         input.InstallTapOnBus(0, 1024, input.GetBusOutputFormat(0), (buf, when) =>
         {
