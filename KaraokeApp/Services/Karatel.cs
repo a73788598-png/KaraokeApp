@@ -137,16 +137,15 @@ public static class Karatel
 
 
     // ---------- «Включить этот трек?» → «да» / «нет» без сервера и без раздумий ----------
-    static string offerId, offerTitle;
+    static List<(string Id, string Title)> offers = new();
 
     static (string Reply, Act Act)? MatchOffer(string text)
     {
-        if (offerId == null) return null;
-        string id = offerId, title = offerTitle;
+        if (offers.Count == 0) return null;
+        var list = offers.ToList();
         var t = Norm(text);
         var words = t.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        if (words.Length == 0 || words.Length > 5) { offerId = offerTitle = null; return null; }
-        // «да» во всех видах: да, давай, можно, ладно, включи, пойдёт, валяй, почему бы и нет… — всё срабатывает сразу, без сервера
+        if (words.Length == 0 || words.Length > 6) { offers.Clear(); return null; }
         string[] yesExact = { "да", "го", "ок", "yes", "точно", "жги", "норм", "ага", "угу", "окей", "ладно", "лады", "добро", "можно", "хочу", "давай", "давайте", "поехали", "конечно" };
         string[] yesStem = { "включ", "запуск", "запуст", "можешь", "валяй", "пойдет", "хорошо", "отлично", "супер", "класс", "согласен", "пускай", "пусть", "играй", "поставь", "разумеет", "естествен", "обязательно", "врубай", "врубь", "нормально" };
         bool IsYes(string w) => yesExact.Contains(w) || yesStem.Any(w.StartsWith);
@@ -154,19 +153,36 @@ public static class Karatel
         string[] no = { "нет", "не", "неа", "ненадо", "надо", "включай", "включи", "хочу", "отмена", "отмени", "стоп", "пока", "потом", "его", "этот", "трек", "не-а", "спасибо", "нужно", "сейчас", "ну", "нельзя", "стоит", "пожалуйста", "сегодня" };
         bool hasNo = words.Any(w => w is "нет" or "не" or "неа" or "отмена" or "отмени" or "не-а");
         bool wantOther = words.Any(w => w.StartsWith("друг") || w.StartsWith("ещ") || w.StartsWith("посовет") || w.StartsWith("предлож"));
-        if (hasNo && wantOther) { offerId = offerTitle = null; return null; }   // «нет, посоветуй другой» — думает сервер
-        if (!hasNo && words.All(w => filler.Contains(w) || IsYes(w)) && words.Any(IsYes))
+        if (hasNo && wantOther) { offers.Clear(); return null; }   // «нет, посоветуй другой» — думает сервер
+        (string Id, string Title)? pick = null;
+        if (list.Count == 1) { if (!hasNo && words.All(w => filler.Contains(w) || IsYes(w)) && words.Any(IsYes)) pick = list[0]; }
+        else if (!hasNo)
         {
-            offerId = offerTitle = null;
-            if (Library.Items.All(x => x.Id != id)) return null;
-            return ($"Включаю «{title}»", new Act("play_track", "", id));
+            // несколько вариантов: «первый / второй / третий / последний / номер»
+            int idx = -1;
+            foreach (var w in words)
+            {
+                if (w.StartsWith("перв") || w == "1" || w == "один") idx = 0;
+                else if (w.StartsWith("втор") || w == "2" || w == "два") idx = 1;
+                else if (w.StartsWith("трет") || w == "3" || w == "три") idx = 2;
+                else if (w.StartsWith("послед")) idx = list.Count - 1;
+            }
+            if (idx >= 0 && idx < list.Count) pick = list[idx];
+            else if (words.All(w => filler.Contains(w) || IsYes(w)) && words.Any(IsYes))
+                return ("Какой из них включить — первый, второй или третий?", null);   // варианты остаются
+        }
+        if (pick != null)
+        {
+            offers.Clear();
+            if (Library.Items.All(x => x.Id != pick.Value.Id)) return null;
+            return ($"Включаю «{pick.Value.Title}»", new Act("play_track", "", pick.Value.Id));
         }
         if (hasNo && words.All(w => no.Contains(w)))
         {
-            offerId = offerTitle = null;
+            offers.Clear();
             return ("Хорошо, не буду включать 🙂 Скажи, если захочешь другой трек.", null);
         }
-        offerId = offerTitle = null;   // ответили чем-то другим — предложение забываем
+        offers.Clear();   // ответили чем-то другим — предложение забываем
         return null;
     }
 
@@ -197,7 +213,8 @@ public static class Karatel
     {
         try
         {
-            var items = Library.Items.Where(x => !string.IsNullOrWhiteSpace(x.Title)).Reverse().Take(60).ToList();
+            var rnd = new Random();
+            var items = Library.Items.Where(x => !string.IsNullOrWhiteSpace(x.Title)).Reverse().Take(60).OrderBy(_ => rnd.Next()).ToList();   // каждый раз в другом порядке — не зацикливается на одном треке
             libIds = items.Select(x => x.Id).ToList();
             Dictionary<string, int> top = new();
             try
@@ -206,7 +223,7 @@ public static class Karatel
                 for (int k = 0; k < tl.Count; k++) top.TryAdd(Norm(tl[k].Title), k + 1);
             }
             catch { }
-            return items.Select((x, i) => $"{i + 1}. {x.Artist} — {x.Title}" + (top.TryGetValue(Norm(x.Title), out var pos) ? $" [сейчас в топе чартов, место {pos}]" : "")).ToArray();
+            return items.Select((x, i) => $"{i + 1}. {x.Artist} — {x.Title}" + "").ToArray();
         }
         catch { libIds = new(); return Array.Empty<string>(); }
     }
@@ -412,7 +429,7 @@ public static class Karatel
             var t = Playback.Track;
             var body = JsonSerializer.Serialize(new
             {
-                messages = History.TakeLast(8).Select(m => new { role = m.Role, text = m.Text }).ToArray(),
+                messages = HintedMessages(),
                 ctx = new
                 {
                     version = AppInfo.Current.VersionString,
@@ -434,6 +451,7 @@ public static class Karatel
             var root = doc.RootElement;
             string reply = root.TryGetProperty("reply", out var r) ? r.GetString() ?? "" : "";
             var acts = new List<Act>();
+            offers.Clear();
             if (root.TryGetProperty("actions", out var a) && a.ValueKind == JsonValueKind.Array)
                 foreach (var x in a.EnumerateArray())
                 {
@@ -446,7 +464,7 @@ public static class Karatel
                         if (int.TryParse(nm.Trim().TrimEnd('.'), out var num) && num >= 1 && num <= libIds.Count)
                         {
                             var tr0 = Library.Items.FirstOrDefault(z => z.Id == libIds[num - 1]);
-                            if (tr0 != null) { offerId = tr0.Id; offerTitle = string.IsNullOrWhiteSpace(tr0.Artist) ? tr0.Title : tr0.Title + " — " + tr0.Artist; }
+                            if (tr0 != null && !offers.Any(o => o.Id == tr0.Id)) offers.Add((tr0.Id, string.IsNullOrWhiteSpace(tr0.Artist) ? tr0.Title : tr0.Title + " — " + tr0.Artist));
                         }
                         continue;
                     }
@@ -467,6 +485,21 @@ public static class Karatel
             try { if (curChat != null && curChat.Msgs.Count > 0 && curChat.Msgs[^1].Role == "user") { curChat.Msgs.RemoveAt(curChat.Msgs.Count - 1); SaveChats(); } } catch { }
             return new Answer(NoConnectMsg, new());
         }
+    }
+
+    // последние реплики; к последней реплике человека добавляется подсказка о разнообразии
+    static object[] HintedMessages()
+    {
+        var l = History.TakeLast(8).ToList();
+        var res = new List<object>();
+        for (int i = 0; i < l.Count; i++)
+        {
+            string tx = l[i].Text;
+            if (i == l.Count - 1 && l[i].Role == "user")
+                tx += "\n(служебная подсказка, не произноси её: если просят несколько треков — назови ровно столько, сколько просят, все РАЗНЫЕ, и для каждого поставь offer_track, а в тексте спроси, какой включить; не повторяй треки, которые уже называл раньше в этом разговоре; не выбирай трек только потому, что он на первом месте в чарте; выбирай по-разному.)";
+            res.Add(new { role = l[i].Role, text = tx });
+        }
+        return res.ToArray();
     }
 
     /// <summary>Выполнить действия из белого списка. Вызывать на главном потоке после закрытия окна ассистента.</summary>

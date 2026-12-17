@@ -411,14 +411,20 @@ public partial class KaratelPage : ContentPage
             AddBubble(ans.Reply, false);
             _ = ScrollDown();
             busy = false;
+            bool hasPlay = ans.Actions.Any(a => a.Type == "play_track");
+            bool willSpeak = KaratelVoice.Mode != "off" && (speak || KaratelVoice.Mode == "always" || voiceActive);
+            spokeInSend = false;
+            // сначала говорит «Включаю…», потом начинается трек
+            if (hasPlay && willSpeak) { try { await KaratelVoice.SpeakAsync(ans.Reply); spokeInSend = true; } catch { } }
             if (ans.Actions.Count > 0) { try { await Karatel.RunAsync(ans.Actions); } catch { } }
-            if ((speak || KaratelVoice.Mode == "always") && !voiceActive) _ = KaratelVoice.SpeakAsync(ans.Reply);
+            if (!spokeInSend && (speak || KaratelVoice.Mode == "always") && !voiceActive) _ = KaratelVoice.SpeakAsync(ans.Reply);
             return ans;
         }
         AddBubble(ans.Reply, false);
         var sug = ans.Actions.Where(a => a.Type == "suggest_track").ToList();
         var rest = ans.Actions.Where(a => a.Type != "suggest_track").ToList();
-        if (speak && !voiceActive) _ = KaratelVoice.SpeakAsync(ans.Reply);
+        bool playRest = rest.Any(a => a.Type == "play_track");
+        if (speak && !voiceActive && !playRest) _ = KaratelVoice.SpeakAsync(ans.Reply);
         if (sug.Count > 0) await AddSuggestionsAsync(sug);
         Chat.Remove(typing);
         busy = false;
@@ -426,7 +432,7 @@ public partial class KaratelPage : ContentPage
         if (rest.Count > 0)
         {
             Closing = true;
-            if (voiceActive) { try { await KaratelVoice.SpeakAsync(ans.Reply); } catch { } }
+            if (voiceActive || (playRest && speak && KaratelVoice.Mode != "off")) { try { await KaratelVoice.SpeakAsync(ans.Reply); spokeInSend = playRest; } catch { } }
             else await Task.Delay(600);
             await CloseAsync();
             await Karatel.RunAsync(rest);
@@ -435,6 +441,7 @@ public partial class KaratelPage : ContentPage
     }
 
     bool Closing;
+    bool spokeInSend;
 
     // ---------- история чатов ----------
     void OnNewChat(object s, EventArgs e)
@@ -562,7 +569,8 @@ public partial class KaratelPage : ContentPage
                 {
                     // включили трек голосом: коротко говорим и выходим из голосового режима, чтобы музыка не вставала на паузу
                     Karatel.TrackStarted = false;
-                    if (KaratelVoice.Mode != "off") await KaratelVoice.SpeakAsync(ans.Reply);
+                    if (KaratelVoice.Mode != "off" && !spokeInSend) await KaratelVoice.SpeakAsync(ans.Reply);
+                    spokeInSend = false;
                     break;
                 }
                 if (KaratelVoice.Mode == "off") continue;
