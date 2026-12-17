@@ -98,9 +98,10 @@ public sealed class DeviceSheet : ContentView
 
         // нажатие по самой шторке не закрывает
         sheet.GestureRecognizers.Add(new TapGestureRecognizer());
+        // жест на НЕПОДВИЖНОМ корне: у двигающейся шторки TotalY «плывёт» вместе с ней и тяга дёргается
         var pan = new PanGestureRecognizer();
         pan.PanUpdated += OnPan;
-        sheet.GestureRecognizers.Add(pan);
+        root.GestureRecognizers.Add(pan);
 
         root.Add(sheet);
         Content = root;
@@ -133,36 +134,57 @@ public sealed class DeviceSheet : ContentView
             root.Opacity = 0;
             Dispatcher.Dispatch(async () =>
             {
-                _ = root.FadeTo(1, 180);
-                await sheet.TranslateTo(0, openMid, 320, Easing.CubicOut);
+                await Task.Delay(30);
+                _ = root.FadeTo(1, 300, Smooth);
+                await sheet.TranslateTo(0, openMid, 520, Smooth);
             });
         }
     }
+
+    /// <summary>Мягкое замедление в конце (как пружина iOS без отскока).</summary>
+    static readonly Easing Smooth = new(t => 1 - Math.Pow(1 - t, 4));
+    long lastTick; double lastY, vel;
 
     async void OnPan(object s, PanUpdatedEventArgs e)
     {
         switch (e.StatusType)
         {
-            case GestureStatus.Started: startTy = sheet.TranslationY; break;
-            case GestureStatus.Running:
-                sheet.TranslationY = Math.Clamp(startTy + e.TotalY, openFull, closed);
+            case GestureStatus.Started:
+                startTy = sheet.TranslationY; vel = 0; lastY = e.TotalY; lastTick = Environment.TickCount64;
+                sheet.AbortAnimation("TranslateTo");
                 break;
+            case GestureStatus.Running:
+            {
+                long now = Environment.TickCount64; double dt = Math.Max(1, now - lastTick);
+                vel = 0.6 * vel + 0.4 * ((e.TotalY - lastY) / dt); lastTick = now; lastY = e.TotalY;
+                double y = startTy + e.TotalY;
+                // за верхним краем — лёгкое сопротивление вместо жёсткой стены
+                if (y < openFull) y = openFull + (y - openFull) * 0.25;
+                sheet.TranslationY = Math.Min(y, closed);
+                root.Opacity = Math.Clamp(1 - Math.Max(0, sheet.TranslationY - openMid) / Math.Max(1, closed - openMid) * 0.8, 0.2, 1);
+                break;
+            }
             case GestureStatus.Completed:
             case GestureStatus.Canceled:
+            {
                 double ty = sheet.TranslationY;
-                bool movedDown = ty > startTy + 8, movedUp = ty < startTy - 8;
+                bool fastDown = vel > 0.9, fastUp = vel < -0.9;      // px/мс
+                bool movedDown = ty > startTy + 8 || fastDown, movedUp = ty < startTy - 8 || fastUp;
                 double target;
-                if (movedUp) target = ty < openMid - 30 || startTy <= openMid ? openFull : openMid;
+                if (movedUp) target = ty < openMid - 30 || startTy <= openMid || fastUp ? openFull : openMid;
                 else if (movedDown)
                 {
                     if (startTy <= openMid - 5) target = openMid;                         // с полного — сначала к среднему
-                    else target = ty > openMid + (closed - openMid) * 0.3 ? closed : openMid; // со среднего — закрыть
+                    else target = fastDown || ty > openMid + (closed - openMid) * 0.3 ? closed : openMid; // со среднего — закрыть
                 }
                 else target = Math.Abs(ty - openFull) < Math.Abs(ty - openMid) ? openFull : openMid;
                 if (target >= closed) { await CloseAsync(); return; }
                 Haptic.Tap();
-                await sheet.TranslateTo(0, target, 240, Easing.CubicOut);
+                _ = root.FadeTo(1, 200, Smooth);
+                uint ms = (uint)Math.Clamp(Math.Abs(ty - target) * 1.4 + 260, 300, 560);
+                await sheet.TranslateTo(0, target, ms, Smooth);
                 break;
+            }
         }
     }
 
@@ -170,8 +192,8 @@ public sealed class DeviceSheet : ContentView
     {
         try
         {
-            _ = root.FadeTo(0, 200);
-            await sheet.TranslateTo(0, closed, 240, Easing.CubicIn);
+            _ = root.FadeTo(0, 340, Easing.CubicIn);
+            await sheet.TranslateTo(0, closed, 380, new Easing(t => t * t * (3 - 2 * t)));
 #if IOS
             hostVc?.DismissViewController(false, null); hostVc = null;
 #else
@@ -196,6 +218,11 @@ public sealed class DeviceSheet : ContentView
         screen = to;
         for (int i = 0; i < screens.Count; i++) screens[i].IsVisible = i == to;
         if (to == 2) screens[2] = RebuildMedia();
+        // плавное появление нового экрана: лёгкий сдвиг в сторону перехода + проявление
+        var v = screens[to];
+        v.Opacity = 0; v.TranslationX = to > prevScreen ? 28 : -28;
+        _ = v.FadeTo(1, 280, Smooth);
+        _ = v.TranslateTo(0, 0, 360, Smooth);
     }
 
     // ---------- вспомогательное ----------

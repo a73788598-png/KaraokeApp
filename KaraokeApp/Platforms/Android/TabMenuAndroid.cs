@@ -64,7 +64,7 @@ sealed class TabMenuAndroid
         panel.Alpha = 0; panel.ScaleX = 0.85f; panel.ScaleY = 0.85f;
         panel.PivotX = w / 2f; panel.PivotY = h;
         host.AddView(root, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.MatchParent));
-        panel.Animate().Alpha(1).ScaleX(1).ScaleY(1).SetDuration(180).Start();
+        panel.Animate().Alpha(1).ScaleX(1).ScaleY(1).SetDuration(340).SetInterpolator(new global::Android.Views.Animations.DecelerateInterpolator(2f)).Start();
     }
 
     static string Cut(string s) => string.IsNullOrEmpty(s) ? "" : (s.Length > 50 ? s.Substring(0, 49) + "…" : s);
