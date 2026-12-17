@@ -44,6 +44,6 @@
       <Label x:Name="TitleLabel" Grid.Column="1" Style="{StaticResource H1}" VerticalOptions="Center" />
       <c:AvatarButton Grid.Column="2" Size="42" />
     </Grid>
-    <c:MiniPlayer Grid.Row="2" Margin="{OnPlatform iOS='0,0,0,97', Android='0'}" />
+    <c:MiniPlayerSpace Grid.Row="2" Margin="{OnPlatform iOS='0,0,0,97', Android='0'}" />
   </Grid>
 </ContentPage>

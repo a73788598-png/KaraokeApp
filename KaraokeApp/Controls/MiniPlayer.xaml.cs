@@ -9,6 +9,9 @@ public partial class MiniPlayer : ContentView
     string shownId;
     bool hooked;
 
+    /// <summary>Общий мини-плеер (iPhone): без внешних отступов, позицию задаёт GlobalMini.</summary>
+    public void SetGlobal() { Plate.Margin = new Thickness(0); }
+
     public MiniPlayer()
     {
         InitializeComponent();

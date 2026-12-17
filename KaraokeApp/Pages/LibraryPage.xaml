@@ -89,6 +89,6 @@
                 </Border>
             </VerticalStackLayout>
         </ScrollView>
-        <c:MiniPlayer Grid.Row="2" Margin="{OnPlatform iOS='0,0,0,97', Android='0'}" />
+        <c:MiniPlayerSpace Grid.Row="2" Margin="{OnPlatform iOS='0,0,0,97', Android='0'}" />
     </Grid>
 </ContentPage>

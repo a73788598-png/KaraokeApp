@@ -138,14 +138,21 @@
         <Border Grid.Row="6" x:Name="MixerBox" BackgroundColor="{StaticResource SurfaceColor}" Stroke="{StaticResource CardStrokeColor}" StrokeThickness="1" Padding="14">
             <Border.StrokeShape><RoundRectangle CornerRadius="20" /></Border.StrokeShape>
             <VerticalStackLayout Spacing="10">
-                <Border BackgroundColor="{StaticResource BgColor}" StrokeThickness="0" Padding="4">
-                    <Border.StrokeShape><RoundRectangle CornerRadius="12" /></Border.StrokeShape>
-                    <Grid ColumnDefinitions="*,*,*" ColumnSpacing="4">
-                        <Button x:Name="ModeOriginal" Text="Оригинал" Clicked="OnModeOriginal" FontSize="13" HeightRequest="38" CornerRadius="9" Padding="0" />
-                        <Button Grid.Column="1" x:Name="ModeKaraoke" Text="Караоке" Clicked="OnModeKaraoke" FontSize="13" HeightRequest="38" CornerRadius="9" Padding="0" />
-                        <Button Grid.Column="2" x:Name="ModeVocal" Text="Только голос" Clicked="OnModeVocal" FontSize="13" HeightRequest="38" CornerRadius="9" Padding="0" />
+                <!-- Переключатель режима: стеклянная панель с «таблеткой», которую можно перетаскивать -->
+                <Grid x:Name="ModeBar" HeightRequest="46" SizeChanged="OnModeBarSized">
+                    <Grid.GestureRecognizers><PanGestureRecognizer PanUpdated="OnModePan" /></Grid.GestureRecognizers>
+                    <Border StyleId="glass" BackgroundColor="#4D140E22" Stroke="#26FFFFFF" StrokeThickness="1">
+                        <Border.StrokeShape><RoundRectangle CornerRadius="16" /></Border.StrokeShape>
+                    </Border>
+                    <Border x:Name="ModeThumb" HorizontalOptions="Start" VerticalOptions="Fill" Margin="3" StrokeThickness="0" InputTransparent="True">
+                        <Border.StrokeShape><RoundRectangle CornerRadius="13" /></Border.StrokeShape>
+                    </Border>
+                    <Grid ColumnDefinitions="*,*,*" Margin="3">
+                        <Button x:Name="ModeOriginal" Text="Оригинал" Clicked="OnModeOriginal" FontSize="13" HeightRequest="40" CornerRadius="13" Padding="0" BackgroundColor="Transparent" />
+                        <Button Grid.Column="1" x:Name="ModeKaraoke" Text="Караоке" Clicked="OnModeKaraoke" FontSize="13" HeightRequest="40" CornerRadius="13" Padding="0" BackgroundColor="Transparent" />
+                        <Button Grid.Column="2" x:Name="ModeVocal" Text="Только голос" Clicked="OnModeVocal" FontSize="13" HeightRequest="40" CornerRadius="13" Padding="0" BackgroundColor="Transparent" />
                     </Grid>
-                </Border>
+                </Grid>
                 <Grid ColumnDefinitions="128,*,40" RowDefinitions="34,34,34" ColumnSpacing="8">
                     <Label Text="●  Основной" FontSize="14" TextColor="#C8C8D6" VerticalOptions="Center" />
                     <Slider Grid.Column="1" x:Name="LeadSlider" Minimum="0" Maximum="100" ValueChanged="OnVolumeChanged" VerticalOptions="Center" />
@@ -184,7 +191,7 @@
                             <Label Text="Очередь" FontSize="26" FontAttributes="Bold" />
                             <Label x:Name="QueueCount" FontSize="15" TextColor="{StaticResource MutedColor}" />
                         </VerticalStackLayout>
-                        <Button Grid.Column="1" Text="Готово" Clicked="OnQueueClose" BackgroundColor="#2A2A38" TextColor="#F4F4F8"
+                        <Button StyleId="glassbtn" Grid.Column="1" Text="Готово" Clicked="OnQueueClose" BackgroundColor="#2A2A38" TextColor="#F4F4F8"
                                 FontAttributes="Bold" CornerRadius="22" HeightRequest="44" Padding="22,0" VerticalOptions="Center" />
                     </Grid>
                     <ScrollView Grid.Row="2" VerticalScrollBarVisibility="Never">

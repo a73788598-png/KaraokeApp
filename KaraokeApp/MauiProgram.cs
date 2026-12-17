@@ -45,13 +45,30 @@ public static class MauiProgram
         {
             try
             {
-                if (view is ImageButton ib && ib.Source is FileImageSource fs && fs.File == "i_chevron.png")
+                // кнопки шапки: «назад», «текст», «изменить», «очередь», «удалить» — стекло
+                if (view is ImageButton ib && ib.Source is FileImageSource fs &&
+                    (fs.File == "i_chevron.png" || fs.File == "i_text.png" || fs.File == "i_pencil.png" || fs.File == "i_queue.png" || fs.File == "i_trash.png"))
                 {
+                    string icon = fs.File.Replace(".png", "");
                     ib.BackgroundColor = Colors.Transparent;
                     ib.CornerRadius = 0;
                     // iOS 26: системная стеклянная кнопка (растягивается как в Telegram); иначе — запасной вариант со стеклом под кнопкой
-                    if (!NativeGlass.TryGlassButton(handler.PlatformView, "i_chevron"))
+                    if (!NativeGlass.TryGlassButton(handler.PlatformView, icon))
                         NativeGlass.Attach(handler.PlatformView, -1, 0.06f);
+                }
+            }
+            catch { }
+        });
+        // Текстовые кнопки со StyleId="glassbtn" («Готово» и т.п.) — стеклянная капсула
+        Microsoft.Maui.Handlers.ButtonHandler.Mapper.AppendToMapping("GlassBtn", (handler, view) =>
+        {
+            try
+            {
+                if (view is Button b && b.StyleId == "glassbtn")
+                {
+                    b.BackgroundColor = Colors.Transparent;
+                    b.BorderWidth = 0;
+                    NativeGlass.Attach(handler.PlatformView, -1, 0.06f);
                 }
             }
             catch { }

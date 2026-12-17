@@ -146,6 +146,6 @@
                 <ImageButton Source="i_chevron.png" WidthRequest="40" HeightRequest="40" Padding="8" BackgroundColor="Transparent" Clicked="OnBack" />
                 <Label Grid.Column="1" Text="Настройки" Style="{StaticResource H1}" VerticalOptions="Center" />
             </Grid>
-    <c:MiniPlayer Grid.Row="1" Margin="20,0" />
+    <c:MiniPlayerSpace Grid.Row="1" Margin="{OnPlatform iOS='0,0,0,97', Android='20,0'}" />
   </Grid>
 </ContentPage>

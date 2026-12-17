@@ -900,8 +900,55 @@ public partial class PlayerPage : ContentPage
         Playback.SetVolumes(LeadSlider.Value, BackSlider.Value, MusicSlider.Value);
     }
 
+    // ---- перетаскиваемый переключатель режима ----
+    static readonly string[] ModeNames = { "original", "karaoke", "vocal" };
+    double modeSeg, modeStartX;
+
+    void OnModeBarSized(object s, EventArgs e)
+    {
+        double w = ModeBar.Width - 6;
+        if (w <= 0) return;
+        modeSeg = w / 3;
+        ModeThumb.WidthRequest = modeSeg;
+        MoveThumb(false);
+    }
+
+    void MoveThumb(bool animate)
+    {
+        int i = Array.IndexOf(ModeNames, mode);
+        ModeThumb.BackgroundColor = Accent;
+        if (i < 0) { ModeThumb.Opacity = 0; return; }
+        if (modeSeg <= 0) return;
+        ModeThumb.Opacity = 1;
+        if (animate) _ = ModeThumb.TranslateTo(i * modeSeg, 0, 220, Easing.CubicOut);
+        else ModeThumb.TranslationX = i * modeSeg;
+    }
+
+    void OnModePan(object s, PanUpdatedEventArgs e)
+    {
+        if (modeSeg <= 0) return;
+        switch (e.StatusType)
+        {
+            case GestureStatus.Started:
+                modeStartX = ModeThumb.TranslationX;
+                ModeThumb.Opacity = 1;
+                Haptic.Tap();
+                break;
+            case GestureStatus.Running:
+                ModeThumb.TranslationX = Math.Clamp(modeStartX + e.TotalX, 0, 2 * modeSeg);
+                break;
+            case GestureStatus.Completed:
+            case GestureStatus.Canceled:
+                int idx = (int)Math.Round(Math.Clamp(ModeThumb.TranslationX / modeSeg, 0, 2));
+                if (ModeNames[idx] != mode) SetMode(ModeNames[idx]);
+                else MoveThumb(true);
+                break;
+        }
+    }
+
     void StyleModes()
     {
+        MoveThumb(true);
         Paint(ModeOriginal, mode == "original");
         Paint(ModeKaraoke, mode == "karaoke");
         Paint(ModeVocal, mode == "vocal");
@@ -915,7 +962,7 @@ public partial class PlayerPage : ContentPage
 
         static void Paint(Button b, bool on)
         {
-            b.BackgroundColor = on ? Accent : Colors.Transparent;
+            b.BackgroundColor = Colors.Transparent;   // фон рисует «таблетка» под кнопками
             b.TextColor = on ? Color.FromArgb("#0A0A0F") : Color.FromArgb("#C8C8D6");
         }
     }
