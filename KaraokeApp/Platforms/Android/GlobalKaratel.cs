@@ -46,6 +46,26 @@ static class GlobalKaratel
         catch (Exception ex) { Dbg.Log("каратель", "значок Android: " + ex.Message); }
     }
 
+    /// <summary>Глазки следят за пальцем на ЛЮБОМ месте экрана (вызывается из MainActivity.DispatchTouchEvent, касания не трогает).</summary>
+    public static void Spy(MotionEvent ev)
+    {
+        try
+        {
+            if (wrap == null || eyes == null || wrap.Visibility != ViewStates.Visible || ev == null) return;
+            var a = ev.Action;
+            if (a == MotionEventActions.Up || a == MotionEventActions.Cancel) { if (eyes.Mood != "happy") { eyes.Mood = "idle"; eyes.Look(0, 0); } return; }
+            if (a != MotionEventActions.Down && a != MotionEventActions.Move) return;
+            var loc = new int[2]; wrap.GetLocationOnScreen(loc);
+            float cx = loc[0] + wrap.Width / 2f, cy = loc[1] + wrap.Height / 2f;
+            double dx = ev.RawX - cx, dy = ev.RawY - cy;
+            double d = Math.Sqrt(dx * dx + dy * dy); if (d < 1) { eyes.Look(0, 0); return; }
+            double k = Math.Min(1, d / (80 * wrap.Resources.DisplayMetrics.Density)) * 8 / d;
+            eyes.Look(dx * k, dy * k);
+            if (a == MotionEventActions.Down && eyes.Mood != "surprised") eyes.Mood = "listen";
+        }
+        catch { }
+    }
+
     static void OnTouch(object sender, View.TouchEventArgs e)
     {
         var ev = e.Event;

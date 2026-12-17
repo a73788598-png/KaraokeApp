@@ -11,7 +11,7 @@ public class MainActivity : MauiAppCompatActivity
 {
     public override bool DispatchTouchEvent(Android.Views.MotionEvent e)
     {
-        try { PressFx.Dispatch(e); } catch { }
+        try { GlobalKaratel.Spy(e); } catch { }
         return base.DispatchTouchEvent(e);
     }
 

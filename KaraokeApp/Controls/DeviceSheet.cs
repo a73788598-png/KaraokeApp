@@ -63,7 +63,8 @@ public sealed class DeviceSheet : ContentView
             top.PresentViewController(vc, false, null);
             await Task.CompletedTask;
 #else
-            await Shell.Current.Navigation.PushModalAsync(new Host(sh), false);
+            SheetHost.Show(sh, () => sh.HandleBack());
+            await Task.CompletedTask;
 #endif
         }
         catch { }
@@ -72,12 +73,15 @@ public sealed class DeviceSheet : ContentView
     DeviceSheet()
     {
         var dimTap = new TapGestureRecognizer();
-        dimTap.Tapped += async (_, _) => await CloseAsync();
+        dimTap.Tapped += async (_, te) =>
+        {
+            try { var pt = te.GetPosition(root); if (pt != null && pt.Value.Y < H - H * 0.93 + sheet.TranslationY) await CloseAsync(); } catch { await CloseAsync(); }
+        };
         root.GestureRecognizers.Add(dimTap);
 
         sheet = new Border
         {
-            StyleId = "glass",
+            StyleId = DeviceInfo.Platform == DevicePlatform.iOS ? "glass" : null,
             VerticalOptions = LayoutOptions.End,
             BackgroundColor = DeviceInfo.Platform == DevicePlatform.iOS ? Color.FromArgb("#99140E22") : Color.FromArgb("#F01A1424"),
             Stroke = Color.FromArgb("#26FFFFFF"), StrokeThickness = 1,
@@ -97,7 +101,6 @@ public sealed class DeviceSheet : ContentView
         g.Add(body, 0, 1);
 
         // нажатие по самой шторке не закрывает
-        sheet.GestureRecognizers.Add(new TapGestureRecognizer());
         // жест на НЕПОДВИЖНОМ корне: у двигающейся шторки TotalY «плывёт» вместе с ней и тяга дёргается
         var pan = new PanGestureRecognizer();
         pan.PanUpdated += OnPan;
@@ -122,6 +125,9 @@ public sealed class DeviceSheet : ContentView
         double h = Height;
         if (Math.Abs(h - H) < 1 && shown) return;
         H = h;
+#if ANDROID
+        { double m = root.Width >= 600 ? 20 : 0; sheet.Margin = new Thickness(m, 0, m, -70); }
+#endif
         double sheetH = H * 0.93;
         sheet.HeightRequest = sheetH + 70;
         openFull = 0;
@@ -197,7 +203,7 @@ public sealed class DeviceSheet : ContentView
 #if IOS
             hostVc?.DismissViewController(false, null); hostVc = null;
 #else
-            await Shell.Current.Navigation.PopModalAsync(false);
+            SheetHost.Hide();
 #endif
         }
         catch { }

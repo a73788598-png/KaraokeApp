@@ -144,7 +144,7 @@ public class AvatarButton : ContentView
                     new GradientStop(Color.FromArgb(b), 1f),
                 },
                 new Point(0, 0), new Point(1, 1)),
-            Shadow = new Shadow { Brush = new SolidColorBrush(Color.FromArgb(a)), Radius = (float)(size * 0.35), Opacity = 0.45f, Offset = new Point(0, 0) },
+            Shadow = new Shadow { Brush = new SolidColorBrush(Color.FromArgb(a)), Radius = (float)(size * 0.35), Opacity = DeviceInfo.Platform == DevicePlatform.Android ? 0f : 0.45f, Offset = new Point(0, 0) },
             Content = inner,
         };
         SemanticProperties.SetDescription(this, inn ? "Аккаунт" : "Войти в аккаунт");

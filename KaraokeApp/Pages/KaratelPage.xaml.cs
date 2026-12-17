@@ -68,7 +68,8 @@ public partial class KaratelPage : ContentPage
             await top.PresentViewControllerAsync(vc, false);
             Dbg.Log("каратель", $"окно чата показано за {swOpen.ElapsedMilliseconds} мс");   // выезд делаем сами — плавный и одинаковый с шторкой устройства
 #else
-            await Shell.Current.Navigation.PushModalAsync(page);
+            if (!SheetHost.Show(page, () => { _ = page.CloseAsync(); return true; })) { open = false; return; }
+            await Task.CompletedTask;
 #endif
         }
         catch { open = false; }
@@ -108,12 +109,14 @@ public partial class KaratelPage : ContentPage
                 Margin = new Thickness(0, 0, 0, -70),
                 Content = col
             };
-            sSheet.GestureRecognizers.Add(new TapGestureRecognizer());
             sRoot = new Grid { BackgroundColor = Color.FromArgb("#01000000"), SafeAreaEdges = SafeAreaEdges.None };
             sScrim = new BoxView { Color = Color.FromArgb("#66000000"), InputTransparent = true, Opacity = 0 };
             sRoot.Add(sScrim);   // затемнение отдельно: прозрачность стеклянной шторки не трогаем (дорого, рвёт кадры)
             var tap = new TapGestureRecognizer();
-            tap.Tapped += async (_, _) => await CloseAsync();
+            tap.Tapped += async (_, te) =>
+            {
+                try { var pt = te.GetPosition(sRoot); if (pt != null && pt.Value.Y < sH - sH * 0.93 + sSheet.TranslationY) await CloseAsync(); } catch { await CloseAsync(); }
+            };
             sRoot.GestureRecognizers.Add(tap);
             var pan = new PanGestureRecognizer();
             pan.PanUpdated += OnSheetPan;
@@ -150,6 +153,9 @@ public partial class KaratelPage : ContentPage
         double h = sRoot.Height;
         if (Math.Abs(h - sH) < 1 && sShown) return;
         sH = h;
+#if ANDROID
+        { double m = sRoot.Width >= 600 ? 20 : 0; sSheet.Margin = new Thickness(m, 0, m, -70); }   // планшет: по бокам отступ, и на полной высоте тоже
+#endif
         double sheetH = sH * 0.93;
         sSheet.HeightRequest = sheetH + 70;
         sFull = 0;
@@ -554,7 +560,7 @@ public partial class KaratelPage : ContentPage
 #if IOS
         try { var v = sheetVc; sheetVc = null; if (v != null) await v.DismissViewControllerAsync(false); } catch { }
 #else
-        try { await Navigation.PopModalAsync(); } catch { }
+        SheetHost.Hide();
 #endif
     }
 

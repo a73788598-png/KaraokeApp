@@ -27,7 +27,7 @@ static class GlobalTabBar
             var native = Microsoft.Maui.Platform.ElementExtensions.ToPlatform(bar, ctx);
             float d = act.Resources.DisplayMetrics.Density;
             wrap = new FrameLayout(act);
-            if (BackdropBlur.Supported) wrap.AddView(new BackdropBlur(act, () => root.GetChildAt(0), MatteTabBar.BarHeight / 2f), new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, (int)(MatteTabBar.BarHeight * d)));
+            if (BackdropBlur.Supported) wrap.AddView(new BackdropBlur(act, () => root.GetChildAt(0), (float)(MatteTabBar.BarHeight / 2.0)), new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, (int)(MatteTabBar.BarHeight * d)));
             wrap.AddView(native, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, (int)(MatteTabBar.BarHeight * d)));
             root.AddView(wrap, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, (int)(MatteTabBar.BarHeight * d))
             { Gravity = GravityFlags.Bottom, LeftMargin = (int)(16 * d), RightMargin = (int)(16 * d), BottomMargin = (int)(14 * d) });
