@@ -88,7 +88,7 @@ public static class Karatel
 
 
     // ---------- простые команды плеера: понимаем сами, без сервера и без раздумий ----------
-    static readonly System.Text.RegularExpressions.Regex Fill = new(@"\b(кара|каратель|карателя|пожалуйста|плиз|давай|ну|а|и|мне|нам|ка|быстро|сейчас)\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.Compiled);
+    static readonly System.Text.RegularExpressions.Regex Fill = new(@"\b(кара|каратель|карателя|карась|карат|карать|карал|каратели|привет|эй|слушай|пожалуйста|плиз|давай|ну|а|и|мне|нам|ка|быстро|сейчас)\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.Compiled);
 
     /// <summary>Фиксированные ответы на простые команды.</summary>
     public static readonly List<string> FixedReplies = new()
@@ -201,7 +201,7 @@ public static class Karatel
         try
         {
             var t = Norm(text);
-            var m = System.Text.RegularExpressions.Regex.Match(t, @"^(?:кара |каратель )?(?:пожалуйста )?(?:включи|включай|поставь|запусти|играй|врубай|врубь|давай)(?: мне)?(?: пожалуйста)?(?: трек| песню| песня| композицию| музыку)?(?: под названием| называется)? (.{2,})$");
+            var m = System.Text.RegularExpressions.Regex.Match(t, @"^(?:(?:привет|эй|слушай|ну|а) )?(?:(?:кара|каратель|карась|карат|карать|карал) )?(?:пожалуйста )?(?:включи|включай|поставь|запусти|играй|врубай|врубь|давай)(?: мне)?(?: пожалуйста)?(?: трек| песню| песня| композицию| музыку)?(?: под названием| называется)? (.{2,})$");
             if (!m.Success) return null;
             var want = m.Groups[1].Value.Trim();
             if (want.Length < 2 || want is "музыку" or "дальше" or "следующий" or "предыдущий" or "трек") return null;

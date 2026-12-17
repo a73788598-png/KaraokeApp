@@ -37,8 +37,29 @@ static class PageRevive
                 { cp.Content.IsVisible = true; cp.Content.Opacity = 1; cp.Content.TranslationX = 0; cp.Content.TranslationY = 0; notes.Add("mauiContent"); }
                 cp.Content.InvalidateMeasure();
             }
+            // «живая, но пустая» страница: список/прокрутка улетела за пределы содержимого (после смены панели/возврата) — возвращаем на место
+            string scrollInfo = "";
+            void WalkScroll(UIView x, int d)
+            {
+                if (d > 7) return;
+                if (x is UIScrollView sv && sv.Bounds.Height > 50)
+                {
+                    var ins = sv.AdjustedContentInset;
+                    double maxY = Math.Max((double)-ins.Top, (double)sv.ContentSize.Height + (double)ins.Bottom - (double)sv.Bounds.Height);
+                    double minY = -(double)ins.Top;
+                    double y = (double)sv.ContentOffset.Y;
+                    if (scrollInfo.Length < 120) scrollInfo += $" [прокрутка y={y:0} из {minY:0}…{maxY:0}, высота {sv.ContentSize.Height:0}]";
+                    if (y > maxY + 2 || y < minY - 2)
+                    {
+                        sv.SetContentOffset(new CoreGraphics.CGPoint(sv.ContentOffset.X, Math.Clamp(y, minY, maxY)), false);
+                        notes.Add($"scroll:{y:0}");
+                    }
+                }
+                foreach (var c in x.Subviews) WalkScroll(c, d + 1);
+            }
+            WalkScroll(v, 0);
             v.SetNeedsLayout();
-            KaraokeApp.Services.Dbg.Log("страница", page.GetType().Name + (notes.Count > 0 ? " ПРОБЛЕМА: " + string.Join(", ", notes) : " ок"));
+            KaraokeApp.Services.Dbg.Log("страница", page.GetType().Name + (notes.Count > 0 ? " ПРОБЛЕМА: " + string.Join(", ", notes) : " ок") + scrollInfo + $" [вид {v.Frame.Width:0}x{v.Frame.Height:0}, подвидов {v.Subviews.Length}]");
             if (notes.Count > 0)
             {
                 LastFix = DateTime.Now.ToString("HH:mm:ss") + " " + page.GetType().Name + ": " + string.Join(", ", notes);

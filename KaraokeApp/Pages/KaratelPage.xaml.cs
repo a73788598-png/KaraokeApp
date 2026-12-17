@@ -89,6 +89,10 @@ public partial class KaratelPage : ContentPage
             if (inner is Grid ig) ig.SafeAreaEdges = new SafeAreaEdges(SafeAreaRegions.None, SafeAreaRegions.None, SafeAreaRegions.None, SafeAreaRegions.SoftInput);
             var handle = new BoxView { Color = Color.FromArgb("#66FFFFFF"), CornerRadius = 3, WidthRequest = 40, HeightRequest = 5, HorizontalOptions = LayoutOptions.Center, Margin = new Thickness(0, 0, 0, 2) };
             var col = new Grid { RowDefinitions = { new RowDefinition(GridLength.Auto), new RowDefinition(GridLength.Star) } };
+            var htap = new TapGestureRecognizer();
+            htap.Tapped += async (_, _) => { try { await AnimateY(sSheet.TranslationY > sFull + 20 ? sFull : sMid, 420, Smooth); } catch { } };
+            handle.GestureRecognizers.Add(htap);
+            handle.HeightRequest = 5; handle.Margin = new Thickness(0, 4, 0, 8);
             col.Add(handle, 0, 0);
             col.Add(inner, 0, 1);
             sSheet = new Border
@@ -111,6 +115,8 @@ public partial class KaratelPage : ContentPage
             pan.PanUpdated += OnSheetPan;
             sRoot.GestureRecognizers.Add(pan);   // на неподвижном корне, иначе координаты «плывут» вместе со шторкой
             sRoot.Add(sSheet);
+            sSheet.TranslationY = 2500;   // до первой раскладки шторка уже за экраном и невидима (иначе на кадр появляется резко)
+            sRoot.Opacity = 0;
             sRoot.SizeChanged += (_, _) => LayoutSheet();
             Content = sRoot;
         }
@@ -195,6 +201,7 @@ public partial class KaratelPage : ContentPage
                     else target = fastDown || ty > sMid + (sClosed - sMid) * 0.3 ? sClosed : sMid;
                 }
                 else target = Math.Abs(ty - sFull) < Math.Abs(ty - sMid) ? sFull : sMid;
+                Dbg.Log("шторка", $"жест: старт {sStart:0}, конец {ty:0}, скорость {sVel:0.00}, цель {target:0} (полная {sFull:0}, средняя {sMid:0}, закрыта {sClosed:0})");
                 if (target >= sClosed) { await CloseAsync(); return; }
                 Haptic.Tap();
                 _ = sRoot.FadeTo(1, 200, Smooth);
