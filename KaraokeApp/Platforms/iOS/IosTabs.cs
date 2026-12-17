@@ -141,12 +141,40 @@ static class IosTabs
         CGRect hit;
         public TabMenuDel(UITabBarController tc) { this.tc = tc; }
 
+        // поднимаем саму вкладку (иконка + подпись), а не снимок всей панели: нет чёрного пятна, меню выходит из вкладки
+        static UIView ButtonAt(UITabBar bar, int idx)
+        {
+            var list = new List<UIView>();
+            void Walk(UIView v, int d)
+            {
+                if (d > 4) return;
+                foreach (var c in v.Subviews)
+                {
+                    var n = c.GetType().Name;
+                    if (c is UIControl && (n.Contains("TabBarButton") || n.Contains("TabButton"))) list.Add(c);
+                    else Walk(c, d + 1);
+                }
+            }
+            Walk(bar, 0);
+            if (list.Count == 0) return null;
+            list.Sort((a, b) => bar.ConvertRectFromView(a.Bounds, a).X.CompareTo(bar.ConvertRectFromView(b.Bounds, b).X));
+            return idx >= 0 && idx < list.Count ? list[idx] : null;
+        }
+
         public override UITargetedPreview GetPreviewForHighlightingMenu(UIContextMenuInteraction interaction, UIContextMenuConfiguration configuration)
         {
             try
             {
-                var prm = new UIPreviewParameters { VisiblePath = UIBezierPath.FromRoundedRect(hit, hit.Height / 2) };
+                var btn = ButtonAt(tc.TabBar, index);
+                var prm = new UIPreviewParameters();
                 prm.BackgroundColor = UIColor.Clear;
+                if (btn != null)
+                {
+                    var r = btn.Bounds;
+                    prm.VisiblePath = UIBezierPath.FromRoundedRect(new CGRect(r.X + 2, r.Y + 2, r.Width - 4, r.Height - 4), (r.Height - 4) / 2);
+                    return new UITargetedPreview(btn, prm);
+                }
+                prm.VisiblePath = UIBezierPath.FromRoundedRect(hit, hit.Height / 2);
                 return new UITargetedPreview(tc.TabBar, prm);
             }
             catch { return null; }
