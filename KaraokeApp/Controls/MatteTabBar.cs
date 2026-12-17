@@ -159,10 +159,11 @@ public sealed class MatteTabBar : ContentView
 #if ANDROID
         // Флаг Shell.TabBarIsVisible=false стоит на самом Shell (прячет системную панель) и наследуется страницами,
         // поэтому читать его нельзя: прячем панель только на страницах из списка (где в XAML стоит False / Android=False).
-        return p is not (Pages.BackupPage or Pages.ProcessingPage or Pages.TrackEditPage or Pages.ProcessSettingsPage or Pages.EqualizerPage
-            or Pages.UpdatePage or Pages.QualityPage or Pages.ChartTrackPage or Pages.SavedPage or Pages.LyricsPage or Pages.DebugPage
-            or Pages.PlaybackSettingsPage or Pages.StickersPage or Pages.KaratelSettingsPage or Pages.BanPage or Pages.AccountPage
-            or Pages.PlayerPage or Pages.SettingsPage or Pages.BackEditPage);
+        // как на iPhone: панель видна в Настройках, Воспроизведении, Качестве, Стикерсах, Резервной копии, Аккаунте, карточке трека, «Сохранённых»
+        return p is not (Pages.ProcessingPage or Pages.TrackEditPage or Pages.ProcessSettingsPage or Pages.EqualizerPage
+            or Pages.UpdatePage or Pages.LyricsPage or Pages.DebugPage
+            or Pages.KaratelSettingsPage or Pages.BanPage
+            or Pages.PlayerPage or Pages.BackEditPage);
 #else
         try { return !p.IsSet(Shell.TabBarIsVisibleProperty) || Shell.GetTabBarIsVisible(p); }
         catch { return true; }

@@ -70,7 +70,8 @@ public partial class KaratelPage : ContentPage
 #else
             // Android: показываем СОДЕРЖИМОЕ страницы, а не саму страницу — у страницы свой непрозрачный фон (чёрный экран под шторкой)
             var pageContent = page.Content; page.Content = null;
-            if (pageContent == null || !SheetHost.Show(pageContent, () => { _ = page.CloseAsync(); return true; }, kb => page.OnKeyboard(kb))) { open = false; return; }
+            // корневой вид без родителя не получает размер (SizeChanged не приходит → шторка оставалась за экраном) — кладём в контейнер, как у шторки устройства
+            if (pageContent == null || !SheetHost.Show(new ContentView { Content = pageContent, BackgroundColor = Colors.Transparent }, () => { _ = page.CloseAsync(); return true; }, kb => page.OnKeyboard(kb))) { open = false; return; }
             Dbg.Log("шторка", "Каратель: Android — вид добавлен в окно");
             await Task.CompletedTask;
 #endif

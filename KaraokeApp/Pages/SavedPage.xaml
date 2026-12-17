@@ -5,7 +5,7 @@
              xmlns:c="clr-namespace:KaraokeApp.Controls"
              x:Class="KaraokeApp.Pages.SavedPage"
              Shell.TabBarIsVisible="{OnPlatform iOS=True, Android=False}">
-    <Grid RowDefinitions="Auto,*" Padding="0,8,0,0">
+    <Grid RowDefinitions="Auto,*" Padding="{OnPlatform iOS='0,8,0,0', Android='0,8,0,90'}">
         <Grid ColumnDefinitions="44,*" Padding="20,0">
             <ImageButton Source="i_chevron.png" WidthRequest="44" HeightRequest="44" Padding="10"
                          BackgroundColor="Transparent" Clicked="OnBack" SemanticProperties.Description="Назад" />

@@ -4,7 +4,7 @@
              xmlns:c="clr-namespace:KaraokeApp.Controls"
              x:Class="KaraokeApp.Pages.ChartTrackPage"
              Shell.TabBarIsVisible="{OnPlatform iOS=True, Android=False}">
-    <Grid RowDefinitions="Auto,*,Auto" Padding="{OnPlatform iOS='20,8,20,110', Android='20,8,20,20'}" RowSpacing="12">
+    <Grid RowDefinitions="Auto,*,Auto" Padding="{OnPlatform iOS='20,8,20,110', Android='20,8,20,110'}" RowSpacing="12">
 
 
         <ScrollView Grid.Row="0" Grid.RowSpan="2">
