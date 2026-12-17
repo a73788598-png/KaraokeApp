@@ -88,9 +88,86 @@ public static class Karatel
     // то же, что разрешает сервер; всё остальное игнорируется и здесь
     static readonly HashSet<string> Allowed = new()
     {
-        "suggest_track", "play_track", "search", "play_pause", "next", "prev", "shuffle", "open_player", "open_home", "open_charts",
+        "suggest_track", "play_track", "offer_track", "set_setting", "open_debug", "search", "play_pause", "next", "prev", "shuffle", "open_player", "open_home", "open_charts",
         "open_recs", "open_library", "open_settings", "open_backup", "open_account", "check_update"
     };
+
+
+    // настройки, которые Каратель может менять сам (белый список; ключи, аккаунты, пароли и адреса — никогда)
+    static bool BarSupported()
+    {
+#if IOS
+        try { return UIKit.UIDevice.CurrentDevice.CheckSystemVersion(26, 0); } catch { return false; }
+#else
+        return false;
+#endif
+    }
+
+    static void ApplySetting(string key, string val)
+    {
+        key = (key ?? "").Trim().ToLowerInvariant(); val = (val ?? "").Trim().ToLowerInvariant();
+        bool on = val is "on" or "true" or "1" or "вкл" or "включить" or "yes" or "да";
+        try
+        {
+            switch (key)
+            {
+                case "dark_bar":
+                    if (!BarSupported()) { Dbg.Log("каратель", "dark_bar: недоступно на этом устройстве"); return; }
+                    Preferences.Set("tint_bar", on);
+#if IOS
+                    MainThread.BeginInvokeOnMainThread(() => KaraokeApp.IosTabs.ApplyBarStyle());
+#endif
+                    break;
+                case "karatel_voice":
+                    if (val is "voice" or "always" or "off") KaratelVoice.Mode = val;
+                    break;
+                case "wake_word":
+                    if (WakeWord.Supported) KaratelVoice.Wake = on;
+                    break;
+                case "shuffle":
+                    if (Playback.Shuffle != on) Playback.ToggleShuffle();
+                    break;
+                default: Dbg.Log("каратель", "set_setting: неизвестная настройка " + key); return;
+            }
+            Dbg.Log("каратель", $"настройка {key} = {val}");
+        }
+        catch (Exception ex) { Dbg.Log("каратель", "set_setting: " + ex.Message); }
+    }
+
+
+    // ---------- «Включить этот трек?» → «да» / «нет» без сервера и без раздумий ----------
+    static string offerId, offerTitle;
+
+    static (string Reply, Act Act)? MatchOffer(string text)
+    {
+        if (offerId == null) return null;
+        string id = offerId, title = offerTitle;
+        var t = Norm(text);
+        var words = t.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (words.Length == 0 || words.Length > 5) { offerId = offerTitle = null; return null; }
+        // «да» во всех видах: да, давай, можно, ладно, включи, пойдёт, валяй, почему бы и нет… — всё срабатывает сразу, без сервера
+        string[] yesExact = { "да", "го", "ок", "yes", "точно", "жги", "норм", "ага", "угу", "окей", "ладно", "лады", "добро", "можно", "хочу", "давай", "давайте", "поехали", "конечно" };
+        string[] yesStem = { "включ", "запуск", "запуст", "можешь", "валяй", "пойдет", "хорошо", "отлично", "супер", "класс", "согласен", "пускай", "пусть", "играй", "поставь", "разумеет", "естествен", "обязательно", "врубай", "врубь", "нормально" };
+        bool IsYes(string w) => yesExact.Contains(w) || yesStem.Any(w.StartsWith);
+        string[] filler = { "ну", "же", "тогда", "то", "это", "его", "её", "ее", "этот", "эту", "трек", "песню", "песня", "мне", "пожалуйста", "тоже", "и", "а", "тут", "бы", "нет", "давайте", "играть", "сейчас", "уже", "да", "можно", "ладно" };
+        string[] no = { "нет", "не", "неа", "ненадо", "надо", "включай", "включи", "хочу", "отмена", "отмени", "стоп", "пока", "потом", "его", "этот", "трек", "не-а", "спасибо", "нужно", "сейчас", "ну", "нельзя", "стоит", "пожалуйста", "сегодня" };
+        bool hasNo = words.Any(w => w is "нет" or "не" or "неа" or "отмена" or "отмени" or "не-а");
+        bool wantOther = words.Any(w => w.StartsWith("друг") || w.StartsWith("ещ") || w.StartsWith("посовет") || w.StartsWith("предлож"));
+        if (hasNo && wantOther) { offerId = offerTitle = null; return null; }   // «нет, посоветуй другой» — думает сервер
+        if (!hasNo && words.All(w => filler.Contains(w) || IsYes(w)) && words.Any(IsYes))
+        {
+            offerId = offerTitle = null;
+            if (Library.Items.All(x => x.Id != id)) return null;
+            return ($"Включаю «{title}»", new Act("play_track", "", id));
+        }
+        if (hasNo && words.All(w => no.Contains(w)))
+        {
+            offerId = offerTitle = null;
+            return ("Хорошо, не буду включать 🙂 Скажи, если захочешь другой трек.", null);
+        }
+        offerId = offerTitle = null;   // ответили чем-то другим — предложение забываем
+        return null;
+    }
 
     // скачанные треки человека (до 60, свежие первыми) — чтобы Каратель мог советовать из них; номер → Id для play_track
     // верх чартов и рекомендации (то, что уже загружено на телефоне) — без ключей и личных данных
@@ -109,7 +186,7 @@ public static class Karatel
     {
         try
         {
-            return $"перемешивание: {(Playback.Shuffle ? "вкл" : "выкл")}; озвучка Карателя: {KaratelVoice.Mode}; слово «Кара»: {(KaratelVoice.Wake ? "вкл" : "выкл")}; чарт на вкладке: {HomeFeed.TitleOf(HomeFeed.Filter)}";
+            return $"перемешивание: {(Playback.Shuffle ? "вкл" : "выкл")}; озвучка Карателя: {KaratelVoice.Mode}; слово «Кара»: {(KaratelVoice.Wake ? "вкл" : "выкл")}; чарт на вкладке: {HomeFeed.TitleOf(HomeFeed.Filter)}; тёмная панель: {(Preferences.Get("tint_bar", false) ? "вкл" : "выкл")} (менять можно: {(BarSupported() ? "да" : "нет, нужен iPhone с iOS 26+")}); слово «Кара» доступно: {(WakeWord.Supported ? "да" : "нет, только iPhone")}";
         }
         catch { return ""; }
     }
@@ -121,7 +198,14 @@ public static class Karatel
         {
             var items = Library.Items.Where(x => !string.IsNullOrWhiteSpace(x.Title)).Reverse().Take(60).ToList();
             libIds = items.Select(x => x.Id).ToList();
-            return items.Select((x, i) => $"{i + 1}. {x.Artist} — {x.Title}").ToArray();
+            Dictionary<string, int> top = new();
+            try
+            {
+                var tl = HomeFeed.LoadCached(HomeFeed.All) ?? new();
+                for (int k = 0; k < tl.Count; k++) top.TryAdd(Norm(tl[k].Title), k + 1);
+            }
+            catch { }
+            return items.Select((x, i) => $"{i + 1}. {x.Artist} — {x.Title}" + (top.TryGetValue(Norm(x.Title), out var pos) ? $" [сейчас в топе чартов, место {pos}]" : "")).ToArray();
         }
         catch { libIds = new(); return Array.Empty<string>(); }
     }
@@ -276,6 +360,14 @@ public static class Karatel
         Persist("user", text);
         while (History.Count > 200) History.RemoveAt(0);
         Dbg.Log("каратель", "вопрос: " + (text.Length > 60 ? text[..60] + "…" : text));
+        var offerAns = MatchOffer(text);
+        if (offerAns != null)
+        {
+            History.Add(new Msg("model", offerAns.Value.Reply));
+            Persist("model", offerAns.Value.Reply);
+            Dbg.Log("каратель", "ответ на предложение трека без сервера: " + offerAns.Value.Reply);
+            return new Answer(offerAns.Value.Reply, offerAns.Value.Act == null ? new() : new List<Act> { offerAns.Value.Act }, true);
+        }
         var loc = MatchLocal(text);
         if (loc != null)
         {
@@ -343,6 +435,17 @@ public static class Karatel
                 {
                     string type = x.TryGetProperty("type", out var ty) ? ty.GetString() ?? "" : "";
                     if (!Allowed.Contains(type)) continue;
+                    if (type == "offer_track")
+                    {
+                        // Каратель предложил трек из скачанных и спросил «Включить?» — запоминаем, дальше «да/нет» обрабатываем сами, мгновенно
+                        string nm = x.TryGetProperty("name", out var on0) ? on0.GetString() ?? "" : "";
+                        if (int.TryParse(nm.Trim().TrimEnd('.'), out var num) && num >= 1 && num <= libIds.Count)
+                        {
+                            var tr0 = Library.Items.FirstOrDefault(z => z.Id == libIds[num - 1]);
+                            if (tr0 != null) { offerId = tr0.Id; offerTitle = string.IsNullOrWhiteSpace(tr0.Artist) ? tr0.Title : tr0.Title + " — " + tr0.Artist; }
+                        }
+                        continue;
+                    }
                     acts.Add(new Act(type,
                         x.TryGetProperty("query", out var q) ? q.GetString() ?? "" : "",
                         x.TryGetProperty("name", out var n) ? n.GetString() ?? "" : ""));
@@ -395,6 +498,8 @@ public static class Karatel
                     case "open_settings": await SafeGo("settings"); break;
                     case "open_backup": await SafeGo("backup"); break;
                     case "open_account": await SafeGo("account"); break;
+                    case "open_debug": await SafeGo("debug"); break;
+                    case "set_setting": ApplySetting(a.Name, a.Query); break;
                     case "check_update":
                         if (DeviceInfo.Platform == DevicePlatform.Android)
                         {
