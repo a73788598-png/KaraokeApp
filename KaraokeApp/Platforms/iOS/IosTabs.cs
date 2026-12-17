@@ -134,7 +134,7 @@ static class IosTabs
 
 
     // ---------- долгое нажатие на вкладки: родное системное контекстное меню (как в Telegram) ----------
-    sealed class TabMenuDel : UIContextMenuInteractionDelegate
+    sealed partial class TabMenuDel : UIContextMenuInteractionDelegate
     {
         readonly UITabBarController tc;
         int index;
@@ -142,7 +142,7 @@ static class IosTabs
         public TabMenuDel(UITabBarController tc) { this.tc = tc; }
 
         // поднимаем саму вкладку (иконка + подпись), а не снимок всей панели: нет чёрного пятна, меню выходит из вкладки
-        static UIView ButtonAt(UITabBar bar, int idx)
+        public static UIView ButtonAt(UITabBar bar, int idx)
         {
             var list = new List<UIView>();
             void Walk(UIView v, int d)
@@ -225,15 +225,63 @@ static class IosTabs
     }
 
     static bool menuDone;
+    static TabMenu activeMenu;
 
-    /// <summary>Одно родное контекстное меню на всю панель; нужная вкладка определяется по месту касания.</summary>
+    static List<TabMenu.Item> MenuItems(int index)
+    {
+        TabMenu.Item I(string title, string sf, Action run) => new TabMenu.Item { Title = title, Icon = sf, Run = run };
+        static async void Go(string route) { try { await Shell.Current.GoToAsync(route); } catch { } }
+        var items = new List<TabMenu.Item>();
+        switch (index)
+        {
+            case 0:
+                items.Add(I("Рекомендации", "sparkles", () => Go("recs")));
+                items.Add(I("Мои скачанные", "arrow.down.circle", () => { KaraokeApp.Pages.TracksPage.Favorites = false; Go("tracks"); }));
+                break;
+            case 1:
+                items.Add(I("Яндекс Музыка", "music.note.list", () => { KaraokeApp.Services.HomeFeed.Filter = KaraokeApp.Services.Charts.Yandex; Go("//charts"); }));
+                items.Add(I("Spotify", "music.note.list", () => { KaraokeApp.Services.HomeFeed.Filter = KaraokeApp.Services.Charts.Spotify; Go("//charts"); }));
+                items.Add(I("Apple Music", "music.note.list", () => { KaraokeApp.Services.HomeFeed.Filter = KaraokeApp.Services.Charts.Apple; Go("//charts"); }));
+                break;
+            case 2:
+                var rec = KaraokeApp.Services.HomeFeed.Recent.Take(3).ToList();
+                if (rec.Count == 0) items.Add(I("Нет недавних запросов", "clock", null));
+                foreach (var q in rec) { var qq = q; items.Add(I(qq, "clock.arrow.circlepath", () => KaraokeApp.Pages.SearchPage.RunQuery(qq))); }
+                break;
+            default:
+                items.Add(I("Настройки", "gearshape", () => Go("settings")));
+                items.Add(I("Изменить нижний бар", "dock.rectangle", () => Go("settings")));
+                break;
+        }
+        return items;
+    }
+
+    /// <summary>Своё меню по долгому нажатию на панель; вкладка определяется по месту касания.</summary>
     static void AttachMenus(UITabBarController tc)
     {
         try
         {
             if (menuDone) return;
             menuDone = true;
-            tc.TabBar.AddInteraction(new UIContextMenuInteraction(new TabMenuDel(tc)));
+            var lp = new UILongPressGestureRecognizer(r =>
+            {
+                try
+                {
+                    var win = tc.View.Window;
+                    if (win == null) return;
+                    if (r.State == UIGestureRecognizerState.Began)
+                    {
+                        activeMenu?.Cancel();
+                        int idx = TabIndexAt(tc.TabBar, r.LocationInView(tc.TabBar));
+                        activeMenu = TabMenu.Show(win, TabMenuDel.ButtonAt(tc.TabBar, idx), MenuItems(idx));
+                    }
+                    else if (r.State == UIGestureRecognizerState.Changed) activeMenu?.Move(win, r.LocationInView(win));
+                    else if (r.State == UIGestureRecognizerState.Ended) { activeMenu?.Move(win, r.LocationInView(win)); activeMenu?.Release(); }
+                    else if (r.State == UIGestureRecognizerState.Cancelled || r.State == UIGestureRecognizerState.Failed) activeMenu?.Cancel();
+                }
+                catch { }
+            }) { MinimumPressDuration = 0.35, AllowableMovement = 10000, CancelsTouchesInView = true };
+            tc.TabBar.AddGestureRecognizer(lp);
         }
         catch { }
     }
