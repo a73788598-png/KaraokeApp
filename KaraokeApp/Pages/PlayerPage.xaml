@@ -145,7 +145,7 @@
                 <c:NativeModeBar x:Name="NativeMode" IsVisible="False" />
                 <Grid x:Name="ModeBar" HeightRequest="46" SizeChanged="OnModeBarSized">
                     <Grid.GestureRecognizers><PanGestureRecognizer PanUpdated="OnModePan" /></Grid.GestureRecognizers>
-                    <Border StyleId="glass" BackgroundColor="#33140E22" Stroke="#2EFFFFFF" StrokeThickness="1">
+                    <Border x:Name="ModeBack" StyleId="glass" BackgroundColor="#33140E22" Stroke="#2EFFFFFF" StrokeThickness="1">
                         <Border.StrokeShape><RoundRectangle CornerRadius="23" /></Border.StrokeShape>
                     </Border>
                     <Border x:Name="ModeThumb" StyleId="glass" HorizontalOptions="Start" VerticalOptions="Fill" Margin="3" BackgroundColor="#80FF3EA5" Stroke="#59FFFFFF" StrokeThickness="1" InputTransparent="True">

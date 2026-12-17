@@ -30,6 +30,7 @@ static class GlobalTabBar
             wrap.AddView(native, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, (int)(MatteTabBar.BarHeight * d)));
             root.AddView(wrap, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, (int)(MatteTabBar.BarHeight * d))
             { Gravity = GravityFlags.Bottom, LeftMargin = (int)(16 * d), RightMargin = (int)(16 * d), BottomMargin = (int)(14 * d) });
+            ApplyInset(act);
             for (int i = 0; i < 4; i++)
             {
                 int idx = i;
@@ -66,6 +67,33 @@ static class GlobalTabBar
         catch (Exception ex) { Dbg.Log("панель", "ошибка установки: " + ex.Message); }
     }
 
+    /// <summary>Приподнимает панель над системной навигацией (на Android 15+ экран идёт под неё).</summary>
+    public static int NavInset(Android.App.Activity act)
+    {
+        try
+        {
+            if (OperatingSystem.IsAndroidVersionAtLeast(30))
+                return act.Window?.DecorView?.RootWindowInsets?.GetInsets(WindowInsets.Type.NavigationBars()).Bottom ?? 0;
+        }
+        catch { }
+        return 0;
+    }
+
+    static void ApplyInset(Android.App.Activity act)
+    {
+        try
+        {
+            if (wrap?.LayoutParameters is FrameLayout.LayoutParams lp)
+            {
+                int bm = (int)(14 * act.Resources.DisplayMetrics.Density) + NavInset(act);
+                if (lp.BottomMargin != bm) { lp.BottomMargin = bm; wrap.LayoutParameters = lp; }
+            }
+        }
+        catch { }
+    }
+
+    public static int Inset { get; private set; }
+
     public static bool Shown => wrap != null && wrap.Visibility == ViewStates.Visible;
     public static void Raise() { try { if (Shown) wrap.BringToFront(); } catch { } }
 
@@ -75,6 +103,9 @@ static class GlobalTabBar
         {
             if (wrap == null) return;
             bar.Refresh();
+            ApplyInset(Microsoft.Maui.ApplicationModel.Platform.CurrentActivity);
+            Inset = NavInset(Microsoft.Maui.ApplicationModel.Platform.CurrentActivity);
+            Dbg.Log("панель", "Update: показ=" + MatteTabBar.ShouldShow(Shell.Current?.CurrentPage) + " страница=" + Shell.Current?.CurrentPage?.GetType().Name + " inset=" + Inset + " размер=" + wrap.Width + "x" + wrap.Height);
             wrap.Visibility = MatteTabBar.ShouldShow(Shell.Current?.CurrentPage) ? ViewStates.Visible : ViewStates.Gone;
             if (wrap.Visibility == ViewStates.Visible) wrap.BringToFront();
             GlobalMini.Update();

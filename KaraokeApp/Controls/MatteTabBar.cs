@@ -75,6 +75,9 @@ public sealed class MatteTabBar : ContentView
 
     void MovePill(bool animate)
     {
+#if ANDROID
+        pill.IsVisible = false; return;   // на Android без «таблетки»: выбранная вкладка — розовая иконка и подпись
+#endif
         if (cur < 0 || slot <= 0) { pill.IsVisible = false; return; }
         pill.IsVisible = true;
         double x = cur * slot;
@@ -130,8 +133,17 @@ public sealed class MatteTabBar : ContentView
     public static bool ShouldShow(Page p)
     {
         if (p == null) return true;
+#if ANDROID
+        // Флаг Shell.TabBarIsVisible=false стоит на самом Shell (прячет системную панель) и наследуется страницами,
+        // поэтому читать его нельзя: прячем панель только на страницах из списка (где в XAML стоит False / Android=False).
+        return p is not (Pages.BackupPage or Pages.ProcessingPage or Pages.TrackEditPage or Pages.ProcessSettingsPage or Pages.EqualizerPage
+            or Pages.UpdatePage or Pages.QualityPage or Pages.ChartTrackPage or Pages.SavedPage or Pages.LyricsPage or Pages.DebugPage
+            or Pages.PlaybackSettingsPage or Pages.StickersPage or Pages.KaratelSettingsPage or Pages.BanPage or Pages.AccountPage
+            or Pages.PlayerPage or Pages.SettingsPage or Pages.BackEditPage);
+#else
         try { return !p.IsSet(Shell.TabBarIsVisibleProperty) || Shell.GetTabBarIsVisible(p); }
         catch { return true; }
+#endif
     }
 
     /// <summary>Пункты меню долгого нажатия (без значков; на iPhone значки задаёт IosTabs.MenuItems).</summary>

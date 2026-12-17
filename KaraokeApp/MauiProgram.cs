@@ -118,8 +118,8 @@ public static class MauiProgram
 #endif
 
 #if ANDROID
-        // Android: то же «жидкое» нажатие, как у iPhone (вырастает, тянется за пальцем, пружинит), светлая кромка вместо системного стекла.
-        // Настоящего размытия фона здесь нет — плашки полупрозрачные тёмные.
+        // Android: «жидкое» нажатие (вырастает, тянется за пальцем, пружинит) ТОЛЬКО у текстовых кнопок glassbtn («Готово»), мини-плеера и нижней панели.
+        // Остальные кнопки/плашки — как были. Настоящего размытия фона нет.
         {
             var rim = new LinearGradientBrush(new GradientStopCollection
             {
@@ -127,23 +127,6 @@ public static class MauiProgram
                 new GradientStop(Color.FromArgb("#14FFFFFF"), 0.55f),
                 new GradientStop(Color.FromArgb("#40FFFFFF"), 1f),
             }, new Point(0, 0), new Point(1, 1));
-            Microsoft.Maui.Handlers.ImageButtonHandler.Mapper.AppendToMapping("GlassA", (handler, view) =>
-            {
-                try
-                {
-                    if (view is ImageButton ib && ib.Source is FileImageSource fs &&
-                        (fs.File == "i_chevron.png" || fs.File == "i_text.png" || fs.File == "i_pencil.png" || fs.File == "i_queue.png" || fs.File == "i_trash.png"))
-                    {
-                        double s = ib.HeightRequest > 0 ? ib.HeightRequest : 44;
-                        ib.BackgroundColor = Color.FromArgb("#8C150F22");
-                        ib.BorderColor = Color.FromArgb("#40FFFFFF");
-                        ib.BorderWidth = 1;
-                        ib.CornerRadius = (int)(s / 2);
-                        PressFx.Register(handler.PlatformView, 1.12f);
-                    }
-                }
-                catch { }
-            });
             Microsoft.Maui.Handlers.ButtonHandler.Mapper.AppendToMapping("GlassBtnA", (handler, view) =>
             {
                 try
@@ -155,7 +138,6 @@ public static class MauiProgram
                         b.BorderWidth = 1;
                         b.TextColor = Colors.White;
                         b.CornerRadius = 22;
-                        PressFx.Register(handler.PlatformView, 1.08f);
                     }
                 }
                 catch { }
@@ -164,14 +146,13 @@ public static class MauiProgram
             {
                 try
                 {
-                    if (view is Border b && b.StyleId == "glass")
+                    if (view is Border b && b.StyleId == "glass" && b.AutomationId == "MiniPlate")
                     {
                         var bg = b.BackgroundColor;
                         // под плашкой нет размытия, поэтому тёмная подложка плотнее, чтобы текст под ней не просвечивал
                         if (bg == null || bg.Alpha < 0.8f) b.BackgroundColor = Color.FromArgb("#D0150F22");
                         b.Stroke = rim;
                         b.StrokeThickness = 1;
-                        PressFx.Register(handler.PlatformView, 1.03f);
                     }
                 }
                 catch { }

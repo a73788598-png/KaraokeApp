@@ -47,6 +47,20 @@ public partial class PlayerPage : ContentPage
     public PlayerPage()
     {
         InitializeComponent();
+#if ANDROID
+        // Переключатель режимов на Android — прежний: тёмная плашка с тремя кнопками, без перетаскиваемой «таблетки»
+        try
+        {
+            ModeThumb.IsVisible = false;
+            ModeBar.GestureRecognizers.Clear();
+            ModeBack.BackgroundColor = Application.Current.Resources.TryGetValue("BgColor", out var bgc) && bgc is Color bc ? bc : Color.FromArgb("#0A0A0F");
+            ModeBack.StrokeThickness = 0;
+            ModeBack.StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = new CornerRadius(12) };
+            ModeBack.Margin = 0;
+            foreach (var mb in new[] { ModeOriginal, ModeKaraoke, ModeVocal }) { mb.CornerRadius = 9; mb.HeightRequest = 38; }
+        }
+        catch { }
+#endif
         MixerBox.IsVisible = Preferences.Get("mixer_open", true);
         SizeChanged += (_, _) => FitCover();
         CoverHost.SizeChanged += (_, _) => FitCover();
@@ -979,8 +993,14 @@ public partial class PlayerPage : ContentPage
 
         static void Paint(Button b, bool on)
         {
+#if ANDROID
+            // Android: как было раньше — выбранный режим закрашен акцентом, без «таблетки»
+            b.BackgroundColor = on ? (Application.Current.Resources.TryGetValue("AccentColor", out var ac) && ac is Color c ? c : Color.FromArgb("#FF3EA5")) : Colors.Transparent;
+            b.TextColor = on ? Color.FromArgb("#0A0A0F") : Color.FromArgb("#C8C8D6");
+#else
             b.BackgroundColor = Colors.Transparent;   // фон рисует «таблетка» под кнопками
             b.TextColor = on ? Color.FromArgb("#FFFFFF") : Color.FromArgb("#C8C8D6");
+#endif
         }
     }
 

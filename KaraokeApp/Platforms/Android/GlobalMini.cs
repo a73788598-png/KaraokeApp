@@ -54,7 +54,7 @@ static class GlobalMini
                 float d = wrap.Resources.DisplayMetrics.Density;
                 if (wrap.LayoutParameters is FrameLayout.LayoutParams lp)
                 {
-                    int bm = (int)((GlobalTabBar.Shown ? 82 : 12) * d);
+                    int bm = (int)((GlobalTabBar.Shown ? 82 : 12) * d) + GlobalTabBar.Inset;
                     if (lp.BottomMargin != bm) { lp.BottomMargin = bm; wrap.LayoutParameters = lp; }
                 }
                 mp.Refresh();

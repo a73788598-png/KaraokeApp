@@ -21,6 +21,9 @@ public static class Dbg
         try
         {
             string line = $"{DateTime.Now:dd.MM HH:mm:ss.fff} [{tag}] {msg}";
+#if ANDROID
+            try { Android.Util.Log.Info("KaraNova", line); } catch { }
+#endif
             lock (Gate)
             {
                 Mem.Add(line);

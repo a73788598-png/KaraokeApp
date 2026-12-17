@@ -17,9 +17,6 @@ public class HeartToggle : ImageButton
         Loaded += (_, _) =>
         {
             Hearts.Changed += Refresh; Refresh();
-#if ANDROID
-            try { if (Handler?.PlatformView is Android.Views.View av) KaraokeApp.PressFx.Register(av, 1.18f); } catch { }
-#endif
         };
         Unloaded += (_, _) => Hearts.Changed -= Refresh;
     }
