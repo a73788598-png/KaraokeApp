@@ -43,7 +43,7 @@ static class GlobalMini
             if (Shell.Current != null)
             {
                 Shell.Current.Navigating += (_, e) => { if (e.Source == ShellNavigationSource.Push) Hide(); };
-                Shell.Current.Navigated += (_, _) => { Update(); Foundation.NSTimer.CreateScheduledTimer(0.35, __ => Update()); };
+                Shell.Current.Navigated += (_, _) => { Update(); PageRevive.Run(); Foundation.NSTimer.CreateScheduledTimer(0.35, __ => { Update(); PageRevive.Run(); }); Foundation.NSTimer.CreateScheduledTimer(1.2, __ => PageRevive.Run()); };
             }
             Update();
         }
