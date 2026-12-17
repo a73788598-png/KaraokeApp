@@ -210,7 +210,7 @@ static class IosTabs
     static bool menuDone;
     static TabMenu activeMenu;
 
-    static List<TabMenu.Item> MenuItems(int index)
+    internal static List<TabMenu.Item> MenuItems(int index)
     {
         TabMenu.Item I(string title, string sf, Action run) => new TabMenu.Item { Title = title, Icon = sf, Run = run };
         static async void Go(string route) { try { await Shell.Current.GoToAsync(route); } catch { } }

@@ -32,6 +32,7 @@ public sealed class MiniPlayerSpace : ContentView
         Unloaded += (_, _) => Playback.Changed -= Chg;
 #else
         Content = new MiniPlayer();
+        Margin = new Thickness(0, 0, 0, 78);   // мини-плеер выше своей нижней панели (она лежит поверх экрана)
 #endif
     }
 }

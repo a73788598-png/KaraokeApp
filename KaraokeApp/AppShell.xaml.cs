@@ -5,6 +5,9 @@ public partial class AppShell : Shell
     public AppShell()
     {
         InitializeComponent();
+#if ANDROID
+        Shell.SetTabBarIsVisible(this, false);   // своя матовая панель (Controls/MatteTabBar) вместо системной
+#endif
         Routing.RegisterRoute("processing", typeof(Pages.ProcessingPage));
         Routing.RegisterRoute("player", typeof(Pages.PlayerPage));
         Routing.RegisterRoute("lyrics", typeof(Pages.LyricsPage));
@@ -34,11 +37,11 @@ public partial class AppShell : Shell
     void NativeTabs()
     {
 #if IOS
-        Dispatcher.Dispatch(() => { IosTabs.Apply(); KeyboardDismiss.Install(); GlobalMini.Install(); GlobalKaratel.Install(); });
+        Dispatcher.Dispatch(() => { IosTabs.Apply(); KeyboardDismiss.Install(); GlobalMini.Install(); GlobalKaratel.Install(); GlobalTabBar.Install(); if (GlobalTabBar.Needed) GlobalTabBar.Update(); });
         Dispatcher.StartTimer(TimeSpan.FromMilliseconds(500), () => { IosTabs.Apply(); return false; });
         Dispatcher.StartTimer(TimeSpan.FromSeconds(2), () => { Services.WakeWord.Resume(); return false; });
 #elif ANDROID
-        Dispatcher.Dispatch(() => GlobalKaratel.Install());
+        Dispatcher.Dispatch(() => { GlobalKaratel.Install(); GlobalTabBar.Install(); });
 #endif
     }
 
