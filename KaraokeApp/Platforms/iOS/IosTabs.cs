@@ -44,19 +44,35 @@ static class IosTabs
             bool changed = tc.TabBar.OverrideUserInterfaceStyle != style;
             tc.TabBar.OverrideUserInterfaceStyle = style;
             if (changed) RelayoutAfterStyle(tc);
-            // прежние костыли (затемняющий слой под капсулой и тёмная схема на каждом внутреннем виде) убраны:
-            // они давали неровные края у «таблетки» выбранной вкладки; теперь темнеет само системное стекло
-            void Clean(UIView v, int d)
+            void Walk(UIView v, int d)
             {
                 if (d > 3) return;
-                foreach (var c in v.Subviews.ToArray())
-                {
-                    if (c.Tag == DimTag) { c.RemoveFromSuperview(); continue; }
-                    try { c.OverrideUserInterfaceStyle = UIUserInterfaceStyle.Unspecified; } catch { }
-                    Clean(c, d + 1);
-                }
+                foreach (var c in v.Subviews) { try { c.OverrideUserInterfaceStyle = style; } catch { } Walk(c, d + 1); }
             }
-            Clean(tc.TabBar, 0);
+            Walk(tc.TabBar, 0);
+            // самая большая «подложка»-капсула внутри панели
+            UIView platter = null; double best = 0;
+            foreach (var c in tc.TabBar.Subviews)
+            {
+                double area = c.Bounds.Width * c.Bounds.Height;
+                if (area > best && c.Tag != DimTag) { best = area; platter = c; }
+            }
+            platter ??= tc.TabBar;
+            foreach (var v in new[] { platter, tc.TabBar })
+                foreach (var c in v.Subviews.ToArray()) if (c.Tag == DimTag) c.RemoveFromSuperview();
+            if (tint)
+            {
+                var dim = new UIView(platter.Bounds)
+                {
+                    Tag = DimTag,
+                    UserInteractionEnabled = false,
+                    BackgroundColor = UIColor.FromWhiteAlpha(0f, 0.42f),
+                    AutoresizingMask = UIViewAutoresizing.FlexibleWidth | UIViewAutoresizing.FlexibleHeight,
+                };
+                dim.Layer.CornerRadius = (nfloat)(platter.Bounds.Height / 2);
+                platter.InsertSubview(dim, 0);
+            }
+            KaraokeApp.Services.Dbg.Log("панель", "стиль: " + (tint ? "тёмная" : "обычная") + ", подложка " + platter.GetType().Name + " " + (int)platter.Bounds.Width + "x" + (int)platter.Bounds.Height);
         }
         catch { }
     }
