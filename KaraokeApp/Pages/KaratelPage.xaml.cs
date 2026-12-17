@@ -57,33 +57,140 @@ public partial class KaratelPage : ContentPage
             while (top?.PresentedViewController != null) top = top.PresentedViewController;
             if (ctx == null || top == null) { open = false; return; }
             var native = Microsoft.Maui.Platform.ElementExtensions.ToPlatform(page, ctx);
-            var vc = new UIKit.UIViewController { ModalPresentationStyle = UIKit.UIModalPresentationStyle.PageSheet };
+            var vc = new UIKit.UIViewController { ModalPresentationStyle = UIKit.UIModalPresentationStyle.OverFullScreen };
             vc.OverrideUserInterfaceStyle = UIKit.UIUserInterfaceStyle.Dark;
-            // страховка от «пропавшего фона»: под страницей всегда лежит тёмное размытие (раньше фон мог стать прозрачным насквозь)
-            var blur = new UIKit.UIVisualEffectView(UIKit.UIBlurEffect.FromStyle(UIKit.UIBlurEffectStyle.SystemThinMaterialDark))
-            { Frame = vc.View.Bounds, AutoresizingMask = UIKit.UIViewAutoresizing.FlexibleWidth | UIKit.UIViewAutoresizing.FlexibleHeight };
-            vc.View.BackgroundColor = UIKit.UIColor.FromRGBA(0.043f, 0.024f, 0.094f, 0.88f);
-            vc.View.AddSubview(blur);
+            vc.View.BackgroundColor = UIKit.UIColor.Clear;
             native.Frame = vc.View.Bounds;
             native.AutoresizingMask = UIKit.UIViewAutoresizing.FlexibleWidth | UIKit.UIViewAutoresizing.FlexibleHeight;
             vc.View.AddSubview(native);
-            var sp = vc.SheetPresentationController;
-            if (sp != null)
-            {
-                // половина экрана, можно вытянуть на весь
-                sp.Detents = new[] { UIKit.UISheetPresentationControllerDetent.CreateMediumDetent(), UIKit.UISheetPresentationControllerDetent.CreateLargeDetent() };
-                sp.PrefersGrabberVisible = true;
-                sp.PreferredCornerRadius = 28;
-                sp.SelectedDetentIdentifier = UIKit.UISheetPresentationControllerDetentIdentifier.Medium;
-            }
-            vc.PresentationController.Delegate = new SheetDel();
             sheetVc = vc;
-            await top.PresentViewControllerAsync(vc, true);
+            await top.PresentViewControllerAsync(vc, false);   // выезд делаем сами — плавный и одинаковый с шторкой устройства
 #else
             await Shell.Current.Navigation.PushModalAsync(page);
 #endif
         }
         catch { open = false; }
+    }
+
+    // ---------- своя шторка: одинаково плавная на обеих платформах, заполняет низ экрана, тянется на полный и обратно ----------
+    static readonly Easing Smooth = new(t => 1 - Math.Pow(1 - t, 4));
+    Grid sRoot; Border sSheet;
+    double sH, sFull, sMid, sClosed, sStart, sLastY, sVel; long sTick; bool sShown;
+
+    void BuildSheet()
+    {
+        try
+        {
+            var inner = Content;
+            Content = null;   // освободить содержимое от страницы, прежде чем класть в обёртку
+            BackgroundColor = Colors.Transparent;
+            SafeAreaEdges = SafeAreaEdges.None;
+            if (inner is Grid ig) ig.SafeAreaEdges = SafeAreaEdges.SoftInput;
+            var handle = new BoxView { Color = Color.FromArgb("#66FFFFFF"), CornerRadius = 3, WidthRequest = 40, HeightRequest = 5, HorizontalOptions = LayoutOptions.Center, Margin = new Thickness(0, 0, 0, 2) };
+            var col = new Grid { RowDefinitions = { new RowDefinition(GridLength.Auto), new RowDefinition(GridLength.Star) } };
+            col.Add(handle, 0, 0);
+            col.Add(inner, 0, 1);
+            sSheet = new Border
+            {
+                StyleId = DeviceInfo.Platform == DevicePlatform.iOS ? "glass" : null,
+                VerticalOptions = LayoutOptions.End,
+                BackgroundColor = DeviceInfo.Platform == DevicePlatform.iOS ? Color.FromArgb("#D9140E22") : Color.FromArgb("#F20E0A1A"),
+                Stroke = Color.FromArgb("#26FFFFFF"), StrokeThickness = 1,
+                StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = new CornerRadius(28, 28, 0, 0) },
+                Padding = new Thickness(0, 10, 0, 80),      // низ шторки уходит за край экрана (Margin -70): снизу нет полосок и скруглений
+                Margin = new Thickness(0, 0, 0, -70),
+                Content = col
+            };
+            sSheet.GestureRecognizers.Add(new TapGestureRecognizer());
+            sRoot = new Grid { BackgroundColor = Color.FromArgb("#66000000"), SafeAreaEdges = SafeAreaEdges.None };
+            var tap = new TapGestureRecognizer();
+            tap.Tapped += async (_, _) => await CloseAsync();
+            sRoot.GestureRecognizers.Add(tap);
+            var pan = new PanGestureRecognizer();
+            pan.PanUpdated += OnSheetPan;
+            sRoot.GestureRecognizers.Add(pan);   // на неподвижном корне, иначе координаты «плывут» вместе со шторкой
+            sRoot.Add(sSheet);
+            sRoot.SizeChanged += (_, _) => LayoutSheet();
+            Content = sRoot;
+        }
+        catch { }
+    }
+
+    void LayoutSheet()
+    {
+        if (sRoot == null || sRoot.Height <= 0) return;
+        double h = sRoot.Height;
+        if (Math.Abs(h - sH) < 1 && sShown) return;
+        sH = h;
+        double sheetH = sH * 0.93;
+        sSheet.HeightRequest = sheetH + 70;
+        sFull = 0;
+        sMid = sheetH - Math.Max(400, sH * 0.58);
+        sClosed = sheetH + 90;
+        if (!sShown)
+        {
+            sShown = true;
+            sSheet.TranslationY = sClosed;
+            sRoot.Opacity = 0;
+            Dispatcher.Dispatch(async () =>
+            {
+                await Task.Delay(30);
+                _ = sRoot.FadeTo(1, 300, Smooth);
+                await sSheet.TranslateTo(0, sMid, 520, Smooth);
+            });
+        }
+    }
+
+    async void OnSheetPan(object s, PanUpdatedEventArgs e)
+    {
+        if (sSheet == null) return;
+        switch (e.StatusType)
+        {
+            case GestureStatus.Started:
+                sStart = sSheet.TranslationY; sVel = 0; sLastY = e.TotalY; sTick = Environment.TickCount64;
+                sSheet.AbortAnimation("TranslateTo");
+                break;
+            case GestureStatus.Running:
+            {
+                // длинный чат прокручен — не тянем шторку (тянем только когда чат в самом верху или шторка не на полной высоте)
+                if (Scroll != null && Scroll.ScrollY > 4 && sSheet.TranslationY <= sFull + 1 && e.TotalY < 0) return;
+                long now = Environment.TickCount64; double dt = Math.Max(1, now - sTick);
+                sVel = 0.6 * sVel + 0.4 * ((e.TotalY - sLastY) / dt); sTick = now; sLastY = e.TotalY;
+                double y = sStart + e.TotalY;
+                if (y < sFull) y = sFull + (y - sFull) * 0.25;
+                sSheet.TranslationY = Math.Min(y, sClosed);
+                sRoot.Opacity = Math.Clamp(1 - Math.Max(0, sSheet.TranslationY - sMid) / Math.Max(1, sClosed - sMid) * 0.8, 0.2, 1);
+                break;
+            }
+            case GestureStatus.Completed:
+            case GestureStatus.Canceled:
+            {
+                double ty = sSheet.TranslationY;
+                bool fastDown = sVel > 0.9, fastUp = sVel < -0.9;
+                bool movedDown = ty > sStart + 8 || fastDown, movedUp = ty < sStart - 8 || fastUp;
+                double target;
+                if (movedUp) target = ty < sMid - 30 || sStart <= sMid || fastUp ? sFull : sMid;
+                else if (movedDown)
+                {
+                    if (sStart <= sMid - 5) target = sMid;                                   // с полного — сначала к среднему
+                    else target = fastDown || ty > sMid + (sClosed - sMid) * 0.3 ? sClosed : sMid;
+                }
+                else target = Math.Abs(ty - sFull) < Math.Abs(ty - sMid) ? sFull : sMid;
+                if (target >= sClosed) { await CloseAsync(); return; }
+                Haptic.Tap();
+                _ = sRoot.FadeTo(1, 200, Smooth);
+                uint ms = (uint)Math.Clamp(Math.Abs(ty - target) * 1.4 + 260, 300, 560);
+                await sSheet.TranslateTo(0, target, ms, Smooth);
+                break;
+            }
+        }
+    }
+
+    async Task SlideOutAsync()
+    {
+        if (sSheet == null || !sShown) return;
+        _ = sRoot.FadeTo(0, 340, Easing.CubicIn);
+        await sSheet.TranslateTo(0, sClosed, 380, new Easing(t => t * t * (3 - 2 * t)));
     }
 
     public KaratelPage()
@@ -97,28 +204,7 @@ public partial class KaratelPage : ContentPage
                 AddBubble(m.Text, m.Role == "user");
                 if (m.Cards != null) foreach (var c in m.Cards) AddCard(c);
             }
-#if ANDROID
-        // Android: окно на ~58 % высоты снизу, сверху прозрачная область (тап — закрыть), как полэкрана на iPhone
-        try
-        {
-            var inner = Content;
-            BackgroundColor = Colors.Transparent;
-            var sheet = new Border
-            {
-                Content = inner, StrokeThickness = 0, Padding = 0, BackgroundColor = Color.FromArgb("#F20E0A1A"),
-                StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = new CornerRadius(26, 26, 0, 0) }
-            };
-            var top = new BoxView { Color = Color.FromArgb("#66000000") };
-            var tap = new TapGestureRecognizer();
-            tap.Tapped += async (_, _) => await CloseAsync();
-            top.GestureRecognizers.Add(tap);
-            var root = new Grid { RowDefinitions = new RowDefinitionCollection(new RowDefinition(new GridLength(0.42, GridUnitType.Star)), new RowDefinition(new GridLength(0.58, GridUnitType.Star))) };
-            root.Add(top, 0, 0);
-            root.Add(sheet, 0, 1);
-            Content = root;
-        }
-        catch { }
-#endif
+        BuildSheet();
         Loaded += (_, _) =>
         {
             if (autoVoice) { var pre = preText; autoVoice = false; preText = null; _ = StartVoiceAsync(pre); }
@@ -416,8 +502,9 @@ public partial class KaratelPage : ContentPage
         voiceActive = false;
         VoiceInput.Stop(); KaratelVoice.Stop();
         open = false;
+        try { await SlideOutAsync(); } catch { }
 #if IOS
-        try { var v = sheetVc; sheetVc = null; if (v != null) await v.DismissViewControllerAsync(true); } catch { }
+        try { var v = sheetVc; sheetVc = null; if (v != null) await v.DismissViewControllerAsync(false); } catch { }
 #else
         try { await Navigation.PopModalAsync(); } catch { }
 #endif
