@@ -138,6 +138,7 @@ public static class Karatel
 
     // ---------- «Включить этот трек?» → «да» / «нет» без сервера и без раздумий ----------
     static List<(string Id, string Title)> offers = new();
+    public static bool HasOffers => offers.Count > 0;
 
     static (string Reply, Act Act)? MatchOffer(string text)
     {

@@ -547,7 +547,7 @@ public partial class KaratelPage : ContentPage
                     if (!voiceActive) break;
                     if (string.IsNullOrWhiteSpace(said))
                     {
-                        if (++empties >= 2) { Dbg.Log("каратель", "голосовой режим: тишина, выхожу"); break; }
+                        if (++empties >= (Karatel.HasOffers ? 5 : 3)) { Dbg.Log("каратель", "голосовой режим: тишина, выхожу"); break; }
                         continue;
                     }
                 }
