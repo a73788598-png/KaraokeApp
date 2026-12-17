@@ -41,7 +41,9 @@ static class IosTabs
             if (tc == null) return;
             bool tint = Microsoft.Maui.Storage.Preferences.Get("tint_bar", false);
             var style = tint ? UIUserInterfaceStyle.Dark : UIUserInterfaceStyle.Unspecified;
+            bool changed = tc.TabBar.OverrideUserInterfaceStyle != style;
             tc.TabBar.OverrideUserInterfaceStyle = style;
+            if (changed) RelayoutAfterStyle(tc);
             // прежние костыли (затемняющий слой под капсулой и тёмная схема на каждом внутреннем виде) убраны:
             // они давали неровные края у «таблетки» выбранной вкладки; теперь темнеет само системное стекло
             void Clean(UIView v, int d)
@@ -57,6 +59,34 @@ static class IosTabs
             Clean(tc.TabBar, 0);
         }
         catch { }
+    }
+
+    /// <summary>После смены тёмная/обычная панель системная панель перестраивает контроллер вкладок, и страницы (Главная) остаются пустыми.
+    /// Принудительно перестраиваем раскладку всех вкладок и запускаем страховку несколько раз.</summary>
+    static void RelayoutAfterStyle(UITabBarController tc)
+    {
+        void Fix()
+        {
+            try
+            {
+                foreach (var vc in tc.ViewControllers ?? Array.Empty<UIViewController>())
+                {
+                    var v = vc.ViewIfLoaded;
+                    if (v == null) continue;
+                    v.Hidden = false; v.Alpha = 1; v.SetNeedsLayout(); v.LayoutIfNeeded();
+                }
+                tc.View.SetNeedsLayout(); tc.View.LayoutIfNeeded();
+                foreach (var it in Shell.Current?.Items ?? (IList<ShellItem>)new List<ShellItem>())
+                    foreach (var sec in it.Items)
+                        foreach (var sc in sec.Items)
+                            if ((sc as IShellContentController)?.Page is ContentPage cp) { cp.Content?.InvalidateMeasure(); cp.InvalidateMeasure(); }
+                PageRevive.Run();
+                KaraokeApp.Services.Dbg.Log("панель", "смена стиля: перестроил вкладки");
+            }
+            catch { }
+        }
+        foreach (var ms in new[] { 50, 350, 1200 })
+            _ = Task.Delay(ms).ContinueWith(_ => MainThread.BeginInvokeOnMainThread(Fix));
     }
 
     /// <summary>Запоминает выбранную вкладку в момент касания; если отпустили на «Поиск», а он уже был выбран — ставит курсор в поле.</summary>
