@@ -527,6 +527,7 @@ public partial class KaratelPage : ContentPage
         };
         levelTimer.Start();
         int empties = 0;
+        string lastReply = null;
         string said = first;
         try
         {
@@ -542,6 +543,14 @@ public partial class KaratelPage : ContentPage
                         if (++empties >= 2) { Dbg.Log("каратель", "голосовой режим: тишина, выхожу"); break; }
                         continue;
                     }
+                }
+                // услышал собственный ответ (эхо) — не отвечаем сам себе
+                if (!string.IsNullOrWhiteSpace(lastReply))
+                {
+                    var hw = said.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+                    int ech = 0; var lrl = lastReply.ToLowerInvariant();
+                    foreach (var w in hw) { var lw = w.ToLowerInvariant().Trim(',', '.', '!', '?'); if (lw.Length >= 3 && lrl.Contains(lw)) ech++; }
+                    if (hw.Length >= 2 && ech * 2 >= hw.Length) { Dbg.Log("каратель", "эхо собственного ответа, игнорирую: «" + said + "»"); said = null; continue; }
                 }
                 empties = 0;
                 VoiceText.Text = said;
@@ -560,6 +569,7 @@ public partial class KaratelPage : ContentPage
 
                 // отвечает вслух; параллельно слушаем: настоящие слова (не шум) — прерывают ответ
                 VoicePhase.Text = "Каратель отвечает…"; OrbFace.Mood = "happy"; VoiceText.Text = ans.Reply;
+                lastReply = ans.Reply;
                 bool barged = false;
                 var speak = KaratelVoice.SpeakAsync(ans.Reply);
                 string replyLow = (ans.Reply ?? "").ToLowerInvariant();

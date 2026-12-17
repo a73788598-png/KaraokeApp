@@ -303,10 +303,12 @@ public static class KaratelVoice
             try { tts.SetLanguage(new Java.Util.Locale("ru", "RU")); } catch { }
         }
         tts.Speak(text, Android.Speech.Tts.QueueMode.Flush, null, "karatel");
-        await Task.Delay(400);
+        // ждём, пока движок реально начнёт говорить (раньше выходили через 0,4 с, пока он ещё не начал)
+        for (int i = 0; i < 50 && !tts.IsSpeaking && !ct.IsCancellationRequested; i++) await Task.Delay(60);
         var rnd = new Random();
         while (tts.IsSpeaking && !ct.IsCancellationRequested) { Level = 0.25f + (float)rnd.NextDouble() * 0.5f; await Task.Delay(60); }
         if (ct.IsCancellationRequested) tts.Stop();
+        else await Task.Delay(600);   // хвост звука затихает, иначе микрофон его услышит
     }
 #else
     static void StopPlatform() { }
