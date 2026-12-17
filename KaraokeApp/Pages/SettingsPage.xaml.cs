@@ -123,8 +123,6 @@ public partial class SettingsPage : ContentPage
         if (running) text = "⏳ Обновляется… " + Migration.Status;
         else if (split > 0) text = $"Звук можно улучшить в треках: {split} (около 8 минут на каждый)";
         else text = "✓ Все треки обновлены";
-        int expl = Library.Items.Count(x => x.IsExplicit);
-        text += $"\nЗначок «E»: {expl} из {Library.Items.Count} треков";
         if (!string.IsNullOrEmpty(Migration.LastError)) text += "\nОшибка: " + Migration.LastError;
         MigStatus.Text = text;
         MigButton.IsVisible = !running;
@@ -141,7 +139,7 @@ public partial class SettingsPage : ContentPage
         if (Library.Items.Any(VocalSplit.NeedsUpdate))
         {
             Migration.Start(includeSplit: true);
-            MigStatus.Text = $"⏳ Обновляется… Значок «E» найден в {expl} треках";
+            MigStatus.Text = "⏳ Обновляется…";
             MigButton.IsVisible = false;
         }
         else
