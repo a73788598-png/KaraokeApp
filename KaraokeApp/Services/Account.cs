@@ -125,8 +125,14 @@ public static class Account
     }
 
     // ----- вход через Google: окно браузера (OAuth + PKCE) → токен Google → вход в Firebase -----
+#if IOS
+    // iOS-клиент OAuth (Google Cloud, проект karanova-7667f): схема возврата = обращённый идентификатор клиента
+    const string GoogleClientId = "938391071985-8g7ivogi6c1hpjdpc6o7e0bp8ds9dcr4.apps.googleusercontent.com";
+    const string GoogleRedirect = "com.googleusercontent.apps.938391071985-8g7ivogi6c1hpjdpc6o7e0bp8ds9dcr4:/oauth2redirect";
+#else
     const string GoogleClientId = "938391071985-tkfoaovd74hvapfe0kmfq0qu0t68f9an.apps.googleusercontent.com";
     const string GoogleRedirect = "com.karaoke.app:/oauth2redirect";
+#endif
 
     public static async Task SignInWithGoogleAsync()
     {

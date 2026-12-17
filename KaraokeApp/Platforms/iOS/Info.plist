@@ -51,6 +51,7 @@
 			<key>CFBundleURLSchemes</key>
 			<array>
 				<string>com.karaoke.app</string>
+				<string>com.googleusercontent.apps.938391071985-8g7ivogi6c1hpjdpc6o7e0bp8ds9dcr4</string>
 			</array>
 		</dict>
 	</array>
