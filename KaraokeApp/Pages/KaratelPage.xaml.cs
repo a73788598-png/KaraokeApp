@@ -552,7 +552,7 @@ public partial class KaratelPage : ContentPage
                     }
                 }
                 // услышал собственный ответ (эхо) — не отвечаем сам себе
-                if (!string.IsNullOrWhiteSpace(lastReply))
+                if (!string.IsNullOrWhiteSpace(lastReply) && !(Karatel.HasOffers && said.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length <= 4))
                 {
                     var hw = said.Split(' ', StringSplitOptions.RemoveEmptyEntries);
                     int ech = 0; var lrl = lastReply.ToLowerInvariant();
