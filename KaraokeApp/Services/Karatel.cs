@@ -88,9 +88,43 @@ public static class Karatel
     // то же, что разрешает сервер; всё остальное игнорируется и здесь
     static readonly HashSet<string> Allowed = new()
     {
-        "suggest_track", "search", "play_pause", "next", "prev", "shuffle", "open_player", "open_home", "open_charts",
+        "suggest_track", "play_track", "search", "play_pause", "next", "prev", "shuffle", "open_player", "open_home", "open_charts",
         "open_recs", "open_library", "open_settings", "open_backup", "open_account", "check_update"
     };
+
+    // скачанные треки человека (до 60, свежие первыми) — чтобы Каратель мог советовать из них; номер → Id для play_track
+    // верх чартов и рекомендации (то, что уже загружено на телефоне) — без ключей и личных данных
+    static string[] BuildChartsCtx(bool recs)
+    {
+        try
+        {
+            var l = recs ? HomeFeed.Recommendations(15) : HomeFeed.LoadCached(HomeFeed.All);
+            return (l ?? new()).Take(recs ? 15 : 25).Select(e => $"{e.Artist} — {e.Title}").ToArray();
+        }
+        catch { return Array.Empty<string>(); }
+    }
+
+    // только безопасные безличные настройки (никаких ключей, аккаунтов и адресов)
+    static string BuildSettingsCtx()
+    {
+        try
+        {
+            return $"перемешивание: {(Playback.Shuffle ? "вкл" : "выкл")}; озвучка Карателя: {KaratelVoice.Mode}; слово «Кара»: {(KaratelVoice.Wake ? "вкл" : "выкл")}; чарт на вкладке: {HomeFeed.TitleOf(HomeFeed.Filter)}";
+        }
+        catch { return ""; }
+    }
+
+    static List<string> libIds = new();
+    static string[] BuildLibraryCtx()
+    {
+        try
+        {
+            var items = Library.Items.Where(x => !string.IsNullOrWhiteSpace(x.Title)).Reverse().Take(60).ToList();
+            libIds = items.Select(x => x.Id).ToList();
+            return items.Select((x, i) => $"{i + 1}. {x.Artist} — {x.Title}").ToArray();
+        }
+        catch { libIds = new(); return Array.Empty<string>(); }
+    }
 
 
     // ---------- простые команды плеера: понимаем сами, без сервера и без раздумий ----------
@@ -290,7 +324,11 @@ public static class Karatel
                 {
                     version = AppInfo.Current.VersionString,
                     platform = DeviceInfo.Platform.ToString(),
-                    track = t == null ? "" : $"{t.Artist} — {t.Title}"
+                    track = t == null ? "" : $"{t.Artist} — {t.Title}",
+                    library = BuildLibraryCtx(),
+                    charts = BuildChartsCtx(false),
+                    recs = BuildChartsCtx(true),
+                    settings = BuildSettingsCtx()
                 }
             });
             using var resp = await Http.PostAsync(GeminiBack.ProxyUrl + "/assistant", new StringContent(body, Encoding.UTF8, "application/json"));
@@ -340,6 +378,8 @@ public static class Karatel
                     case "play_track":
                     {
                         var tr = Library.Items.FirstOrDefault(x => x.Id == a.Name);
+                        if (tr == null && int.TryParse((a.Name ?? "").Trim().TrimEnd('.'), out var num) && num >= 1 && num <= libIds.Count)
+                            tr = Library.Items.FirstOrDefault(x => x.Id == libIds[num - 1]);
                         if (tr != null) { await Playback.StartQuietAsync(tr, null); TrackStarted = true; }
                         break;
                     }
