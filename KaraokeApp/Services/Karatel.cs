@@ -97,6 +97,10 @@ public static class Karatel
         t = Fill.Replace(t, " ");
         t = System.Text.RegularExpressions.Regex.Replace(t, @"\s+", " ").Trim();
         if (t.Length == 0 || t.Split(' ').Length > 7) return null;
+        // вопросы («как работает перемешивание?», «что такое пауза», «почему не…») — не команды, их отвечает сервер
+        if ((text ?? "").Contains('?')) return null;
+        string first = t.Split(' ')[0];
+        if (first is "как" or "что" or "почему" or "зачем" or "где" or "когда" or "какой" or "какая" or "какие" or "можно" or "можешь" or "расскажи" or "объясни" or "помоги" or "скажи" or "чем" or "для" or "сколько") return null;
         bool has = Playback.Track != null;
         bool Any(params string[] k) => k.Any(x => t.Contains(x));
 
