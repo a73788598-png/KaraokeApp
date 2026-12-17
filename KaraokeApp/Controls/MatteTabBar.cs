@@ -55,7 +55,13 @@ public sealed class MatteTabBar : ContentView
         Content = new Border
         {
             Content = root, Padding = 0, StrokeThickness = 1, Stroke = Color.FromArgb("#2AFFFFFF"),
-            BackgroundColor = Color.FromArgb("#F0140E22"),   // почти непрозрачная тёмная панель
+            BackgroundColor = Color.FromArgb(
+#if ANDROID
+                global::KaraokeApp.BackdropBlur.Supported ? "#99140E22" : "#F0140E22"
+#else
+                "#F0140E22"
+#endif
+            ),   // почти непрозрачная тёмная панель
             StrokeShape = new RoundRectangle { CornerRadius = new CornerRadius(BarHeight / 2) }
         };
         SizeChanged += (_, _) => Layout(false);

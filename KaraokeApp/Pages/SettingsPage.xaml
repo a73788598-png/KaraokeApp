@@ -165,9 +165,6 @@
             </Border>
         </VerticalStackLayout>
     </ScrollView>
-    <BoxView Grid.RowSpan="2" VerticalOptions="Start" HeightRequest="112" InputTransparent="True">
-      <BoxView.Background><LinearGradientBrush StartPoint="0,0" EndPoint="0,1"><GradientStop Color="#F20A0A0F" Offset="0.0"/><GradientStop Color="#E60A0A0F" Offset="0.62"/><GradientStop Color="#000A0A0F" Offset="1.0"/></LinearGradientBrush></BoxView.Background>
-    </BoxView>
     <Grid Grid.RowSpan="2" VerticalOptions="Start" Margin="20,24,20,0" ColumnDefinitions="Auto,*" ColumnSpacing="10">
                 <ImageButton Source="i_chevron.png" WidthRequest="40" HeightRequest="40" Padding="8" BackgroundColor="Transparent" Clicked="OnBack" />
                 <Label Grid.Column="1" Text="Настройки" Style="{StaticResource H1}" VerticalOptions="Center" />

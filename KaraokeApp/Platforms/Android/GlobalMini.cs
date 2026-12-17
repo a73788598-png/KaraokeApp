@@ -27,6 +27,7 @@ static class GlobalMini
             var native = Microsoft.Maui.Platform.ElementExtensions.ToPlatform(mp, ctx);
             float d = act.Resources.DisplayMetrics.Density;
             wrap = new FrameLayout(act) { Visibility = ViewStates.Gone };
+            if (BackdropBlur.Supported) wrap.AddView(new BackdropBlur(act, () => root.GetChildAt(0), 22), new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.MatchParent));
             wrap.AddView(native, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.MatchParent));
             root.AddView(wrap, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, (int)(BoxH * d))
             { Gravity = GravityFlags.Bottom, LeftMargin = (int)(16 * d), RightMargin = (int)(16 * d), BottomMargin = (int)(82 * d) });

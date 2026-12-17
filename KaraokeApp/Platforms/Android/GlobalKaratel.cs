@@ -96,6 +96,7 @@ static class GlobalKaratel
             var page = Shell.Current?.CurrentPage;
             bool show = page is HomePage || page is ChartsPage || page is SearchPage || page is LibraryPage;
             wrap.Visibility = show ? ViewStates.Visible : ViewStates.Gone;
+            if (eyes != null) eyes.Paused = !show;
             if (show) wrap.BringToFront();
         }
         catch { }

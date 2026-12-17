@@ -29,6 +29,8 @@ public sealed class KaraEyesView : GraphicsView, IDrawable
     double tx, ty, gx, gy, sx = 1, sy = 1, sy2 = 1, ox, oy, happy, t;
     DateTime last;
     IDispatcherTimer timer;
+    /// <summary>Пока значок скрыт или чат закрыт — не рисуем (экономит главный поток).</summary>
+    public bool Paused { get; set; }
 
     public KaraEyesView()
     {
@@ -62,7 +64,7 @@ public sealed class KaraEyesView : GraphicsView, IDrawable
         try
         {
             timer = Dispatcher.CreateTimer();
-            timer.Interval = TimeSpan.FromMilliseconds(33);
+            timer.Interval = TimeSpan.FromMilliseconds(Orb ? 33 : 50);
             timer.Tick += (_, _) => Step();
             timer.Start();
         }
@@ -75,6 +77,7 @@ public sealed class KaraEyesView : GraphicsView, IDrawable
 
     void Step()
     {
+        if (Paused) { last = DateTime.UtcNow; return; }
         var now = DateTime.UtcNow;
         double dt = Math.Min(0.1, (now - last).TotalSeconds);
         last = now; t += dt;

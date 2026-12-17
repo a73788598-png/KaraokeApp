@@ -150,7 +150,7 @@ public static class MauiProgram
                     {
                         var bg = b.BackgroundColor;
                         // под плашкой нет размытия, поэтому тёмная подложка плотнее, чтобы текст под ней не просвечивал
-                        if (bg == null || bg.Alpha < 0.8f) b.BackgroundColor = Color.FromArgb("#D0150F22");
+                        if (!BackdropBlur.Supported && (bg == null || bg.Alpha < 0.8f)) b.BackgroundColor = Color.FromArgb("#D0150F22"); else if (BackdropBlur.Supported) b.BackgroundColor = Color.FromArgb("#8C150F22");
                         b.Stroke = rim;
                         b.StrokeThickness = 1;
                     }
