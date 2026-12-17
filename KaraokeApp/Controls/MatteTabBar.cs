@@ -120,8 +120,12 @@ public sealed class MatteTabBar : ContentView
         Layout(animate);
     }
 
+    /// <summary>Пока открыто меню долгого нажатия (и чуть после) нажатия по вкладкам игнорируются.</summary>
+    public static long SuppressTapUntil;
+
     async Task OnTap(int i)
     {
+        if (Environment.TickCount64 < SuppressTapUntil) return;
         Haptic.Tap();
         if (i == cur)
         {

@@ -11,17 +11,19 @@ static class GlobalMini
     static FrameLayout wrap;
     static MiniPlayer mp;
     static bool hooked;
+    static Shell hookedShell;
     const double BoxH = 70;
 
     public static void Install()
     {
         try
         {
-            if (wrap != null) { Update(); return; }
             var act = Microsoft.Maui.ApplicationModel.Platform.CurrentActivity;
             var ctx = Application.Current?.Windows.FirstOrDefault()?.Handler?.MauiContext;
             var root = act?.FindViewById<ViewGroup>(Android.Resource.Id.Content);
             if (act == null || ctx == null || root == null) return;
+            if (wrap != null && wrap.Parent == root) { Update(); return; }
+            wrap = null;   // активность пересоздалась — строим заново
             mp = new MiniPlayer();
             mp.SetGlobal();
             var native = Microsoft.Maui.Platform.ElementExtensions.ToPlatform(mp, ctx);
@@ -36,8 +38,8 @@ static class GlobalMini
             {
                 hooked = true;
                 Playback.Changed += () => MainThread.BeginInvokeOnMainThread(Update);
-                if (Shell.Current != null) Shell.Current.Navigated += (_, _) => MainThread.BeginInvokeOnMainThread(Update);
             }
+            if (Shell.Current != null && hookedShell != Shell.Current) { hookedShell = Shell.Current; Shell.Current.Navigated += (_, _) => MainThread.BeginInvokeOnMainThread(Update); }
             Update();
         }
         catch { }

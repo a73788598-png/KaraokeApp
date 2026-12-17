@@ -13,7 +13,7 @@ static class GlobalKaratel
     const int SizeDp = 54;
     static FrameLayout wrap;
     static KaraEyesView eyes;
-    static bool hooked;
+    static Shell hookedShell;
     static float downX, downY, startTx, startTy;
     static bool moved;
 
@@ -21,12 +21,13 @@ static class GlobalKaratel
     {
         try
         {
-            if (wrap != null) { Update(); return; }
             var act = Microsoft.Maui.ApplicationModel.Platform.CurrentActivity;
             var ctx = Application.Current?.Windows.FirstOrDefault()?.Handler?.MauiContext;
             if (act == null || ctx == null) return;
             var root = act.FindViewById<ViewGroup>(Android.Resource.Id.Content);
             if (root == null) return;
+            if (wrap != null && wrap.Parent == root) { Update(); return; }
+            wrap = null; eyes = null;   // активность пересоздалась — строим заново
             eyes = new KaraEyesView { WidthRequest = SizeDp, HeightRequest = SizeDp, InputTransparent = true };
             var native = Microsoft.Maui.Platform.ElementExtensions.ToPlatform(eyes, ctx);
             float d = act.Resources.DisplayMetrics.Density;
@@ -35,9 +36,9 @@ static class GlobalKaratel
             wrap.AddView(native, new FrameLayout.LayoutParams(px, px));
             root.AddView(wrap, new FrameLayout.LayoutParams(px, px) { Gravity = GravityFlags.Bottom | GravityFlags.End, BottomMargin = (int)(150 * d), RightMargin = (int)(12 * d) });
             wrap.Touch += OnTouch;
-            if (!hooked && Shell.Current != null)
+            if (Shell.Current != null && hookedShell != Shell.Current)
             {
-                hooked = true;
+                hookedShell = Shell.Current;
                 Shell.Current.Navigated += (_, _) => MainThread.BeginInvokeOnMainThread(Update);
             }
             Update();

@@ -25,7 +25,11 @@ public partial class App : Application
 #endif
         w.Stopped += (_, _) => { KaraokeApp.Services.Dbg.Log("app", "Stopped (свернуто/закрыто)"); KaraokeApp.Services.Playback.SaveState(); };
         w.Deactivated += (_, _) => { KaraokeApp.Services.Dbg.Log("app", "Deactivated"); KaraokeApp.Services.Playback.SaveState(); KaraokeApp.Services.WakeWord.Pause(); };
-        w.Activated += (_, _) => { KaraokeApp.Services.Dbg.Log("app", "Activated"); KaraokeApp.Services.WakeWord.Resume(); };
+        w.Activated += (_, _) => { KaraokeApp.Services.Dbg.Log("app", "Activated"); KaraokeApp.Services.WakeWord.Resume();
+#if ANDROID
+        MainThread.BeginInvokeOnMainThread(() => { try { GlobalKaratel.Install(); GlobalTabBar.Install(); GlobalMini.Install(); } catch { } });   // после перезахода активность новая — панель/мини-плеер/значок пересоздаём
+#endif
+    };
         w.Resumed += (_, _) => KaraokeApp.Services.Dbg.Log("app", "Resumed");
         w.Destroying += (_, _) => KaraokeApp.Services.Dbg.Log("app", "Destroying");
         MainThread.BeginInvokeOnMainThread(async () => { await Task.Delay(1200); KaraokeApp.Services.Stickers.Apply(); });

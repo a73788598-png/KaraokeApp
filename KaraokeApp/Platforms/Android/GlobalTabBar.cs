@@ -10,19 +10,21 @@ static class GlobalTabBar
 {
     static FrameLayout wrap;
     static MatteTabBar bar;
-    static bool hooked;
+    static Shell hookedShell;
     static TabMenuAndroid menu;
 
     public static void Install()
     {
         try
         {
-            if (wrap != null) { Update(); return; }
             var act = Microsoft.Maui.ApplicationModel.Platform.CurrentActivity;
             var ctx = Application.Current?.Windows.FirstOrDefault()?.Handler?.MauiContext;
             if (act == null || ctx == null) return;
             var root = act.FindViewById<ViewGroup>(Android.Resource.Id.Content);
             if (root == null) return;
+            // активность могла пересоздаться (перезаход) — старая панель осталась в уничтоженном окне: строим заново
+            if (wrap != null && wrap.Parent == root) { Update(); return; }
+            wrap = null; menu = null;
             bar = new MatteTabBar();
             var native = Microsoft.Maui.Platform.ElementExtensions.ToPlatform(bar, ctx);
             float d = act.Resources.DisplayMetrics.Density;
@@ -43,6 +45,7 @@ static class GlobalTabBar
                         try
                         {
                             menu = TabMenuAndroid.Show(act, v, MatteTabBar.Items(idx));
+                            if (menu != null) MatteTabBar.SuppressTapUntil = long.MaxValue;   // меню открыто — отпускание пальца не должно считаться нажатием на вкладку
                             v.PerformHapticFeedback(FeedbackConstants.LongPress);
                             e.Handled = true;
                         }
@@ -52,14 +55,14 @@ static class GlobalTabBar
                     {
                         var a = e.Event.Action;
                         if (menu != null && a == MotionEventActions.Move) menu.Move(e.Event.RawX, e.Event.RawY);
-                        else if (a == MotionEventActions.Up || a == MotionEventActions.Cancel) { var m = menu; menu = null; if (a == MotionEventActions.Up) m?.Release(); }
+                        else if (a == MotionEventActions.Up || a == MotionEventActions.Cancel) { if (menu != null) MatteTabBar.SuppressTapUntil = Environment.TickCount64 + 700; var m = menu; menu = null; if (a == MotionEventActions.Up) m?.Release(); }
                         e.Handled = false;
                     };
                 }
             }
-            if (!hooked && Shell.Current != null)
+            if (Shell.Current != null && hookedShell != Shell.Current)
             {
-                hooked = true;
+                hookedShell = Shell.Current;
                 Shell.Current.Navigated += (_, _) => MainThread.BeginInvokeOnMainThread(Update);
             }
             Update();
