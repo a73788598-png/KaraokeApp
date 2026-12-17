@@ -14,7 +14,13 @@ public class HeartToggle : ImageButton
         BackgroundColor = Colors.Transparent;
         Clicked += OnClick;
         BindingContextChanged += (_, _) => Refresh();
-        Loaded += (_, _) => { Hearts.Changed += Refresh; Refresh(); };
+        Loaded += (_, _) =>
+        {
+            Hearts.Changed += Refresh; Refresh();
+#if ANDROID
+            try { if (Handler?.PlatformView is Android.Views.View av) KaraokeApp.PressFx.Register(av, 1.18f); } catch { }
+#endif
+        };
         Unloaded += (_, _) => Hearts.Changed -= Refresh;
     }
 

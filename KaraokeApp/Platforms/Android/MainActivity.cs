@@ -9,6 +9,12 @@ namespace KaraokeApp;
                            ConfigChanges.ScreenLayout | ConfigChanges.SmallestScreenSize | ConfigChanges.Density)]
 public class MainActivity : MauiAppCompatActivity
 {
+    public override bool DispatchTouchEvent(Android.Views.MotionEvent e)
+    {
+        try { PressFx.Dispatch(e); } catch { }
+        return base.DispatchTouchEvent(e);
+    }
+
     protected override void OnCreate(Android.OS.Bundle savedInstanceState)
     {
         base.OnCreate(savedInstanceState);
