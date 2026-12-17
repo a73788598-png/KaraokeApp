@@ -21,6 +21,8 @@ public static class Stats
         public long Until { get; set; }
         public string Reason { get; set; }
         public int Level { get; set; }
+        /// <summary>true — полный бан: приложение не работает совсем (экран без «Закрыть», музыка не играет).</summary>
+        public bool Hard { get; set; }
     }
 
     class Ev { public string ev { get; set; } public string k { get; set; } public string t { get; set; } }
@@ -92,13 +94,15 @@ public static class Stats
         get { var b = Ban; return b != null && (b.Perm || b.Until > DateTimeOffset.UtcNow.ToUnixTimeSeconds()); }
     }
 
+    public static bool HardBanned => Banned && Ban.Hard;
+
     static void SetBan(BanInfo b)
     {
         bool was = Banned;
         ban = b;
         try { Preferences.Set("ban_json", b == null ? "" : JsonSerializer.Serialize(b)); } catch { }
         Dbg.Log("статистика", b == null ? "бан снят/нет" : $"БАН: уровень {b.Level}, {(b.Perm ? "навсегда" : "до " + DateTimeOffset.FromUnixTimeSeconds(b.Until).LocalDateTime)}, {b.Reason}");
-        if (Banned && !was) MainThread.BeginInvokeOnMainThread(() => { BanChanged?.Invoke(); ShowBanPage(); });
+        if (Banned && !was) MainThread.BeginInvokeOnMainThread(() => { if (HardBanned) { try { Playback.Stop(notify: true); } catch { } } BanChanged?.Invoke(); ShowBanPage(); });
         else if (!Banned && was) MainThread.BeginInvokeOnMainThread(() => BanChanged?.Invoke());
     }
 
@@ -114,7 +118,12 @@ public static class Stats
         }
         catch (Exception ex) { banShown = false; Dbg.Log("статистика", "экран бана: " + ex.Message); }
     }
-    public static void BanPageClosed() => banShown = false;
+    public static void BanPageClosed()
+    {
+        banShown = false;
+        // полный бан: экран закрыть нельзя — если его как-то убрали (свайп/назад), показываем снова
+        if (HardBanned) MainThread.BeginInvokeOnMainThread(async () => { await Task.Delay(250); ShowBanPage(); });
+    }
 
     // ---------- очередь событий ----------
     static readonly object Gate = new();
@@ -175,7 +184,8 @@ public static class Stats
                     Perm = bj.GetProperty("perm").GetBoolean(),
                     Until = bj.GetProperty("until").GetInt64(),
                     Reason = bj.TryGetProperty("reason", out var r) ? r.GetString() : null,
-                    Level = bj.TryGetProperty("level", out var l) ? l.GetInt32() : 0
+                    Level = bj.TryGetProperty("level", out var l) ? l.GetInt32() : 0,
+                    Hard = bj.TryGetProperty("hard", out var hd) && hd.ValueKind == JsonValueKind.True
                 });
             }
             else if (Ban != null) SetBan(null);

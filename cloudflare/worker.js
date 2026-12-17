@@ -450,13 +450,14 @@ async function dbEnsure(env) {
     env.DB.prepare("CREATE TABLE IF NOT EXISTS ks (d TEXT, k TEXT, PRIMARY KEY (d, k))"),
     env.DB.prepare("CREATE TABLE IF NOT EXISTS ll (d TEXT, k TEXT, ts INTEGER, PRIMARY KEY (d, k))"),
   ]);
+  try { await env.DB.prepare("ALTER TABLE dev ADD COLUMN hard INTEGER DEFAULT 0").run(); } catch (e) { /* колонка уже есть */ }
   dbReady = true;
 }
 
 function banOf(d, now) {
   if (!d) return null;
-  if (d.perm) return { perm: true, until: 0, reason: d.reason || "Доступ ограничен", level: d.lvl };
-  if (d.until > now) return { perm: false, until: d.until, reason: d.reason || "Доступ ограничен", level: d.lvl };
+  if (d.perm) return { perm: true, until: 0, reason: d.reason || "Доступ ограничен", level: d.lvl, hard: !!d.hard };
+  if (d.until > now) return { perm: false, until: d.until, reason: d.reason || "Доступ ограничен", level: d.lvl, hard: !!d.hard };
   return null;
 }
 
@@ -481,8 +482,8 @@ async function applyBan(env, id, now, reason, d) {
   const sec = BAN_LADDER[lvl - 1];
   const perm = sec ? 0 : 1;
   const until = sec ? now + sec : 0;
-  await env.DB.prepare("UPDATE dev SET lvl = ?2, until = ?3, perm = ?4, reason = ?5 WHERE id = ?1").bind(id, lvl, until, perm, reason).run();
-  return { perm: !!perm, until, reason, level: lvl };
+  await env.DB.prepare("UPDATE dev SET lvl = ?2, until = ?3, perm = ?4, reason = ?5, hard = 0 WHERE id = ?1").bind(id, lvl, until, perm, reason).run();
+  return { perm: !!perm, until, reason, level: lvl, hard: false };
 }
 
 async function statsHandler(req, env) {
@@ -509,7 +510,7 @@ async function statsHandler(req, env) {
         await env.DB.prepare("INSERT INTO dv (d, day, k, n) VALUES (?1, ?2, ?3, 1) ON CONFLICT(d, day, k) DO UPDATE SET n = n + 1").bind(dev, day, k).run();
         const r = await env.DB.prepare("SELECT n, (SELECT SUM(n) FROM dv WHERE d = ?1 AND day = ?2) AS tot FROM dv WHERE d = ?1 AND day = ?2 AND k = ?3").bind(dev, day, k).first();
         if (r.n >= VIEW_TRACK_BAN || r.tot >= VIEW_ALL_BAN) {
-          ban = await applyBan(env, dev, now, "Подозрение на накрутку просмотров", d);
+          ban = await applyBan(env, dev, now, "Замечена подозрительная активность на этом устройстве", d);
           break;
         }
         if (r.n <= VIEW_TRACK_DAY && r.tot <= VIEW_ALL_DAY)
@@ -552,6 +553,7 @@ const ADMIN_HTML = `<!doctype html><html lang="ru"><meta charset="utf-8"><meta n
 <p><button onclick="load()">Обновить</button>
 <span style="margin-left:12px">Забанить устройство: <input id="bd" placeholder="id устройства" style="padding:6px;width:260px">
 <input id="bdays" placeholder="дней (пусто = навсегда)" style="padding:6px;width:150px"> <input id="brs" placeholder="причина" style="padding:6px;width:160px">
+<select id="bhard" style="padding:6px"><option value="0">Ограничить функции</option><option value="1">ПОЛНЫЙ бан (ничего не работает)</option></select>
 <button onclick="ban()">Забанить</button></span></p>
 <h3>Забанены сейчас</h3><div id="bans"></div>
 <h3>Больше всего просмотров сегодня</h3><div id="top"></div>
@@ -563,11 +565,11 @@ function go(){K=document.getElementById("key").value;sessionStorage.setItem("k",
 function fmt(t){return t?new Date(t*1000).toLocaleString("ru"):"навсегда"}
 function tbl(h,rows){return "<table style='width:100%;border-collapse:collapse;font-size:13px'><tr>"+h.map(x=>"<th style='text-align:left;color:#9A9AB0;padding:4px'>"+x+"</th>").join("")+"</tr>"+rows.map(r=>"<tr>"+r.map(x=>"<td style='padding:4px;border-top:1px solid #222;word-break:break-all'>"+x+"</td>").join("")+"</tr>").join("")+"</table>"}
 async function load(){try{const j=await api({a:"list"});document.getElementById("login").style.display="none";document.getElementById("app").style.display="";
-document.getElementById("bans").innerHTML=j.bans.length?tbl(["Устройство","Уровень","До","Причина",""],j.bans.map(b=>[b.id,b.lvl,b.perm?"навсегда":fmt(b.until),b.reason||"",'<button onclick="unban(\\''+b.id+'\\')">Разбанить</button>'])):"Нет";
+document.getElementById("bans").innerHTML=j.bans.length?tbl(["Устройство","Тип","Уровень","До","Причина",""],j.bans.map(b=>[b.id,b.hard?"ПОЛНЫЙ":"функции",b.lvl,b.perm?"навсегда":fmt(b.until),b.reason||"",'<button onclick="unban(\\''+b.id+'\\')">Разбанить</button>'])):"Нет";
 document.getElementById("top").innerHTML=j.top.length?tbl(["Устройство","Просмотров","Уровень",""],j.top.map(t=>[t.d,t.n,t.lvl||0,'<button onclick="fill(\\''+t.d+'\\')">В поле</button>'])):"Пока пусто";
 document.getElementById("tracks").innerHTML=j.tracks.length?tbl(["Трек","Просм.","Прослуш.","Караоке","♥"],j.tracks.map(t=>[t.t||t.k,t.v,t.l,t.c,t.h])):"Пока пусто"}catch(e){}}
 function fill(d){document.getElementById("bd").value=d}
-async function ban(){const d=document.getElementById("bd").value.trim();if(!d)return;const n=document.getElementById("bdays").value.trim();await api({a:"ban",d,days:n?Number(n):0,reason:document.getElementById("brs").value||"Ручной бан"});load()}
+async function ban(){const d=document.getElementById("bd").value.trim();if(!d)return;const n=document.getElementById("bdays").value.trim();await api({a:"ban",d,days:n?Number(n):0,hard:document.getElementById("bhard").value==="1",reason:document.getElementById("brs").value||"Ручной бан"});load()}
 async function unban(d){await api({a:"unban",d});load()}
 if(K)load();
 </script></body></html>`;
@@ -585,15 +587,15 @@ async function adminHandler(req, env, url) {
     if (!DEV_RE.test(id)) return jsonNC({ error: "bad dev" }, 400);
     await devRow(env, id, now);
     const days = Number(b.days) || 0;
-    await env.DB.prepare("UPDATE dev SET until = ?2, perm = ?3, reason = ?4, lvl = lvl + 1 WHERE id = ?1")
-      .bind(id, days ? now + Math.floor(days * 86400) : 0, days ? 0 : 1, String(b.reason || "Ручной бан").slice(0, 120)).run();
+    await env.DB.prepare("UPDATE dev SET until = ?2, perm = ?3, reason = ?4, lvl = lvl + 1, hard = ?5 WHERE id = ?1")
+      .bind(id, days ? now + Math.floor(days * 86400) : 0, days ? 0 : 1, String(b.reason || "Ручной бан").slice(0, 120), b.hard ? 1 : 0).run();
     return jsonNC({ ok: true });
   }
   if (b.a === "unban") {
-    await env.DB.prepare("UPDATE dev SET until = 0, perm = 0 WHERE id = ?1").bind(String(b.d || "")).run();
+    await env.DB.prepare("UPDATE dev SET until = 0, perm = 0, hard = 0 WHERE id = ?1").bind(String(b.d || "")).run();
     return jsonNC({ ok: true });
   }
-  const bans = await env.DB.prepare("SELECT id, lvl, until, perm, reason FROM dev WHERE perm = 1 OR until > ?1 ORDER BY seen DESC LIMIT 100").bind(now).all();
+  const bans = await env.DB.prepare("SELECT id, lvl, until, perm, reason, hard FROM dev WHERE perm = 1 OR until > ?1 ORDER BY seen DESC LIMIT 100").bind(now).all();
   const top = await env.DB.prepare("SELECT dv.d AS d, SUM(dv.n) AS n, dev.lvl AS lvl FROM dv LEFT JOIN dev ON dev.id = dv.d WHERE dv.day = ?1 GROUP BY dv.d ORDER BY n DESC LIMIT 20").bind(day).all();
   const tracks = await env.DB.prepare("SELECT k, t, v, l, c, h FROM stats ORDER BY (l + c * 3 + v) DESC LIMIT 30").all();
   return jsonNC({ bans: bans.results || [], top: top.results || [], tracks: tracks.results || [] });

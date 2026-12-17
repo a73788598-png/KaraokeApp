@@ -66,6 +66,7 @@ public static class Playback
     /// <summary>То же, но тяжёлое создание плеера идёт не в потоке интерфейса — экран не подвисает.</summary>
     public static async Task OpenAsync(TrackItem t)
     {
+        if (Stats.HardBanned) return;
         Stop(notify: false);
         EnsureTimer();
         var p = await Task.Run(() => new StemPlayer(Library.LeadPath(t.Id), Library.BackPath(t.Id), Library.MusicPath(t.Id)));
@@ -107,6 +108,7 @@ public static class Playback
     {
         try
         {
+            if (Stats.HardBanned) return;
             if (Track != null) return;
             string id = Preferences.Get("last_track", "");
             if (string.IsNullOrEmpty(id)) return;
@@ -293,7 +295,7 @@ public static class Playback
 
     public static void Toggle()
     {
-        if (Player == null) return;
+        if (Player == null || Stats.HardBanned) return;
         if (Player.IsPlaying) { Player.Pause(); outgoing?.Pause(); } else { Player.Play(); outgoing?.Play(); }
         SaveState();
         Changed?.Invoke();
