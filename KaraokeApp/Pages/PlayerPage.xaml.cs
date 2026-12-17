@@ -953,8 +953,19 @@ public partial class PlayerPage : ContentPage
         }
     }
 
+    bool nativeModeInit;
     void StyleModes()
     {
+        if (KaraokeApp.Controls.NativeModeBar.Supported)
+        {
+            if (!nativeModeInit)
+            {
+                nativeModeInit = true;
+                ModeBar.IsVisible = false; NativeMode.IsVisible = true;
+                NativeMode.Selected += i => { if (i >= 0 && i < ModeNames.Length && ModeNames[i] != mode) SetMode(ModeNames[i]); };
+            }
+            NativeMode.SelectedIndex = Array.IndexOf(ModeNames, mode);
+        }
         MoveThumb(true);
         Paint(ModeOriginal, mode == "original");
         Paint(ModeKaraoke, mode == "karaoke");
