@@ -52,6 +52,9 @@
         <Label x:Name="Status" FontSize="17" FontAttributes="Bold" TextColor="{StaticResource TextColor}" LineHeight="1.25" />
       </VerticalStackLayout>
     </ScrollView>
+    <BoxView VerticalOptions="Start" HeightRequest="112" InputTransparent="True">
+      <BoxView.Background><LinearGradientBrush StartPoint="0,0" EndPoint="0,1"><GradientStop Color="#F20A0A0F" Offset="0.0"/><GradientStop Color="#E60A0A0F" Offset="0.62"/><GradientStop Color="#000A0A0F" Offset="1.0"/></LinearGradientBrush></BoxView.Background>
+    </BoxView>
     <Grid VerticalOptions="Start" Padding="8,8,8,0" ColumnDefinitions="Auto,*">
       <ImageButton Source="i_chevron.png" WidthRequest="44" HeightRequest="44" Padding="10"
                    BackgroundColor="Transparent" Clicked="OnBack" />
