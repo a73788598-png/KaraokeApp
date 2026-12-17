@@ -571,6 +571,7 @@ public partial class KaratelPage : ContentPage
                 VoicePhase.Text = "Каратель отвечает…"; OrbFace.Mood = "happy"; VoiceText.Text = ans.Reply;
                 lastReply = ans.Reply;
                 bool barged = false;
+                var speakStart = DateTime.UtcNow;
                 var speak = KaratelVoice.SpeakAsync(ans.Reply);
                 string replyLow = (ans.Reply ?? "").ToLowerInvariant();
                 bool noBarge = false;
@@ -579,12 +580,12 @@ public partial class KaratelPage : ContentPage
 #endif
                 var listen = noBarge ? Task.FromResult<string>(null) : VoiceInput.ListenAsync(t =>
                 {
-                    if (barged || !KaratelVoice.Speaking) return;
+                    if (barged || !KaratelVoice.Speaking || (DateTime.UtcNow - speakStart).TotalMilliseconds < 1500) return;
                     var words = t.Split(' ', StringSplitOptions.RemoveEmptyEntries);
                     // свои слова из ответа (эхо) не считаем перебиванием
                     int echo = 0;
                     foreach (var w in words) { var lw = w.ToLowerInvariant().Trim(',', '.', '!', '?'); if (lw.Length >= 3 && replyLow.Contains(lw)) echo++; }
-                    if (echo * 2 >= words.Length) return;
+                    if (echo * 3 >= words.Length) return;   // хотя бы треть слов совпала с его ответом — это эхо
                     if (words.Length >= 2 && t.Length >= 6)
                     {
                         barged = true;
