@@ -145,7 +145,7 @@ public partial class SettingsPage : ContentPage
         else
         {
             ShowMig();
-            MigStatus.Text += $"\n✓ Проверил все треки: «E» у {expl}";
+            MigStatus.Text += "\n✓ Проверил все треки";
         }
     }
 
