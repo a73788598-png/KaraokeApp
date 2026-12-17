@@ -226,7 +226,9 @@ public sealed class StemPlayer : IDisposable
 
             float v0 = Volumes[0], v1 = Volumes[1], v2 = Volumes[2];
             float tLead = v0, tBack = v1;
-            if (backMuted && backStart == null) tBack = v0;
+            // бэк-дорожка содержит остатки основного голоса, поэтому ВНЕ подпевок она идёт по ползунку основного голоса (в «Караоке» — тишина);
+            // только внутри отмеченных подпевок играет громкостью подпевок. Раньше при наличии хоть одной подпевки дорожка играла на всём треке.
+            if (backMuted || backStart != null) tBack = v0;
             if (backStart != null)
             {
                 double t = (readFrame - frames / 2) / (double)Rate;

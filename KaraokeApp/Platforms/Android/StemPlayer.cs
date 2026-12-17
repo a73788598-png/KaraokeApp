@@ -212,12 +212,13 @@ public sealed class StemPlayer : IDisposable
             float v0 = Volumes[0], v1 = Volumes[1], v2 = Volumes[2];
             // целевые громкости дорожек для этого куска
             float tLead = v0, tBack = v1;
-            if (backMuted && backStart == null) tBack = v0;   // подпевок нет: бэк-дорожка — часть основного голоса, идёт по его ползунку
+            // бэк-дорожка содержит остатки основного голоса: вне подпевок она идёт по ползунку основного голоса (в «Караоке» — тишина),
+            // внутри отмеченных подпевок играет громкостью подпевок (раньше при наличии хоть одной подпевки играла на всём треке)
+            if (backMuted || backStart != null) tBack = v0;
             if (backStart != null)
             {
                 double t = (readFrame - frames / 2) / (double)Rate;
                 if (InBack(t)) { tLead = v1; tBack = v1; }   // подпевка: весь голос — громкостью подпевок
-                // вне подпевок дорожки играют каждая по своему ползунку: бэк-дорожка не глушится вместе с основным голосом
             }
             var a = MemoryMarshal.Cast<byte, short>(bytes[0].AsSpan(0, byteCount));
             var b = MemoryMarshal.Cast<byte, short>(bytes[1].AsSpan(0, byteCount));
