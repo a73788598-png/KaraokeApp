@@ -89,6 +89,15 @@ public static class Karatel
     // ---------- простые команды плеера: понимаем сами, без сервера и без раздумий ----------
     static readonly System.Text.RegularExpressions.Regex Fill = new(@"\b(кара|каратель|карателя|пожалуйста|плиз|давай|ну|а|и|мне|нам|ка|быстро|сейчас)\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.Compiled);
 
+    /// <summary>Все фиксированные ответы на простые команды (для заранее скачанной озвучки). Менять список — поднять PhrasesVersion.</summary>
+    public static readonly List<string> FixedReplies = new()
+    {
+        "Включаю следующий трек", "Включаю предыдущий трек", "Перемешал треки", "Треки уже перемешаны",
+        "Выключил перемешивание", "Перемешивание и так выключено", "Ставлю на паузу", "Уже на паузе", "Включаю", "Уже играет",
+        "Сейчас ничего не играет — выбери трек", "Сейчас ничего не играет"
+    };
+    public const int PhrasesVersion = 1;
+
     /// <summary>Распознать базовую команду («следующий трек», «перемешай», «пауза»…). null — это не простая команда.</summary>
     public static (string Reply, Act Act)? MatchLocal(string text)
     {

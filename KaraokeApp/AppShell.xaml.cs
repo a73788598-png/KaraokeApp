@@ -43,6 +43,7 @@ public partial class AppShell : Shell
 #elif ANDROID
         Dispatcher.Dispatch(() => { GlobalKaratel.Install(); GlobalTabBar.Install(); GlobalMini.Install(); });
 #endif
+        Dispatcher.StartTimer(TimeSpan.FromSeconds(30), () => { _ = Task.Run(() => Services.KaratelVoice.PrefetchAsync()); return false; });
     }
 
     /// <summary>Выбранная вкладка — закрашенная иконка (Android; на iPhone иконки задаются в IosTabs).</summary>

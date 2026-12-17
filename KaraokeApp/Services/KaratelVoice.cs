@@ -18,7 +18,7 @@ public static class KaratelVoice
 
     /// <summary>voice — озвучивать, когда говорил голосом (по умолчанию); always — всегда; off — выключено.</summary>
     public static string Mode { get => Preferences.Get("kv_mode", "voice"); set => Preferences.Set("kv_mode", value); }
-    public static string Voice { get => Preferences.Get("kv_voice", "Kore"); set => Preferences.Set("kv_voice", value); }
+    public static string Voice { get => Preferences.Get("kv_voice", "Kore"); set { Preferences.Set("kv_voice", value); _ = Task.Run(async () => { await Task.Delay(4000); await PrefetchAsync(); }); } }
     public static bool Wake { get => Preferences.Get("kv_wake", false); set { Preferences.Set("kv_wake", value); if (value) WakeWord.Resume(); else WakeWord.Pause(); } }
 
     public static bool Speaking { get; private set; }
@@ -53,9 +53,7 @@ public static class KaratelVoice
             {
                 try
                 {
-                    string key = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes((voice ?? Voice) + "|" + text)))[..24];
-                    var dir = Path.Combine(FileSystem.CacheDirectory, "tts"); Directory.CreateDirectory(dir);
-                    cacheFile = Path.Combine(dir, key + ".wav");
+                    cacheFile = CachePath(voice ?? Voice, text);
                     if (File.Exists(cacheFile)) wav = await File.ReadAllBytesAsync(cacheFile, ct);
                 }
                 catch { }
@@ -81,6 +79,45 @@ public static class KaratelVoice
         }
         catch (Exception ex) { Dbg.Log("голос", "ошибка озвучки: " + ex.Message); }
         finally { if (cts == my) { Speaking = false; Level = 0; } }
+    }
+
+    static string CachePath(string voice, string text)
+    {
+        string key = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(voice + "|" + text)))[..24];
+        var dir = Path.Combine(FileSystem.CacheDirectory, "tts"); Directory.CreateDirectory(dir);
+        return Path.Combine(dir, key + ".wav");
+    }
+
+    static bool prefetching;
+
+    /// <summary>Заранее скачивает голосом Gemini все фиксированные ответы на простые команды, чтобы они звучали мгновенно и без интернета.
+    /// Делается один раз для выбранного голоса, при интернете, тихо в фоне.</summary>
+    public static async Task PrefetchAsync()
+    {
+        if (prefetching || Mode == "off") return;
+        string v = Voice;
+        if (Preferences.Get("kv_prefetch_" + v, 0) == Karatel.PhrasesVersion) return;
+        try { if (Connectivity.Current.NetworkAccess != NetworkAccess.Internet) return; } catch { return; }
+        prefetching = true;
+        try
+        {
+            int ok = 0;
+            foreach (var phrase in Karatel.FixedReplies)
+            {
+                string text = Clean(phrase);
+                if (text.Length == 0) continue;
+                string f = CachePath(v, text);
+                if (File.Exists(f)) { ok++; continue; }
+                if (Voice != v) return;                         // голос сменили — начнём заново позже
+                var wav = await FetchAsync(text, v, CancellationToken.None);
+                if (wav != null && wav.Length > 100) { await File.WriteAllBytesAsync(f, wav); ok++; }
+                await Task.Delay(1500);                         // не частим: у TTS на Worker есть лимит
+            }
+            if (ok >= Karatel.FixedReplies.Count) Preferences.Set("kv_prefetch_" + v, Karatel.PhrasesVersion);
+            Dbg.Log("голос", $"заготовки фраз для голоса {v}: {ok} из {Karatel.FixedReplies.Count}");
+        }
+        catch (Exception ex) { Dbg.Log("голос", "заготовки фраз: " + ex.Message); }
+        finally { prefetching = false; }
     }
 
     /// <summary>Убираем эмодзи и разметку, чтобы голос не «читал» значки.</summary>
