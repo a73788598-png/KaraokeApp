@@ -68,7 +68,7 @@ public partial class KaratelPage : ContentPage
             await top.PresentViewControllerAsync(vc, false);
             Dbg.Log("каратель", $"окно чата показано за {swOpen.ElapsedMilliseconds} мс");   // выезд делаем сами — плавный и одинаковый с шторкой устройства
 #else
-            if (!SheetHost.Show(page, () => { _ = page.CloseAsync(); return true; })) { open = false; return; }
+            if (!SheetHost.Show(page, () => { _ = page.CloseAsync(); return true; }, kb => page.OnKeyboard(kb))) { open = false; return; }
             await Task.CompletedTask;
 #endif
         }
@@ -89,7 +89,11 @@ public partial class KaratelPage : ContentPage
             Content = null;   // освободить содержимое от страницы, прежде чем класть в обёртку
             BackgroundColor = Colors.Transparent;
             SafeAreaEdges = SafeAreaEdges.None;
+#if ANDROID
+            if (inner is Grid ig) ig.SafeAreaEdges = SafeAreaEdges.None;   // клавиатуру на Android считаем сами (OnKeyboard)
+#else
             if (inner is Grid ig) ig.SafeAreaEdges = new SafeAreaEdges(SafeAreaRegions.None, SafeAreaRegions.None, SafeAreaRegions.None, SafeAreaRegions.SoftInput);
+#endif
             var handle = new BoxView { Color = Color.FromArgb("#66FFFFFF"), CornerRadius = 3, WidthRequest = 40, HeightRequest = 5, HorizontalOptions = LayoutOptions.Center, Margin = new Thickness(0, 0, 0, 2) };
             var col = new Grid { RowDefinitions = { new RowDefinition(GridLength.Auto), new RowDefinition(GridLength.Star) } };
             var htap = new TapGestureRecognizer();
@@ -146,6 +150,36 @@ public partial class KaratelPage : ContentPage
         new Animation(v => SetY(v), from, target, ease).Commit(sSheet, "KaraSheetY", 16, ms, ease, (_, _) => tcs.TrySetResult(true));
         return tcs.Task;
     }
+
+#if ANDROID
+    double sKb, sPreKbY;
+    /// <summary>Android: клавиатура показалась/спряталась. Шторка раскрывается на полную высоту и садится НАД клавиатурой (шапка остаётся видна); после — возвращается на прежнюю высоту.</summary>
+    public async void OnKeyboard(double kb)
+    {
+        try
+        {
+            if (sSheet == null || !sShown || sH <= 0) return;
+            if (Math.Abs(kb - sKb) < 2) return;
+            bool was = sKb > 1; sKb = kb;
+            double m = sRoot.Width >= 600 ? 20 : 0, sheetH = sH * 0.93;
+            if (kb > 1)
+            {
+                if (!was) sPreKbY = sSheet.TranslationY >= sClosed ? sMid : sSheet.TranslationY;
+                sSheet.Margin = new Thickness(m, 0, m, kb - 70);
+                sSheet.HeightRequest = Math.Max(300, sheetH + 70 - kb);
+                await AnimateY(sFull, 260, Smooth);
+            }
+            else
+            {
+                sSheet.Margin = new Thickness(m, 0, m, -70);
+                sSheet.HeightRequest = sheetH + 70;
+                await AnimateY(sPreKbY > 0 ? sPreKbY : sMid, 300, Smooth);
+            }
+            Dbg.Log("шторка", $"клавиатура {kb:0} dp, шторка {(kb > 1 ? "полная над клавиатурой" : "обратно")}");
+        }
+        catch { }
+    }
+#endif
 
     void LayoutSheet()
     {
