@@ -47,8 +47,27 @@ public static class KaratelVoice
         try
         {
             byte[] wav = null;
-            try { wav = await FetchAsync(text, voice ?? Voice, ct); }
-            catch (Exception ex) { Dbg.Log("голос", "Gemini TTS не получился: " + ex.Message); }
+            // короткие фразы (ответы на простые команды: «Перемешал треки») запоминаем на телефоне — со второго раза звучат мгновенно и без интернета
+            string cacheFile = null;
+            if (text.Length <= 45)
+            {
+                try
+                {
+                    string key = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes((voice ?? Voice) + "|" + text)))[..24];
+                    var dir = Path.Combine(FileSystem.CacheDirectory, "tts"); Directory.CreateDirectory(dir);
+                    cacheFile = Path.Combine(dir, key + ".wav");
+                    if (File.Exists(cacheFile)) wav = await File.ReadAllBytesAsync(cacheFile, ct);
+                }
+                catch { }
+            }
+            bool online = true;
+            try { online = Connectivity.Current.NetworkAccess == NetworkAccess.Internet; } catch { }
+            if (wav == null && online)
+            {
+                try { wav = await FetchAsync(text, voice ?? Voice, ct); }
+                catch (Exception ex) { Dbg.Log("голос", "Gemini TTS не получился: " + ex.Message); }
+                if (wav != null && wav.Length > 100 && cacheFile != null) { try { await File.WriteAllBytesAsync(cacheFile, wav, ct); } catch { } }
+            }
             if (ct.IsCancellationRequested) return;
             if (wav != null && wav.Length > 100)
             {

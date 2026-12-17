@@ -60,6 +60,8 @@ public static class VoiceInput
 
         var engine = new AVFoundation.AVAudioEngine();
         var req = new Speech.SFSpeechAudioBufferRecognitionRequest { ShouldReportPartialResults = true };
+        // без интернета — распознаём прямо на телефоне (если язык поддерживает), чтобы простые команды работали офлайн
+        try { if (Connectivity.Current.NetworkAccess != NetworkAccess.Internet && rec.SupportsOnDeviceRecognition) req.RequiresOnDeviceRecognition = true; } catch { }
         var input = engine.InputNode;
         input.InstallTapOnBus(0, 1024, input.GetBusOutputFormat(0), (buf, when) =>
         {
@@ -143,6 +145,7 @@ public static class VoiceInput
         intent.PutExtra(Android.Speech.RecognizerIntent.ExtraLanguageModel, Android.Speech.RecognizerIntent.LanguageModelFreeForm);
         intent.PutExtra(Android.Speech.RecognizerIntent.ExtraLanguage, "ru-RU");
         intent.PutExtra(Android.Speech.RecognizerIntent.ExtraPartialResults, true);
+        try { if (Connectivity.Current.NetworkAccess != NetworkAccess.Internet) intent.PutExtra(Android.Speech.RecognizerIntent.ExtraPreferOffline, true); } catch { }
         sr.StartListening(intent);
         using var reg = ct.Register(() => MainThread.BeginInvokeOnMainThread(() => { try { sr.StopListening(); } catch { } }));
         var finished = await Task.WhenAny(l.Done.Task, Task.Delay(15000));
