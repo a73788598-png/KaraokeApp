@@ -206,12 +206,16 @@ public partial class SettingsPage : ContentPage
         Haptic.Press();
         PackButton.IsEnabled = false;
         PackStatus.Text = "⏳ Скачиваю…";
-        var res = await Services.KaratelVoice.DownloadPackAsync((d, t, bytes) =>
+        Services.BgJob.Start("pack", "Скачиваем голос Карателя", "Офлайн-пак");
+        string res;
+        try { res = await Services.KaratelVoice.DownloadPackAsync((d, t, bytes) =>
         {
+            try { Services.BgJob.Update(t > 0 ? d / (double)t : 0, null, $"{d} из {t} · {bytes / 1048576.0:0.#} МБ"); } catch { }
             double mbDone = bytes / 1048576.0;
             double est = d > 0 ? mbDone / d * t : 0;   // оценка полного размера по уже скачанным фразам
             PackStatus.Text = $"⏳ Скачиваю: {d} из {t} · {mbDone:0.#}" + (est > 0 ? $" из ~{est:0} МБ" : " МБ");
-        });
+        }); }
+        finally { Services.BgJob.End("pack", true); }
         PackButton.IsEnabled = true;
         RefreshPack();
         PackStatus.Text += "\n" + res;

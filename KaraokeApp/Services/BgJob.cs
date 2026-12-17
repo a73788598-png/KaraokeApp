@@ -21,7 +21,7 @@ public static class BgJob
     public static string Diag { get; private set; }
     static nint bgId = UIApplication.BackgroundTaskInvalid;
     static bool diagShown;
-    static readonly string[] Keys = { "make", "upgrade", "net", "sync", "update" };
+    static readonly string[] Keys = { "make", "upgrade", "net", "sync", "update", "pack" };
     static readonly object Gate = new();
     static BGContinuedProcessingTask cur;
     static string curKey;
