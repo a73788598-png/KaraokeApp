@@ -84,7 +84,7 @@ sealed class TabMenu
         panel.Frame = new CGRect(x, y, PanelW, h);   // после смены AnchorPoint вернуть кадр
         panel.Transform = CGAffineTransform.MakeScale(0.2f, 0.12f);
         panel.Alpha = 0;
-        UIView.AnimateNotify(0.42, 0, 0.78, 0.6, UIViewAnimationOptions.AllowUserInteraction, () =>
+        UIView.AnimateNotify(0.42, 0, (System.Runtime.InteropServices.NFloat)0.78, (System.Runtime.InteropServices.NFloat)0.6, UIViewAnimationOptions.AllowUserInteraction, () =>
         {
             panel.Transform = CGAffineTransform.MakeIdentity();
             panel.Alpha = 1;

@@ -212,7 +212,7 @@ public static class KaratelVoice
             if (p == null) { Dbg.Log("голос", "AVAudioPlayer: " + err?.LocalizedDescription); return false; }
             player = p;
             p.MeteringEnabled = true;
-            p.Prepare(); p.Play();
+            p.PrepareToPlay(); p.Play();
             while (p.Playing && !ct.IsCancellationRequested)
             {
                 await Task.Delay(40);

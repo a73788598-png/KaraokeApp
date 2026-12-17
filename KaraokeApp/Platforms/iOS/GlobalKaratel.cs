@@ -91,8 +91,8 @@ static class GlobalKaratel
             {
                 lastTouch = DateTime.UtcNow;
                 if (eyes != null) { eyes.Mood = "happy"; eyes.Look(0, 0); }
-                Foundation.NSTimer.CreateScheduledTimer(0.45, _ => { _ = KaratelPage.ShowAsync(); });
-                Foundation.NSTimer.CreateScheduledTimer(1.4, _ => { if (eyes != null) eyes.Mood = "idle"; });
+                Task.Delay(450).ContinueWith(_ => MainThread.BeginInvokeOnMainThread(() => { _ = KaratelPage.ShowAsync(); }));
+                Task.Delay(1400).ContinueWith(_ => MainThread.BeginInvokeOnMainThread(() => { if (eyes != null) eyes.Mood = "idle"; }));
             });
             var pan = new UIPanGestureRecognizer(() => { });
             pan.AddTarget(() =>

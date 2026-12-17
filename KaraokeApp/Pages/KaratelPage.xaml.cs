@@ -85,7 +85,7 @@ public partial class KaratelPage : ContentPage
             Content = null;   // освободить содержимое от страницы, прежде чем класть в обёртку
             BackgroundColor = Colors.Transparent;
             SafeAreaEdges = SafeAreaEdges.None;
-            if (inner is Grid ig) ig.SafeAreaEdges = SafeAreaEdges.SoftInput;
+            if (inner is Grid ig) ig.SafeAreaEdges = new SafeAreaEdges(SafeAreaRegions.None, SafeAreaRegions.None, SafeAreaRegions.None, SafeAreaRegions.SoftInput);
             var handle = new BoxView { Color = Color.FromArgb("#66FFFFFF"), CornerRadius = 3, WidthRequest = 40, HeightRequest = 5, HorizontalOptions = LayoutOptions.Center, Margin = new Thickness(0, 0, 0, 2) };
             var col = new Grid { RowDefinitions = { new RowDefinition(GridLength.Auto), new RowDefinition(GridLength.Star) } };
             col.Add(handle, 0, 0);
