@@ -367,11 +367,18 @@ public static class Playback
         ApplyVolumes();
     }
 
+    static long lastSaveTick;
     static void FadeTick()
     {
         var p = Player;
         if (p == null) return;
         Stats.ListenTick(Track, p.IsPlaying, p);
+        // позицию пишем раз в ~2 с, чтобы после убийства приложения (смахнули, вылет, переустановка) продолжить с той же секунды
+        if (p.IsPlaying && Environment.TickCount64 - lastSaveTick > 2000)
+        {
+            lastSaveTick = Environment.TickCount64;
+            try { Preferences.Set("last_track", Track.Id); Preferences.Set("last_pos", p.Position); } catch { }
+        }
 
         // идёт переход: новый трек нарастает, прежний затихает (равная мощность, без провала громкости)
         if (outgoing != null)
