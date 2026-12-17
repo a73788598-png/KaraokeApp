@@ -923,7 +923,7 @@ public partial class PlayerPage : ContentPage
     void MoveThumb(bool animate)
     {
         int i = Array.IndexOf(ModeNames, mode);
-        ModeThumb.BackgroundColor = Accent;
+        ModeThumb.BackgroundColor = Color.FromArgb("#80FF3EA5");
         if (i < 0) { ModeThumb.Opacity = 0; return; }
         if (modeSeg <= 0) return;
         ModeThumb.Opacity = 1;
@@ -970,7 +970,7 @@ public partial class PlayerPage : ContentPage
         static void Paint(Button b, bool on)
         {
             b.BackgroundColor = Colors.Transparent;   // фон рисует «таблетка» под кнопками
-            b.TextColor = on ? Color.FromArgb("#0A0A0F") : Color.FromArgb("#C8C8D6");
+            b.TextColor = on ? Color.FromArgb("#FFFFFF") : Color.FromArgb("#C8C8D6");
         }
     }
 

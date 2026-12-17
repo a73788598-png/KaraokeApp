@@ -144,11 +144,11 @@
                 <!-- Переключатель режима: стеклянная панель с «таблеткой», которую можно перетаскивать -->
                 <Grid x:Name="ModeBar" HeightRequest="46" SizeChanged="OnModeBarSized">
                     <Grid.GestureRecognizers><PanGestureRecognizer PanUpdated="OnModePan" /></Grid.GestureRecognizers>
-                    <Border StyleId="glass" BackgroundColor="#4D140E22" Stroke="#26FFFFFF" StrokeThickness="1">
-                        <Border.StrokeShape><RoundRectangle CornerRadius="16" /></Border.StrokeShape>
+                    <Border StyleId="glass" BackgroundColor="#33140E22" Stroke="#2EFFFFFF" StrokeThickness="1">
+                        <Border.StrokeShape><RoundRectangle CornerRadius="23" /></Border.StrokeShape>
                     </Border>
-                    <Border x:Name="ModeThumb" HorizontalOptions="Start" VerticalOptions="Fill" Margin="3" StrokeThickness="0" InputTransparent="True">
-                        <Border.StrokeShape><RoundRectangle CornerRadius="13" /></Border.StrokeShape>
+                    <Border x:Name="ModeThumb" StyleId="glass" HorizontalOptions="Start" VerticalOptions="Fill" Margin="3" BackgroundColor="#80FF3EA5" Stroke="#59FFFFFF" StrokeThickness="1" InputTransparent="True">
+                        <Border.StrokeShape><RoundRectangle CornerRadius="20" /></Border.StrokeShape>
                     </Border>
                     <Grid ColumnDefinitions="*,*,*" Margin="3">
                         <Button x:Name="ModeOriginal" Text="Оригинал" Clicked="OnModeOriginal" FontSize="13" HeightRequest="40" CornerRadius="13" Padding="0" BackgroundColor="Transparent" />
