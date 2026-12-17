@@ -21,9 +21,9 @@
     </ScrollView>
 
     <RefreshView Grid.Row="2" Grid.RowSpan="2" x:Name="ChartRefresh" Refreshing="OnChartRefresh" RefreshColor="{StaticResource AccentColor}">
-      <CollectionView x:Name="List" SelectionMode="None">
+      <CollectionView x:Name="List" SelectionMode="None" Margin="-20,0,-20,0">
         <CollectionView.Header>
-          <VerticalStackLayout Spacing="6" Padding="0,4,0,6">
+          <VerticalStackLayout Spacing="6" Padding="20,4,20,6">
             <Grid ColumnDefinitions="*,Auto">
               <Label x:Name="ChartTitle" Style="{StaticResource Caps}" VerticalOptions="Center" />
               <Label Grid.Column="1" x:Name="ChartUpdated" FontSize="11" TextColor="{StaticResource DimColor}" VerticalOptions="Center" />
@@ -34,7 +34,7 @@
         </CollectionView.Header>
         <CollectionView.ItemTemplate>
           <DataTemplate x:DataType="s:ChartEntry">
-            <Grid Padding="0,6" ColumnDefinitions="40,56,*" ColumnSpacing="12">
+            <Grid Padding="20,6" ColumnDefinitions="40,56,*" ColumnSpacing="12">
               <Grid.GestureRecognizers><TapGestureRecognizer Tapped="OnChartTapped" /></Grid.GestureRecognizers>
               <VerticalStackLayout VerticalOptions="Center" Spacing="1">
                 <Label Text="{Binding PositionText}" FontSize="17" FontAttributes="Bold" HorizontalOptions="Center" />

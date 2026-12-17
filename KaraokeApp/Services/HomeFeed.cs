@@ -65,10 +65,16 @@ public static class HomeFeed
                 if (i >= l.Count) continue;
                 any = true;
                 var e = l[i];
-                if (!seen.Add(NormKey(e))) continue;
+                if (!seen.Add(NormKey(e)))
+                {
+                    // дубль песни из другого чарта: если там есть пометка «E», переносим её на уже добавленную запись
+                    if (e.Explicit) { var k = NormKey(e); var ex = res.FirstOrDefault(r => NormKey(r) == k); if (ex != null) ex.Explicit = true; }
+                    continue;
+                }
                 res.Add(new ChartEntry
                 {
                     Title = e.Title, Artist = e.Artist, Duration = e.Duration, CoverUrl = e.CoverUrl, Trend = "same",
+                    Explicit = e.Explicit,
                     Position = res.Count + 1
                 });
                 if (res.Count >= take) break;

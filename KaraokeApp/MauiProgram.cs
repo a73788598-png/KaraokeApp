@@ -125,9 +125,27 @@ public static class MauiProgram
         // Прокрутка убирает клавиатуру
         Microsoft.Maui.Handlers.ScrollViewHandler.Mapper.AppendToMapping("KbDismiss", (h, v) =>
         { try { h.PlatformView.KeyboardDismissMode = UIKit.UIScrollViewKeyboardDismissMode.Interactive; h.PlatformView.ShowsVerticalScrollIndicator = false; h.PlatformView.ShowsHorizontalScrollIndicator = false; } catch { } });
-        // Системные полосы прокрутки убраны везде
+        // Системные полосы прокрутки убраны везде (и у старого CollectionViewHandler, и у нового CollectionViewHandler2 из .NET 10)
+        static void NoBarNative(UIKit.UIView v, int d = 0)
+        {
+            try
+            {
+                if (v == null || d > 3) return;
+                if (v is UIKit.UIScrollView sv) { sv.ShowsVerticalScrollIndicator = false; sv.ShowsHorizontalScrollIndicator = false; }
+                foreach (var c in v.Subviews) NoBarNative(c, d + 1);
+            }
+            catch { }
+        }
+        static void NoBarLater(UIKit.UIView v)
+        {
+            NoBarNative(v);
+            foreach (var t in new[] { 0.2, 1.0, 3.0 })
+                Foundation.NSTimer.CreateScheduledTimer(t, _ => NoBarNative(v));
+        }
         Microsoft.Maui.Controls.Handlers.Items.CollectionViewHandler.Mapper.AppendToMapping("NoBar", (h, v) =>
-        { try { if (v is ItemsView iv) { iv.VerticalScrollBarVisibility = ScrollBarVisibility.Never; iv.HorizontalScrollBarVisibility = ScrollBarVisibility.Never; } } catch { } });
+        { try { if (v is ItemsView iv) { iv.VerticalScrollBarVisibility = ScrollBarVisibility.Never; iv.HorizontalScrollBarVisibility = ScrollBarVisibility.Never; } NoBarLater(h.PlatformView); } catch { } });
+        Microsoft.Maui.Controls.Handlers.Items2.CollectionViewHandler2.Mapper.AppendToMapping("NoBar", (h, v) =>
+        { try { if (v is ItemsView iv) { iv.VerticalScrollBarVisibility = ScrollBarVisibility.Never; iv.HorizontalScrollBarVisibility = ScrollBarVisibility.Never; } NoBarLater(h.PlatformView); } catch { } });
 
         // Поля ввода: видимая скруглённая окантовка (если поле не лежит внутри своей рамки), без панели подсказок над клавиатурой
         static bool InFrame(Element e) { var p = e?.Parent; return p is Border || (p is Grid && p.Parent is Border); }

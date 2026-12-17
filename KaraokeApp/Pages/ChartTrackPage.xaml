@@ -2,8 +2,8 @@
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              x:Class="KaraokeApp.Pages.ChartTrackPage"
-             Shell.TabBarIsVisible="False">
-    <Grid RowDefinitions="Auto,*,Auto" Padding="20,8,20,20" RowSpacing="12">
+             Shell.TabBarIsVisible="{OnPlatform iOS=True, Android=False}">
+    <Grid RowDefinitions="Auto,*,Auto" Padding="{OnPlatform iOS='20,8,20,110', Android='20,8,20,20'}" RowSpacing="12">
 
 
         <ScrollView Grid.Row="0" Grid.RowSpan="2">

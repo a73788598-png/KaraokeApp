@@ -48,10 +48,10 @@
         <Grid Grid.Row="2" Grid.RowSpan="2" x:Name="ResultsPanel" IsVisible="False">
             <ActivityIndicator x:Name="Busy" IsRunning="False" IsVisible="False" VerticalOptions="Start" Margin="0,24,0,0" />
             <Label x:Name="HintLabel" IsVisible="False" FontSize="15" TextColor="{StaticResource MutedColor}" />
-            <CollectionView x:Name="Results" SelectionMode="None">
+            <CollectionView x:Name="Results" SelectionMode="None" Margin="-20,0,-20,0">
                 <CollectionView.ItemTemplate>
                     <DataTemplate x:DataType="s:ChartEntry">
-                        <Grid Padding="0,7" ColumnDefinitions="56,*,Auto" ColumnSpacing="14">
+                        <Grid Padding="20,7" ColumnDefinitions="56,*,Auto" ColumnSpacing="14">
                             <Grid.GestureRecognizers><TapGestureRecognizer Tapped="OnResultTapped" /></Grid.GestureRecognizers>
                             <Border WidthRequest="56" HeightRequest="56" StrokeThickness="0" BackgroundColor="{Binding CoverColor}">
                                 <Border.StrokeShape><RoundRectangle CornerRadius="10" /></Border.StrokeShape>
