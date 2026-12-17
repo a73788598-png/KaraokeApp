@@ -194,7 +194,7 @@ static class IosTabs
                         foreach (var q in rec)
                         {
                             var qq = q;
-                            items.Add(Act(qq, "clock.arrow.circlepath", () => KaraokeApp.Pages.SearchPage.RunQuery(qq)));
+                            items.Add(Act(qq.Length > 50 ? qq.Substring(0, 49) + "…" : qq, "clock.arrow.circlepath", () => KaraokeApp.Pages.SearchPage.RunQuery(qq)));
                         }
                         break;
                     default:
@@ -229,7 +229,7 @@ static class IosTabs
             case 2:
                 var rec = KaraokeApp.Services.HomeFeed.Recent.Take(3).ToList();
                 if (rec.Count == 0) items.Add(I("Нет недавних запросов", "clock", null));
-                foreach (var q in rec) { var qq = q; items.Add(I(qq, "clock.arrow.circlepath", () => KaraokeApp.Pages.SearchPage.RunQuery(qq))); }
+                foreach (var q in rec) { var qq = q; items.Add(I(qq.Length > 50 ? qq.Substring(0, 49) + "…" : qq, "clock.arrow.circlepath", () => KaraokeApp.Pages.SearchPage.RunQuery(qq))); }
                 break;
             default:
                 items.Add(I("Настройки", "gearshape", () => Go("settings")));

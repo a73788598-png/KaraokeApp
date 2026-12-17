@@ -11,6 +11,7 @@ static class GlobalTabBar
     static FrameLayout wrap;
     static MatteTabBar bar;
     static bool hooked;
+    static TabMenuAndroid menu;
 
     public static void Install()
     {
@@ -33,19 +34,26 @@ static class GlobalTabBar
             {
                 int idx = i;
                 if (bar.Cell(i).Handler?.PlatformView is Android.Views.View v)
+                {
+                    v.LongClickable = true;
                     v.LongClick += (_, e) =>
                     {
                         try
                         {
-                            var pm = new PopupMenu(act, v);
-                            var items = MatteTabBar.Items(idx);
-                            for (int k = 0; k < items.Count; k++) pm.Menu.Add(0, k, k, items[k].Title);
-                            pm.MenuItemClick += (_, a) => { try { items[a.Item.ItemId].Run?.Invoke(); } catch { } };
-                            pm.Show();
+                            menu = TabMenuAndroid.Show(act, v, MatteTabBar.Items(idx));
+                            v.PerformHapticFeedback(FeedbackConstants.LongPress);
                             e.Handled = true;
                         }
                         catch { }
                     };
+                    v.Touch += (_, e) =>
+                    {
+                        var a = e.Event.Action;
+                        if (menu != null && a == MotionEventActions.Move) menu.Move(e.Event.RawX, e.Event.RawY);
+                        else if (a == MotionEventActions.Up || a == MotionEventActions.Cancel) { var m = menu; menu = null; if (a == MotionEventActions.Up) m?.Release(); }
+                        e.Handled = false;
+                    };
+                }
             }
             if (!hooked && Shell.Current != null)
             {
