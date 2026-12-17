@@ -95,8 +95,28 @@ public static class Karatel
                     case "open_backup": await Shell.Current.GoToAsync("backup"); break;
                     case "open_account": await Shell.Current.GoToAsync("account"); break;
                     case "check_update":
-                        var rel = await Updater.CheckAsync();
-                        if (rel != null) { Updater.Pending = rel; await Shell.Current.GoToAsync("update"); }
+                        if (DeviceInfo.Platform == DevicePlatform.Android)
+                        {
+                            var rel = await Updater.CheckAsync();
+                            if (rel != null) { Updater.Pending = rel; await Shell.Current.GoToAsync("update"); }
+                            else await Shell.Current.DisplayAlert("Обновления", "У тебя последняя версия " + Updater.CurrentVersion + " 👍", "Ок");
+                        }
+                        else
+                        {
+                            // iPhone ставится через Sideloadly, самообновления нет: просто сообщаем, что вышло на GitHub
+                            string msg;
+                            try
+                            {
+                                using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(12) };
+                                http.DefaultRequestHeaders.UserAgent.ParseAdd("KaraokeApp");
+                                var js = await http.GetStringAsync($"https://api.github.com/repos/{Updater.Repo}/releases/latest");
+                                using var d = JsonDocument.Parse(js);
+                                string tag = d.RootElement.GetProperty("tag_name").GetString() ?? "";
+                                msg = $"Последняя версия на GitHub: {tag}. У тебя: {Updater.CurrentVersion}.";
+                            }
+                            catch { msg = "Не получилось проверить. У тебя версия " + Updater.CurrentVersion + "."; }
+                            await Shell.Current.DisplayAlert("Обновления", msg, "Ок");
+                        }
                         break;
                 }
             }
