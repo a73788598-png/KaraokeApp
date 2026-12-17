@@ -71,6 +71,7 @@ public partial class KaratelPage : ContentPage
             // Android: показываем СОДЕРЖИМОЕ страницы, а не саму страницу — у страницы свой непрозрачный фон (чёрный экран под шторкой)
             var pageContent = page.Content; page.Content = null;
             if (pageContent == null || !SheetHost.Show(pageContent, () => { _ = page.CloseAsync(); return true; }, kb => page.OnKeyboard(kb))) { open = false; return; }
+            Dbg.Log("шторка", "Каратель: Android — вид добавлен в окно");
             await Task.CompletedTask;
 #endif
         }
@@ -81,6 +82,9 @@ public partial class KaratelPage : ContentPage
     static readonly Easing Smooth = new(t => 1 - Math.Pow(1 - t, 4));
     Grid sRoot; Border sSheet; View sInner; BoxView sScrim;
     double sH, sFull, sMid, sClosed, sStart, sLastY, sVel; long sTick; bool sShown;
+
+    // Android: страница без окна — у неё нет своего диспетчера (NRE → шторка не выезжала), берём от корня шторки / приложения
+    IDispatcher Disp => sRoot?.Dispatcher ?? Application.Current?.Dispatcher ?? Dispatcher;
 
     void BuildSheet()
     {
@@ -189,6 +193,7 @@ public partial class KaratelPage : ContentPage
         double h = sRoot.Height;
         if (Math.Abs(h - sH) < 1 && sShown) return;
         sH = h;
+        Dbg.Log("шторка", $"Каратель: раскладка H={h:0} W={sRoot.Width:0} показана={sShown}");
 #if ANDROID
         { double m = sRoot.Width >= 600 ? 20 : 0; sSheet.Margin = new Thickness(m, 0, m, -70); }   // планшет: по бокам отступ, и на полной высоте тоже
 #endif
@@ -202,7 +207,7 @@ public partial class KaratelPage : ContentPage
             sShown = true;
             SetY(sClosed);
             sScrim.Opacity = 0;
-            Dispatcher.Dispatch(async () =>
+            Disp.Dispatch(async () =>
             {
                 await Task.Delay(30);
                 _ = sScrim.FadeTo(1, 300, Smooth);
@@ -276,7 +281,7 @@ public partial class KaratelPage : ContentPage
                 if (m.Cards != null) foreach (var c in m.Cards) AddCard(c);
             }
         BuildSheet();
-        Loaded += (_, _) =>
+        (sRoot as VisualElement ?? this).Loaded += (_, _) =>
         {
             if (autoVoice) { var pre = preText; autoVoice = false; preText = null; _ = StartVoiceAsync(pre); }
         };
@@ -511,7 +516,7 @@ public partial class KaratelPage : ContentPage
         VoiceText.Text = "";
         OrbFace.Mood = "listen"; VoicePhase.Text = "Слушаю…";
         double lv = 0;
-        levelTimer = Dispatcher.CreateTimer();
+        levelTimer = Disp.CreateTimer();
         levelTimer.Interval = TimeSpan.FromMilliseconds(33);
         levelTimer.Tick += (_, _) =>
         {

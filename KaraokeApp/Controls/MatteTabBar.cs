@@ -19,11 +19,28 @@ public sealed class MatteTabBar : ContentView
     static readonly Color Pink = Color.FromArgb("#FF3EA5");
 
     readonly Border pill;
+    readonly Border shell;
+    public static MatteTabBar Instance;
     readonly Image[] icons = new Image[4];
     readonly Label[] labels = new Label[4];
     readonly Grid[] cells = new Grid[4];
     double slot;
     int cur = -1;
+
+    /// <summary>Цвет панели: «Тонированная (тёмная)» из Настроек — плотнее и темнее; иначе (на Android 12+) полупрозрачная с размытием.</summary>
+    static Color BarColor()
+    {
+        bool tint = Microsoft.Maui.Storage.Preferences.Get("tint_bar", false);
+        if (tint) return Color.FromArgb("#F5070310");
+#if ANDROID
+        return Color.FromArgb(global::KaraokeApp.BackdropBlur.Supported ? "#99140E22" : "#F0140E22");
+#else
+        return Color.FromArgb("#F0140E22");
+#endif
+    }
+
+    /// <summary>Применить настройку «Нижняя панель» сразу.</summary>
+    public static void ApplyTint() { try { var i = Instance; if (i?.shell != null) i.shell.BackgroundColor = BarColor(); } catch { } }
 
     public MatteTabBar()
     {
@@ -52,18 +69,14 @@ public sealed class MatteTabBar : ContentView
             icons[i] = img; labels[i] = lbl; cells[i] = cell;
         }
         root.Add(row);
-        Content = new Border
+        shell = new Border
         {
             Content = root, Padding = 0, StrokeThickness = 1, Stroke = Color.FromArgb("#2AFFFFFF"),
-            BackgroundColor = Color.FromArgb(
-#if ANDROID
-                global::KaraokeApp.BackdropBlur.Supported ? "#99140E22" : "#F0140E22"
-#else
-                "#F0140E22"
-#endif
-            ),   // почти непрозрачная тёмная панель
+            BackgroundColor = BarColor(),
             StrokeShape = new RoundRectangle { CornerRadius = new CornerRadius(BarHeight / 2) }
         };
+        Content = shell;
+        Instance = this;
         SizeChanged += (_, _) => Layout(false);
         Refresh();
     }

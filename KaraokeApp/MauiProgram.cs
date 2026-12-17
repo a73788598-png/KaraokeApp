@@ -6,6 +6,23 @@ namespace KaraokeApp;
 
 public static class MauiProgram
 {
+    #if ANDROID
+    // Android: обрезка по границам отключена — содержимое (списки, карусели, плашки) не режется по краям и снизу
+    static void NoClipA(Android.Views.View v)
+    {
+        try
+        {
+            Android.Views.View x = v;
+            for (int i = 0; i < 4 && x != null; i++)
+            {
+                if (x is Android.Views.ViewGroup g) { g.SetClipChildren(false); g.SetClipToPadding(false); }
+                x = x.Parent as Android.Views.View;
+            }
+        }
+        catch { }
+    }
+#endif
+
     public static MauiApp CreateMauiApp()
     {
         CrashLog.Install();
@@ -169,9 +186,9 @@ public static class MauiProgram
 #if ANDROID
         // Полосы прокрутки убраны и на Android
         Microsoft.Maui.Handlers.ScrollViewHandler.Mapper.AppendToMapping("NoBar", (h, v) =>
-        { try { h.PlatformView.VerticalScrollBarEnabled = false; h.PlatformView.HorizontalScrollBarEnabled = false; } catch { } });
+        { try { h.PlatformView.VerticalScrollBarEnabled = false; h.PlatformView.HorizontalScrollBarEnabled = false; NoClipA(h.PlatformView); } catch { } });
         Microsoft.Maui.Controls.Handlers.Items.CollectionViewHandler.Mapper.AppendToMapping("NoBar", (h, v) =>
-        { try { if (v is ItemsView iv) { iv.VerticalScrollBarVisibility = ScrollBarVisibility.Never; iv.HorizontalScrollBarVisibility = ScrollBarVisibility.Never; } } catch { } });
+        { try { if (v is ItemsView iv) { iv.VerticalScrollBarVisibility = ScrollBarVisibility.Never; iv.HorizontalScrollBarVisibility = ScrollBarVisibility.Never; } NoClipA(h.PlatformView); } catch { } });
 #endif
 #if IOS
         // Прокрутка убирает клавиатуру

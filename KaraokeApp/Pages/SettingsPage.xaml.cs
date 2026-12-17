@@ -63,6 +63,9 @@ public partial class SettingsPage : ContentPage
         BackupStatus.Text = CloudBackup.HasStores ? "Треки копируются на ваши диски: " + CloudBackup.Stores.Count + " шт. Файлы лежат только у вас, не на нашем сервере." : "Сохраняйте треки на свой Google Диск, чтобы не потерять их при смене телефона.";
         NotifySwitch.IsToggled = Preferences.Get("notify_on", true);
         BarSwitch.IsToggled = Preferences.Get("tint_bar", false);
+#if ANDROID
+        BarNote.Text = "Выключено — полупрозрачная панель с размытием фона. Включено — тёмная и плотная.";
+#endif
 #if IOS
         if (!UIKit.UIDevice.CurrentDevice.CheckSystemVersion(26, 0))
         {
@@ -101,6 +104,7 @@ public partial class SettingsPage : ContentPage
     void OnBarToggled(object sender, ToggledEventArgs e)
     {
         Preferences.Set("tint_bar", e.Value);
+        KaraokeApp.Controls.MatteTabBar.ApplyTint();
 #if IOS
         KaraokeApp.IosTabs.ApplyBarStyle();
 #endif

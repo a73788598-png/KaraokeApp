@@ -45,7 +45,7 @@
                         HeightRequest="60" FontSize="{OnPlatform iOS=12, Android=15}" CornerRadius="16" Padding="{OnPlatform iOS='6,0', Android='10,0'}" />
             </Grid>
 
-            <Border x:Name="BarCard" IsVisible="{OnPlatform iOS=True, Android=False}" BackgroundColor="{StaticResource SurfaceColor}" Stroke="{StaticResource CardStrokeColor}" StrokeThickness="1" Padding="16">
+            <Border x:Name="BarCard" BackgroundColor="{StaticResource SurfaceColor}" Stroke="{StaticResource CardStrokeColor}" StrokeThickness="1" Padding="16">
                 <Border.StrokeShape><RoundRectangle CornerRadius="20" /></Border.StrokeShape>
                 <VerticalStackLayout Spacing="10">
                     <Label Text="Нижняя панель" FontSize="17" FontAttributes="Bold" />
