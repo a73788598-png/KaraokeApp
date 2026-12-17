@@ -3,10 +3,10 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              x:Class="KaraokeApp.Pages.StickersPage"
              Title="Стикерсы"
-             Shell.TabBarIsVisible="False">
+             Shell.TabBarIsVisible="{OnPlatform iOS=True, Android=False}">
     <Grid SafeAreaEdges="{OnPlatform iOS='Container,Container,Container,None', Android=Container}">
   <ScrollView>
-        <VerticalStackLayout Padding="20,76,20,24" Spacing="18">
+        <VerticalStackLayout Padding="20,76,20,110" Spacing="18">
 
 
             <Grid ColumnDefinitions="*,Auto">

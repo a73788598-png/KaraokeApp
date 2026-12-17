@@ -85,7 +85,13 @@ public static class MauiProgram
                 {
                     double r = 16;
                     if (b.StrokeShape is Microsoft.Maui.Controls.Shapes.RoundRectangle rr) r = rr.CornerRadius.TopLeft;
-                    NativeGlass.Attach(handler.PlatformView, r, 0.03f, interactive: true);
+                    // собственные фон и обводку плашки рисует MAUI — они не тянутся вместе со стеклом и оставались «тенью». Рисуем всё стеклом.
+                    UIKit.UIColor tc = null;
+                    var bg = b.BackgroundColor;
+                    if (bg != null && bg.Alpha > 0.01f) tc = UIKit.UIColor.FromRGBA(bg.Red, bg.Green, bg.Blue, Math.Min(0.55f, bg.Alpha));
+                    NativeGlass.Attach(handler.PlatformView, r, 0.03f, interactive: true, tintColor: tc);
+                    b.BackgroundColor = Colors.Transparent;
+                    b.Stroke = Colors.Transparent;
                 }
             }
             catch { }

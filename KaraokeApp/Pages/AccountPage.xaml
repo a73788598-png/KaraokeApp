@@ -4,11 +4,11 @@
              xmlns:c="clr-namespace:KaraokeApp.Controls"
              x:Class="KaraokeApp.Pages.AccountPage"
              Shell.NavBarIsVisible="False"
-             Shell.TabBarIsVisible="False">
+             Shell.TabBarIsVisible="{OnPlatform iOS=True, Android=False}">
   <Grid RowDefinitions="Auto,*" SafeAreaEdges="{OnPlatform iOS='Container,Container,Container,None', Android=Container}">
 
     <ScrollView Grid.Row="0" Grid.RowSpan="2">
-      <VerticalStackLayout Padding="24,60,24,28" Spacing="14">
+      <VerticalStackLayout Padding="24,60,24,110" Spacing="14">
 
         <VerticalStackLayout Spacing="6" Margin="0,4,0,10">
           <Label HorizontalOptions="Center" FontSize="34" FontAttributes="Bold">

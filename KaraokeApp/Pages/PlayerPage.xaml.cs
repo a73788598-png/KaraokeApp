@@ -785,6 +785,14 @@ public partial class PlayerPage : ContentPage
         backState = state;
         Lyrics.SetBackLines(state);
         Playback.SetBackSegments(t.Id, segs);
+        try
+        {
+            double sum = segs.Sum(x => x.e - x.s);
+            lastSegInfo = $"Отрезков подпевок: {segs.Count}, всего {sum:0} с из {Playback.Player?.Duration ?? 0:0} с.\n" +
+                string.Join("\n", segs.Take(8).Select(x => $"{VocalTiming.FormatTime(x.s)} — {VocalTiming.FormatTime(x.e)}")) +
+                (segs.Count > 8 ? "\n…" : "") + (t.BackTimes != null ? "\n(ручной список из редактора)" : "");
+        }
+        catch { }
         // подпевок нет: бэк-дорожка идёт по ползунку основного голоса (в ней часть основного голоса)
         bool none = segs.Count == 0 && (t.BackTimes != null || (t.AiBackDone && t.AiBackLines == ls.Count));
         Playback.SetBackMuted(t.Id, none);
@@ -831,7 +839,10 @@ public partial class PlayerPage : ContentPage
         _ = Task.Run(Library.Save);
         Haptic.Press();
         await ApplyBackAsync(t, LyricLine.ParseLrc(t.SyncedLyrics), words);
+        if (lastSegInfo != null) await DisplayAlert("Подпевки (проверка)", lastSegInfo, "OK");
     }
+
+    string lastSegInfo;
 
     void UpdatePlayIcon()
     {

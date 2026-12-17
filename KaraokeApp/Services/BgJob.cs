@@ -28,6 +28,25 @@ public static class BgJob
     static double pendF;
     static string pendTitle, pendSub;
     static Action cancelCb;
+    static System.Threading.Timer beat;
+    static long lastShown;
+
+    /// <summary>Система считает задачу зависшей, если прогресс долго не двигается (например, пока идёт один долгий шаг). Раз в несколько секунд чуть сдвигаем счётчик, пока работа реально идёт.</summary>
+    static void Heartbeat()
+    {
+        try
+        {
+            BGContinuedProcessingTask t; double f;
+            lock (Gate) { t = cur; f = pendF; }
+            if (t == null) return;
+            long real = (long)(Math.Clamp(f, 0, 1) * 1000);
+            long v = Math.Max(real, lastShown);
+            if (v == lastShown && v < 995) v++;
+            lastShown = v;
+            t.Progress.CompletedUnitCount = v;
+        }
+        catch { }
+    }
 
     /// <summary>Вызывается один раз до конца запуска приложения: регистрирует обработчики задач.</summary>
     public static void Register()
@@ -87,8 +106,10 @@ public static class BgJob
             double f; string title, sub;
             lock (Gate) { t = cur; f = pendF; title = pendTitle; sub = pendSub; }
             if (t == null) return;
-            t.Progress.CompletedUnitCount = (long)(Math.Clamp(f, 0, 1) * 1000);
+            t.Progress.CompletedUnitCount = Math.Max((long)(Math.Clamp(f, 0, 1) * 1000), lastShown);
             if (title != null) t.UpdateTitle(title, sub ?? "");
+            if (t.Progress.CompletedUnitCount > lastShown) lastShown = t.Progress.CompletedUnitCount;
+            beat ??= new System.Threading.Timer(_ => Heartbeat(), null, 4000, 4000);
         }
         catch { }
     }
@@ -144,6 +165,7 @@ public static class BgJob
             if (bgId != UIApplication.BackgroundTaskInvalid) { UIApplication.SharedApplication.EndBackgroundTask(bgId); bgId = UIApplication.BackgroundTaskInvalid; }
             BGContinuedProcessingTask t;
             lock (Gate) { t = cur; cur = null; cancelCb = null; }
+            try { beat?.Dispose(); beat = null; lastShown = 0; } catch { }
             if (t != null) t.SetTaskCompleted(ok);
             else BGTaskScheduler.Shared.Cancel(Prefix + key);
         }

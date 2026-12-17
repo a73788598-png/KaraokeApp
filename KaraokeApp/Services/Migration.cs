@@ -39,7 +39,23 @@ public static class Migration
     /// </summary>
     public static void StartAuto()
     {
-        Start(Prefs.Quality == "high", true);
+        Start(Prefs.Quality == "high" && HeavyOk(), true);
+    }
+
+    /// <summary>Тяжёлое тихое улучшение звука — только пока телефон на зарядке и не горячий (иначе греется при обычном просмотре).</summary>
+    public static bool HeavyOk()
+    {
+        try
+        {
+            var st = Microsoft.Maui.Devices.Battery.Default.State;
+            if (st != Microsoft.Maui.Devices.BatteryState.Charging && st != Microsoft.Maui.Devices.BatteryState.Full) return false;
+#if IOS
+            if (Foundation.NSProcessInfo.ProcessInfo.ThermalState != Foundation.NSProcessInfoThermalState.Nominal) return false;
+            if (Foundation.NSProcessInfo.ProcessInfo.LowPowerModeEnabled) return false;
+#endif
+            return true;
+        }
+        catch { return false; }
     }
 
     /// <summary>Пока человек обрабатывает новый трек — фоновые задачи уступают процессор.</summary>
@@ -97,6 +113,7 @@ public static class Migration
             {
                 k++;
                 while (paused) await Task.Delay(2000);
+                if (quiet && includeSplit && !HeavyOk()) { Status = "Улучшение звука подождёт зарядку и остывание"; return; }
                 if (Playback.Track?.Id == t.Id) { skipped = true; Status = $"«{t.Title}» сейчас открыт в плеере — обновлю, когда закроете"; continue; }
                 Status = $"Обновляю {k} из {todo.Count}: {t.Title}";
                 if (includeSplit && !quiet) BgJob.Update((k - 1) / (double)todo.Count, "Улучшаем звук", $"{k} из {todo.Count}: {t.Title}");

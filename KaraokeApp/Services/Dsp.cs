@@ -542,8 +542,39 @@ public static class MdxSeparator
     /// <summary>Фоновая работа (пересборка старых треков): занимаем только половину ядер, чтобы не тормозил интерфейс.</summary>
     [ThreadStatic] public static bool Background;
     /// <summary>Не грузим все ядра на 100 %: на iPhone это сильно греет (падает яркость и частота). Берём ~60 % ядер, в фоне — треть.</summary>
-    static int Cores => Background ? Math.Max(1, Environment.ProcessorCount / 3)
-        : Math.Max(1, (int)Math.Round(Environment.ProcessorCount * 0.6));
-    /// <summary>Короткая пауза после каждого куска — телефон успевает остыть, результат тот же.</summary>
-    static int CoolMs => Background ? 120 : 60;
+    static int Cores
+    {
+        get
+        {
+            int n = Background ? Math.Max(1, Environment.ProcessorCount / 3)
+                : Math.Max(1, (int)Math.Round(Environment.ProcessorCount * 0.6));
+            return ThermalLevel() >= 2 ? Math.Max(1, n / 2) : n;
+        }
+    }
+    /// <summary>0 — холодно, 1 — тепло, 2 — горячо, 3 — очень горячо (iOS: ProcessInfo.ThermalState). Когда горячо — работаем медленнее.</summary>
+    static int ThermalLevel()
+    {
+#if IOS
+        try
+        {
+            return Foundation.NSProcessInfo.ProcessInfo.ThermalState switch
+            {
+                Foundation.NSProcessInfoThermalState.Fair => 1,
+                Foundation.NSProcessInfoThermalState.Serious => 2,
+                Foundation.NSProcessInfoThermalState.Critical => 3,
+                _ => 0
+            };
+        }
+        catch { }
+#endif
+        return 0;
+    }
+    static int CoolMs
+    {
+        get
+        {
+            int b = Background ? 120 : 60;
+            return ThermalLevel() switch { 1 => b * 2, 2 => b * 6, 3 => b * 15, _ => b };
+        }
+    }
 }

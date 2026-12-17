@@ -30,7 +30,9 @@ static class IosTabs
         catch { return null; }
     }
 
-    /// <summary>Тонированная (тёмная) или стандартная светлая панель — выбор в настройках.</summary>
+    const nint DimTag = 7731;
+
+    /// <summary>Тонированная (тёмная) или стандартная панель — выбор в настройках. Тёмная: тёмная схема + затемняющий слой под значками.</summary>
     public static void ApplyBarStyle()
     {
         try
@@ -38,7 +40,38 @@ static class IosTabs
             var tc = FindTabController();
             if (tc == null) return;
             bool tint = Microsoft.Maui.Storage.Preferences.Get("tint_bar", false);
-            tc.TabBar.OverrideUserInterfaceStyle = tint ? UIUserInterfaceStyle.Dark : UIUserInterfaceStyle.Unspecified;
+            var style = tint ? UIUserInterfaceStyle.Dark : UIUserInterfaceStyle.Unspecified;
+            tc.TabBar.OverrideUserInterfaceStyle = style;
+            void Walk(UIView v, int d)
+            {
+                if (d > 3) return;
+                foreach (var c in v.Subviews) { try { c.OverrideUserInterfaceStyle = style; } catch { } Walk(c, d + 1); }
+            }
+            Walk(tc.TabBar, 0);
+
+            // самая большая «подложка»-капсула внутри панели
+            UIView platter = null; double best = 0;
+            foreach (var c in tc.TabBar.Subviews)
+            {
+                double area = c.Bounds.Width * c.Bounds.Height;
+                if (area > best && c.Tag != DimTag) { best = area; platter = c; }
+            }
+            platter ??= tc.TabBar;
+            // убрать прежние слои
+            foreach (var v in new[] { platter, tc.TabBar })
+                foreach (var c in v.Subviews.ToArray()) if (c.Tag == DimTag) c.RemoveFromSuperview();
+            if (tint)
+            {
+                var dim = new UIView(platter.Bounds)
+                {
+                    Tag = DimTag,
+                    UserInteractionEnabled = false,
+                    BackgroundColor = UIColor.FromWhiteAlpha(0f, 0.42f),
+                    AutoresizingMask = UIViewAutoresizing.FlexibleWidth | UIViewAutoresizing.FlexibleHeight,
+                };
+                dim.Layer.CornerRadius = (nfloat)(platter.Bounds.Height / 2);
+                platter.InsertSubview(dim, 0);
+            }
         }
         catch { }
     }
@@ -103,8 +136,21 @@ static class IosTabs
     // ---------- долгое нажатие на вкладки: родное системное контекстное меню (как в Telegram) ----------
     sealed class TabMenuDel : UIContextMenuInteractionDelegate
     {
-        readonly int index;
-        public TabMenuDel(int i) { index = i; }
+        readonly UITabBarController tc;
+        int index;
+        CGRect hit;
+        public TabMenuDel(UITabBarController tc) { this.tc = tc; }
+
+        public override UITargetedPreview GetPreviewForHighlightingMenu(UIContextMenuInteraction interaction, UIContextMenuConfiguration configuration)
+        {
+            try
+            {
+                var prm = new UIPreviewParameters { VisiblePath = UIBezierPath.FromRoundedRect(hit, hit.Height / 2) };
+                prm.BackgroundColor = UIColor.Clear;
+                return new UITargetedPreview(tc.TabBar, prm);
+            }
+            catch { return null; }
+        }
 
         static UIAction Act(string title, string sf, Action run) =>
             UIAction.Create(title, UIImage.GetSystemImage(sf), null, _ => MainThread.BeginInvokeOnMainThread(() => { try { run(); } catch { } }));
@@ -113,6 +159,10 @@ static class IosTabs
 
         public override UIContextMenuConfiguration GetConfigurationForMenu(UIContextMenuInteraction interaction, CoreGraphics.CGPoint location)
         {
+            index = TabIndexAt(tc.TabBar, location);
+            int cnt = Math.Max(1, tc.TabBar.Items?.Length ?? 4);
+            double tw = tc.TabBar.Bounds.Width / cnt;
+            hit = new CGRect(Math.Max(0, index * tw + 4), 4, tw - 8, tc.TabBar.Bounds.Height - 8);
             return UIContextMenuConfiguration.Create(null, null, _ =>
             {
                 var items = new List<UIMenuElement>();
@@ -146,32 +196,16 @@ static class IosTabs
         }
     }
 
-    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<UIView, object> menuDone = new();
+    static bool menuDone;
 
-    /// <summary>Вешает меню на каждую кнопку вкладки (кнопки панели пересоздаются, поэтому проверяем при каждом Apply).</summary>
+    /// <summary>Одно родное контекстное меню на всю панель; нужная вкладка определяется по месту касания.</summary>
     static void AttachMenus(UITabBarController tc)
     {
         try
         {
-            var btns = new List<UIView>();
-            void Walk(UIView v, int d)
-            {
-                if (d > 4) return;
-                foreach (var c in v.Subviews)
-                {
-                    var n = c.GetType().Name;
-                    if (c is UIControl && (n.Contains("TabBarButton") || n.Contains("TabButton"))) btns.Add(c);
-                    else Walk(c, d + 1);
-                }
-            }
-            Walk(tc.TabBar, 0);
-            btns.Sort((a, b) => tc.TabBar.ConvertRectFromView(a.Bounds, a).X.CompareTo(tc.TabBar.ConvertRectFromView(b.Bounds, b).X));
-            for (int i = 0; i < btns.Count && i < 4; i++)
-            {
-                if (menuDone.TryGetValue(btns[i], out _)) continue;
-                menuDone.Add(btns[i], new object());
-                btns[i].AddInteraction(new UIContextMenuInteraction(new TabMenuDel(i)));
-            }
+            if (menuDone) return;
+            menuDone = true;
+            tc.TabBar.AddInteraction(new UIContextMenuInteraction(new TabMenuDel(tc)));
         }
         catch { }
     }

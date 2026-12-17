@@ -9,7 +9,7 @@ namespace KaraokeApp.Controls;
 /// Экраны внутри шторки: устройства → устройство (качество воспроизведения) → качество медиафайлов.
 /// Все числа — настоящие: формат воспроизведения 44,1 кГц, 16 бит, стерео (кбит/с и ГБ/ч считаются из него).
 /// </summary>
-public sealed class DeviceSheet : ContentPage
+public sealed class DeviceSheet : ContentView
 {
     // Формат, в котором плеер реально играет дорожки (см. StemPlayer: 44100 Гц, short, стерео)
     const int Rate = 44100, Bits = 16, Ch = 2;
@@ -29,24 +29,48 @@ public sealed class DeviceSheet : ContentPage
     double startTy;
     bool shown;
 
+#if IOS
+    UIKit.UIViewController hostVc;
+#endif
+
+    /// <summary>Android: обычная модальная страница-обёртка (там она прозрачная). iOS — свой прозрачный системный контроллер, см. ShowAsync.</summary>
+    sealed class Host : ContentPage
+    {
+        readonly DeviceSheet sh;
+        public Host(DeviceSheet s) { sh = s; BackgroundColor = Colors.Transparent; Content = s; }
+        protected override bool OnBackButtonPressed() => sh.HandleBack();
+    }
+
     public static async Task ShowAsync()
     {
         try
         {
-            var page = new DeviceSheet();
-            await Shell.Current.Navigation.PushModalAsync(page, false);
+            var sh = new DeviceSheet();
+#if IOS
+            var win = Application.Current?.Windows.FirstOrDefault();
+            var ctx = win?.Handler?.MauiContext;
+            var top = UIKit.UIApplication.SharedApplication.ConnectedScenes.OfType<UIKit.UIWindowScene>()
+                .SelectMany(w => w.Windows).FirstOrDefault(w => w.IsKeyWindow)?.RootViewController;
+            while (top?.PresentedViewController != null) top = top.PresentedViewController;
+            if (ctx == null || top == null) return;
+            var native = Microsoft.Maui.Platform.ElementExtensions.ToPlatform(sh, ctx);
+            var vc = new UIKit.UIViewController { ModalPresentationStyle = UIKit.UIModalPresentationStyle.OverFullScreen };
+            vc.View.BackgroundColor = UIKit.UIColor.Clear;
+            native.Frame = vc.View.Bounds;
+            native.AutoresizingMask = UIKit.UIViewAutoresizing.FlexibleWidth | UIKit.UIViewAutoresizing.FlexibleHeight;
+            vc.View.AddSubview(native);
+            sh.hostVc = vc;
+            top.PresentViewController(vc, false, null);
+            await Task.CompletedTask;
+#else
+            await Shell.Current.Navigation.PushModalAsync(new Host(sh), false);
+#endif
         }
         catch { }
     }
 
     DeviceSheet()
     {
-        BackgroundColor = Colors.Transparent;
-#if IOS
-        Microsoft.Maui.Controls.PlatformConfiguration.iOSSpecific.Page.SetModalPresentationStyle(
-            On<Microsoft.Maui.Controls.PlatformConfiguration.iOS>(),
-            Microsoft.Maui.Controls.PlatformConfiguration.iOSSpecific.UIModalPresentationStyle.OverFullScreen);
-#endif
         var dimTap = new TapGestureRecognizer();
         dimTap.Tapped += async (_, _) => await CloseAsync();
         root.GestureRecognizers.Add(dimTap);
@@ -147,12 +171,16 @@ public sealed class DeviceSheet : ContentPage
         {
             _ = root.FadeTo(0, 200);
             await sheet.TranslateTo(0, closed, 240, Easing.CubicIn);
+#if IOS
+            hostVc?.DismissViewController(false, null); hostVc = null;
+#else
             await Shell.Current.Navigation.PopModalAsync(false);
+#endif
         }
         catch { }
     }
 
-    protected override bool OnBackButtonPressed()
+    public bool HandleBack()
     {
         if (screen > 0) { Go(screen == 2 && prevScreen == 0 ? 0 : screen - 1); return true; }
         _ = CloseAsync();
