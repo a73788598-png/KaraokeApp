@@ -57,6 +57,7 @@ public static class VoiceInput
         session.SetCategory(AVFoundation.AVAudioSession.CategoryPlayAndRecord, AVFoundation.AVAudioSessionCategoryOptions.DefaultToSpeaker | AVFoundation.AVAudioSessionCategoryOptions.AllowBluetooth, out _);
         try { session.SetMode(AVFoundation.AVAudioSession.ModeVoiceChat, out _); } catch { }   // эхоподавление: свой голос Карателя не слышится как речь
         session.SetActive(true, out _);
+        try { session.OverrideOutputAudioPort(AVFoundation.AVAudioSessionPortOverride.Speaker, out _); } catch { }   // как кнопка «Динамик» в звонке: всегда громко, не в разговорный динамик
 
         var engine = new AVFoundation.AVAudioEngine();
         var req = new Speech.SFSpeechAudioBufferRecognitionRequest { ShouldReportPartialResults = true };

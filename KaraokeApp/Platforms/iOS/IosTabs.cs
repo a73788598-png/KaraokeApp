@@ -271,12 +271,18 @@ static class IosTabs
     }
 
     /// <summary>Своё меню по долгому нажатию на панель; вкладка определяется по месту касания.</summary>
+    static UITabBar menuBar; static UILongPressGestureRecognizer menuLp;
+
     static void AttachMenus(UITabBarController tc)
     {
         try
         {
-            if (menuDone) return;
+            // привязываем жест к КОНКРЕТНОЙ панели; если панель пересоздалась (смена стиля/страницы) — привязываем заново
+            if (menuDone && menuBar == tc.TabBar && menuLp != null && (tc.TabBar.GestureRecognizers?.Contains(menuLp) ?? false)) return;
+            if (menuLp != null) { try { menuBar?.RemoveGestureRecognizer(menuLp); } catch { } }
             menuDone = true;
+            menuBar = tc.TabBar;
+            Dbg.Log("меню", "жест долгого нажатия привязан к панели");
             var lp = new UILongPressGestureRecognizer(r =>
             {
                 try
@@ -287,14 +293,16 @@ static class IosTabs
                     {
                         activeMenu?.Cancel();
                         int idx = TabIndexAt(tc.TabBar, r.LocationInView(tc.TabBar));
+                        Dbg.Log("меню", "долгое нажатие, вкладка " + idx);
                         activeMenu = TabMenu.Show(win, TabMenuDel.ButtonAt(tc.TabBar, idx), MenuItems(idx));
                     }
                     else if (r.State == UIGestureRecognizerState.Changed) activeMenu?.Move(win, r.LocationInView(win));
                     else if (r.State == UIGestureRecognizerState.Ended) { activeMenu?.Move(win, r.LocationInView(win)); activeMenu?.Release(); }
                     else if (r.State == UIGestureRecognizerState.Cancelled || r.State == UIGestureRecognizerState.Failed) activeMenu?.Cancel();
                 }
-                catch { }
+                catch (Exception ex) { Dbg.Log("меню", "ошибка меню: " + ex.Message); }
             }) { MinimumPressDuration = 0.35, AllowableMovement = 10000, CancelsTouchesInView = true };
+            menuLp = lp;
             tc.TabBar.AddGestureRecognizer(lp);
         }
         catch { }

@@ -10,6 +10,21 @@ namespace KaraokeApp;
 /// Плавающий круглый значок «Каратель»: лежит поверх нижней панели на главных вкладках, перетаскивается пальцем, тап открывает чат.
 /// Касания обрабатывает сама подложка (нативные жесты), сам значок — только картинка.
 /// </summary>
+/// <summary>Невидимый «наблюдатель» за касаниями: никогда не срабатывает как жест, поэтому ничему не мешает, но сообщает, куда нажал палец (глазки Карателя смотрят туда).</summary>
+sealed class TouchSpy : UIGestureRecognizer
+{
+    public Action<CGPoint> OnPoint;
+    public TouchSpy() { CancelsTouchesInView = false; DelaysTouchesBegan = false; DelaysTouchesEnded = false; }
+    void Report(Foundation.NSSet touches)
+    {
+        try { var t = touches.AnyObject as UITouch; if (t != null && View != null) OnPoint?.Invoke(t.LocationInView(View)); } catch { }
+    }
+    public override void TouchesBegan(Foundation.NSSet touches, UIEvent evt) { Report(touches); }
+    public override void TouchesMoved(Foundation.NSSet touches, UIEvent evt) { Report(touches); }
+    public override void TouchesEnded(Foundation.NSSet touches, UIEvent evt) { Report(touches); State = UIGestureRecognizerState.Failed; }
+    public override void TouchesCancelled(Foundation.NSSet touches, UIEvent evt) { State = UIGestureRecognizerState.Failed; }
+}
+
 static class GlobalKaratel
 {
     static UIView wrap;
@@ -121,6 +136,11 @@ static class GlobalKaratel
             wrap.AddGestureRecognizer(tap);
             wrap.AddGestureRecognizer(pan);
             host.AddSubview(wrap);
+            // глазки смотрят туда, куда нажимает/ведёт палец по любому месту экрана (нижняя панель, списки…)
+            host.AddGestureRecognizer(new TouchSpy { OnPoint = pt =>
+            {
+                try { if (wrap != null && !wrap.Hidden) LookAt(wrap.Superview == host ? pt : host.ConvertPointToView(pt, wrap.Superview)); } catch { }
+            } });
             StartIdle();
             if (Shell.Current != null)
             {

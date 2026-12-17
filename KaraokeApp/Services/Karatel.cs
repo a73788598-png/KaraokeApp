@@ -185,6 +185,48 @@ public static class Karatel
         return null;
     }
 
+    /// <summary>Каратель только что включил трек (голосовой режим после этого закрывается, чтобы не ставить музыку на паузу).</summary>
+    public static bool TrackStarted;
+
+    static string Norm(string x)
+    {
+        x = (x ?? "").ToLowerInvariant().Replace('ё', 'е');
+        x = System.Text.RegularExpressions.Regex.Replace(x, @"[^\p{L}\p{N}\s]", " ");
+        return System.Text.RegularExpressions.Regex.Replace(x, @"\s+", " ").Trim();
+    }
+
+    /// <summary>«включи/поставь/запусти (трек/песню) X» → ищем X среди скачанных треков (по названию и исполнителю).</summary>
+    public static (string Reply, Act Act)? MatchPlayTrack(string text)
+    {
+        try
+        {
+            var t = Norm(text);
+            var m = System.Text.RegularExpressions.Regex.Match(t, @"^(?:кара |каратель )?(?:пожалуйста )?(?:включи|включай|поставь|запусти|играй|врубай|врубь|давай)(?: мне)?(?: пожалуйста)?(?: трек| песню| песня| композицию| музыку)?(?: под названием| называется)? (.{2,})$");
+            if (!m.Success) return null;
+            var want = m.Groups[1].Value.Trim();
+            if (want.Length < 2 || want is "музыку" or "дальше" or "следующий" or "предыдущий" or "трек") return null;
+            TrackItem best = null; int bestScore = 0;
+            foreach (var it in Library.Items.ToList())
+            {
+                string title = Norm(it.Title), full = Norm(it.Title + " " + it.Artist);
+                int score = 0;
+                if (title == want) score = 100;
+                else if (full.Contains(want) || title.Contains(want)) score = 80;
+                else if (want.Contains(title) && title.Length >= 3) score = 70;
+                else
+                {
+                    var ws = want.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+                    int hit = ws.Count(w => w.Length >= 3 && full.Contains(w.Length > 5 ? w[..5] : w));
+                    if (ws.Length > 0 && hit == ws.Count(w => w.Length >= 3) && hit > 0) score = 40 + hit;
+                }
+                if (score > bestScore) { bestScore = score; best = it; }
+            }
+            if (best == null || bestScore < 40) return null;   // не нашли среди скачанных — пусть ищет сервер (поиск)
+            return ($"Включаю «{best.Title}»" + (string.IsNullOrWhiteSpace(best.Artist) ? "" : " — " + best.Artist), new Act("play_track", "", best.Id));
+        }
+        catch { return null; }
+    }
+
     public static async Task<Answer> AskAsync(string text)
     {
         text = (text ?? "").Trim();
@@ -201,6 +243,15 @@ public static class Karatel
             Persist("model", loc.Value.Reply);
             Dbg.Log("каратель", "простая команда без сервера: " + loc.Value.Reply);
             return new Answer(loc.Value.Reply, loc.Value.Act == null ? new() : new List<Act> { loc.Value.Act }, true);
+        }
+        // «включи трек Кубик льда» — если такой трек уже скачан, находим и включаем сами (руками тянуться не нужно)
+        var pt = MatchPlayTrack(text);
+        if (pt != null)
+        {
+            History.Add(new Msg("model", pt.Value.Reply));
+            Persist("model", pt.Value.Reply);
+            Dbg.Log("каратель", "включаю скачанный трек без сервера: " + pt.Value.Reply);
+            return new Answer(pt.Value.Reply, new List<Act> { pt.Value.Act }, true);
         }
         // лёгкое общение («привет», «как дела», «спасибо», «пока»…) — отвечаем сами, мгновенно и с интернетом, и без
         var chat = KaratelChat.Match(text);
@@ -280,6 +331,12 @@ public static class Karatel
                     case "search":
                         if (!string.IsNullOrWhiteSpace(a.Query)) Pages.SearchPage.RunQuery(a.Query);
                         break;
+                    case "play_track":
+                    {
+                        var tr = Library.Items.FirstOrDefault(x => x.Id == a.Name);
+                        if (tr != null) { await Playback.StartQuietAsync(tr, null); TrackStarted = true; }
+                        break;
+                    }
                     case "play_pause": if (Playback.Track != null) Playback.Toggle(); break;
                     case "next": if (Playback.Track != null) Playback.Next(false); break;
                     case "prev": if (Playback.Track != null) Playback.Previous(); break;

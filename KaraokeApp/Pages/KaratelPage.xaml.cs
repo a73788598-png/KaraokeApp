@@ -74,7 +74,7 @@ public partial class KaratelPage : ContentPage
 
     // ---------- своя шторка: одинаково плавная на обеих платформах, заполняет низ экрана, тянется на полный и обратно ----------
     static readonly Easing Smooth = new(t => 1 - Math.Pow(1 - t, 4));
-    Grid sRoot; Border sSheet;
+    Grid sRoot; Border sSheet; View sInner;
     double sH, sFull, sMid, sClosed, sStart, sLastY, sVel; long sTick; bool sShown;
 
     void BuildSheet()
@@ -82,6 +82,7 @@ public partial class KaratelPage : ContentPage
         try
         {
             var inner = Content;
+            sInner = inner;
             Content = null;   // освободить содержимое от страницы, прежде чем класть в обёртку
             BackgroundColor = Colors.Transparent;
             SafeAreaEdges = SafeAreaEdges.None;
@@ -116,6 +117,24 @@ public partial class KaratelPage : ContentPage
         catch { }
     }
 
+    // шторка сдвигается вниз целиком — поэтому низ содержимого (поле ввода) «уезжает» за экран; компенсируем нижним отступом, чтобы поле ввода было видно и на средней высоте
+    void SetY(double y)
+    {
+        if (sSheet == null) return;
+        sSheet.TranslationY = y;
+        if (sInner != null) sInner.Margin = new Thickness(0, 0, 0, Math.Clamp(y, 0, Math.Max(0, sH * 0.93 - 260)));
+    }
+
+    Task AnimateY(double target, uint ms, Easing ease)
+    {
+        var tcs = new TaskCompletionSource<bool>();
+        if (sSheet == null) { tcs.TrySetResult(true); return tcs.Task; }
+        sSheet.AbortAnimation("KaraSheetY");
+        double from = sSheet.TranslationY;
+        new Animation(v => SetY(v), from, target, ease).Commit(sSheet, "KaraSheetY", 16, ms, ease, (_, _) => tcs.TrySetResult(true));
+        return tcs.Task;
+    }
+
     void LayoutSheet()
     {
         if (sRoot == null || sRoot.Height <= 0) return;
@@ -130,13 +149,13 @@ public partial class KaratelPage : ContentPage
         if (!sShown)
         {
             sShown = true;
-            sSheet.TranslationY = sClosed;
+            SetY(sClosed);
             sRoot.Opacity = 0;
             Dispatcher.Dispatch(async () =>
             {
                 await Task.Delay(30);
                 _ = sRoot.FadeTo(1, 300, Smooth);
-                await sSheet.TranslateTo(0, sMid, 520, Smooth);
+                await AnimateY(sMid, 520, Smooth);
             });
         }
     }
@@ -148,7 +167,7 @@ public partial class KaratelPage : ContentPage
         {
             case GestureStatus.Started:
                 sStart = sSheet.TranslationY; sVel = 0; sLastY = e.TotalY; sTick = Environment.TickCount64;
-                sSheet.AbortAnimation("TranslateTo");
+                sSheet.AbortAnimation("KaraSheetY");
                 break;
             case GestureStatus.Running:
             {
@@ -158,7 +177,7 @@ public partial class KaratelPage : ContentPage
                 sVel = 0.6 * sVel + 0.4 * ((e.TotalY - sLastY) / dt); sTick = now; sLastY = e.TotalY;
                 double y = sStart + e.TotalY;
                 if (y < sFull) y = sFull + (y - sFull) * 0.25;
-                sSheet.TranslationY = Math.Min(y, sClosed);
+                SetY(Math.Min(y, sClosed));
                 sRoot.Opacity = Math.Clamp(1 - Math.Max(0, sSheet.TranslationY - sMid) / Math.Max(1, sClosed - sMid) * 0.8, 0.2, 1);
                 break;
             }
@@ -180,7 +199,7 @@ public partial class KaratelPage : ContentPage
                 Haptic.Tap();
                 _ = sRoot.FadeTo(1, 200, Smooth);
                 uint ms = (uint)Math.Clamp(Math.Abs(ty - target) * 1.4 + 260, 300, 560);
-                await sSheet.TranslateTo(0, target, ms, Smooth);
+                await AnimateY(target, ms, Smooth);
                 break;
             }
         }
@@ -190,7 +209,7 @@ public partial class KaratelPage : ContentPage
     {
         if (sSheet == null || !sShown) return;
         _ = sRoot.FadeTo(0, 340, Easing.CubicIn);
-        await sSheet.TranslateTo(0, sClosed, 380, new Easing(t => t * t * (3 - 2 * t)));
+        await AnimateY(sClosed, 380, new Easing(t => t * t * (3 - 2 * t)));
     }
 
     public KaratelPage()
@@ -472,6 +491,13 @@ public partial class KaratelPage : ContentPage
                 string q = said; said = null;
                 var ans = await SendAsync(q, false);
                 if (ans == null || Closing || !voiceActive) break;
+                if (Karatel.TrackStarted)
+                {
+                    // включили трек голосом: коротко говорим и выходим из голосового режима, чтобы музыка не вставала на паузу
+                    Karatel.TrackStarted = false;
+                    if (KaratelVoice.Mode != "off") await KaratelVoice.SpeakAsync(ans.Reply);
+                    break;
+                }
                 if (KaratelVoice.Mode == "off") continue;
 
                 // отвечает вслух; параллельно слушаем: настоящие слова (не шум) — прерывают ответ

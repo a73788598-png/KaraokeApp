@@ -211,6 +211,13 @@ public static class KaratelVoice
             var p = AVFoundation.AVAudioPlayer.FromData(Foundation.NSData.FromArray(wav), out var err);
             if (p == null) { Dbg.Log("голос", "AVAudioPlayer: " + err?.LocalizedDescription); return false; }
             player = p;
+            p.Volume = 1f;
+            try
+            {
+                var ses = AVFoundation.AVAudioSession.SharedInstance();
+                ses.OverrideOutputAudioPort(AVFoundation.AVAudioSessionPortOverride.Speaker, out _);   // громкий динамик по умолчанию
+            }
+            catch { }
             p.MeteringEnabled = true;
             p.PrepareToPlay(); p.Play();
             while (p.Playing && !ct.IsCancellationRequested)
