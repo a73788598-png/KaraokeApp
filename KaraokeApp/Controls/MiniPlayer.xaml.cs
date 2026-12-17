@@ -81,7 +81,8 @@ public partial class MiniPlayer : ContentView
     {
         if (Playback.Track == null) return;
         AppState.Current = Playback.Track;
-        await Shell.Current.GoToAsync("player");
+        try { await Shell.Current.GoToAsync("player"); }
+        catch (Exception ex) { KaraokeApp.Services.Dbg.Log("nav", "мини-плеер → плеер: " + ex.Message); }
     }
 
     void OnToggle(object sender, EventArgs e) => Playback.Toggle();

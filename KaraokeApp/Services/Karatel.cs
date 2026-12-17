@@ -10,6 +10,12 @@ namespace KaraokeApp.Services;
 /// </summary>
 public static class Karatel
 {
+    static async Task SafeGo(string route)
+    {
+        try { await Shell.Current.GoToAsync(route); }
+        catch (Exception ex) { Dbg.Log("nav", "переход «" + route + "» не удался: " + ex.Message); }
+    }
+
     public sealed record Msg(string Role, string Text) { public List<ChartEntry> Cards { get; set; } }
     public sealed record Act(string Type, string Query, string Name);
     public sealed record Answer(string Reply, List<Act> Actions, bool Local = false);
@@ -341,19 +347,19 @@ public static class Karatel
                     case "next": if (Playback.Track != null) Playback.Next(false); break;
                     case "prev": if (Playback.Track != null) Playback.Previous(); break;
                     case "shuffle": Playback.ToggleShuffle(); break;
-                    case "open_player": if (Playback.Track != null) await Shell.Current.GoToAsync("player"); break;
-                    case "open_home": await Shell.Current.GoToAsync("//home"); break;
-                    case "open_charts": await Shell.Current.GoToAsync("//charts"); break;
-                    case "open_library": await Shell.Current.GoToAsync("//library"); break;
-                    case "open_recs": await Shell.Current.GoToAsync("recs"); break;
-                    case "open_settings": await Shell.Current.GoToAsync("settings"); break;
-                    case "open_backup": await Shell.Current.GoToAsync("backup"); break;
-                    case "open_account": await Shell.Current.GoToAsync("account"); break;
+                    case "open_player": if (Playback.Track != null) await SafeGo("player"); break;
+                    case "open_home": await SafeGo("//home"); break;
+                    case "open_charts": await SafeGo("//charts"); break;
+                    case "open_library": await SafeGo("//library"); break;
+                    case "open_recs": await SafeGo("recs"); break;
+                    case "open_settings": await SafeGo("settings"); break;
+                    case "open_backup": await SafeGo("backup"); break;
+                    case "open_account": await SafeGo("account"); break;
                     case "check_update":
                         if (DeviceInfo.Platform == DevicePlatform.Android)
                         {
                             var rel = await Updater.CheckAsync();
-                            if (rel != null) { Updater.Pending = rel; await Shell.Current.GoToAsync("update"); }
+                            if (rel != null) { Updater.Pending = rel; await SafeGo("update"); }
                             else await Shell.Current.DisplayAlert("Обновления", "У тебя последняя версия " + Updater.CurrentVersion + " 👍", "Ок");
                         }
                         else
