@@ -27,6 +27,9 @@
                 </Border>
             </Border>
 
+            <Button Text="Каратель — спросить помощника" Clicked="OnKaratel"
+                    HeightRequest="60" FontSize="15" CornerRadius="16" Padding="10,0" />
+
             <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
                 <Button Text="Воспроизведение"
                         ImageSource="icon_playback.png" ContentLayout="Left,6"

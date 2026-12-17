@@ -77,6 +77,7 @@ public partial class SettingsPage : ContentPage
         await DisplayAlert("Готово", "Всё удалено с телефона.", "OK");
     }
 
+    async void OnKaratel(object sender, EventArgs e) { await KaratelPage.ShowAsync(); }
     async void OnAccount(object sender, EventArgs e) { Haptic.Tap(); await Shell.Current.GoToAsync("account"); }
     async void OnBackup(object sender, EventArgs e) { Haptic.Tap(); await Shell.Current.GoToAsync("backup"); }
     async void OnPlayback(object sender, EventArgs e) { Haptic.Tap(); await Shell.Current.GoToAsync("playback-settings"); }
