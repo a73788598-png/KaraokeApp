@@ -68,6 +68,8 @@ public static class MauiProgram
                 {
                     b.BackgroundColor = Colors.Transparent;
                     b.BorderWidth = 0;
+                    b.TextColor = Colors.White;   // раньше текст «Готово» был серым, как у выключенной кнопки
+                    b.IsEnabled = true;
                     NativeGlass.Attach(handler.PlatformView, -1, 0.06f);
                 }
             }

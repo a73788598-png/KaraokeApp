@@ -490,6 +490,7 @@ public partial class BackEditPage : ContentPage
 
     async void OnDone(object s, EventArgs e)
     {
+        KaraokeApp.Services.Dbg.Log("подпевки", "нажато «Готово»" + (dirty ? " (есть правки)" : " (правок нет)"));
         if (dirty) ApplySave();
         await Leave();
     }
