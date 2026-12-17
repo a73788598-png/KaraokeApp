@@ -116,17 +116,18 @@ public sealed class DeviceSheet : ContentView
         screens[0].IsVisible = true;
 
         SizeChanged += (_, _) => Layout();
+        root.SizeChanged += (_, _) => Layout();   // Android: у вида без страницы SizeChanged самого DeviceSheet не приходит — слушаем корневой Grid
     }
 
     // ---------- положения шторки ----------
     void Layout()
     {
-        if (Height <= 0) return;
-        double h = Height;
+        double h = root.Height > 0 ? root.Height : Height;
+        if (h <= 0) return;
         if (Math.Abs(h - H) < 1 && shown) return;
         H = h;
 #if ANDROID
-        { double m = root.Width >= 600 ? 20 : 0; sheet.Margin = new Thickness(m, 0, m, -70); }
+        { double m = root.Width >= 600 ? 20 : 0; Dbg.Log("шторка", $"устройство: раскладка H={h:0} W={root.Width:0}"); sheet.Margin = new Thickness(m, 0, m, -70); }
 #endif
         double sheetH = H * 0.93;
         sheet.HeightRequest = sheetH + 70;
@@ -285,6 +286,17 @@ public sealed class DeviceSheet : ContentView
         return gr;
     }
 
+    /// <summary>Заголовок экрана остаётся ВНЕ прокрутки: за него (как и за ручку) шторку можно тянуть вниз/вверх; прокручивается только список.</summary>
+    static View Wrap(VerticalStackLayout st)
+    {
+        var hdr = (View)st[0];
+        st.RemoveAt(0);
+        var g = new Grid { RowDefinitions = { new RowDefinition(GridLength.Auto), new RowDefinition(GridLength.Star) } };
+        g.Add(hdr, 0, 0);
+        g.Add(new ScrollView { Content = st, VerticalScrollBarVisibility = ScrollBarVisibility.Never }, 0, 1);
+        return g;
+    }
+
     string Mode => Playback.ModeName;
 
     // ---------- экран 1: устройства ----------
@@ -347,7 +359,7 @@ public sealed class DeviceSheet : ContentView
         btns.Add(ql, 1);
         st.Add(btns);
 
-        return new ScrollView { Content = st, VerticalScrollBarVisibility = ScrollBarVisibility.Never };
+        return Wrap(st);
     }
 
     void Rebuild()
@@ -389,7 +401,7 @@ public sealed class DeviceSheet : ContentView
         var tp = new TapGestureRecognizer(); tp.Tapped += (_, _) => Go(2);
         c.GestureRecognizers.Add(tp);
         st.Add(c);
-        return new ScrollView { Content = st, VerticalScrollBarVisibility = ScrollBarVisibility.Never };
+        return Wrap(st);
     }
 
     // ---------- экран 3: качество медиафайлов ----------
@@ -420,6 +432,6 @@ public sealed class DeviceSheet : ContentView
             c.GestureRecognizers.Add(tp);
             st.Add(c);
         }
-        return new ScrollView { Content = st, VerticalScrollBarVisibility = ScrollBarVisibility.Never };
+        return Wrap(st);
     }
 }

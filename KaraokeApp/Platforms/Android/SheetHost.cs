@@ -35,15 +35,55 @@ static class SheetHost
             Hide();
             var native = Microsoft.Maui.Platform.ElementExtensions.ToPlatform(element, ctx);
             host = new FrameLayout(act) { Elevation = 2000f * act.Resources.DisplayMetrics.Density };
+            host.SetBackgroundColor(Android.Graphics.Color.Transparent);
+            ClearOpaque(native, 0);
             host.AddView(native, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.MatchParent));
             root.AddView(host, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.MatchParent));
             host.BringToFront();
+            try { host.Post(() => Diag(root)); } catch { }
             back = onBack;
             if (onKeyboard != null) StartKeyboardWatch(act, onKeyboard);
             if (act is AndroidX.Activity.ComponentActivity ca) { cb = new BackCb(); ca.OnBackPressedDispatcher.AddCallback(cb); }
             return true;
         }
         catch (Exception ex) { Dbg.Log("шторка", "Android: не показал: " + ex.Message); return false; }
+    }
+
+    // нативные виды страницы-шторки не должны закрашивать экран: прозрачный фон у верхних уровней
+    static void ClearOpaque(Android.Views.View v, int depth)
+    {
+        try
+        {
+            if (v.Background is Android.Graphics.Drawables.ColorDrawable cd && Android.Graphics.Color.GetAlphaComponent(cd.Color) > 200 && v.Width * v.Height >= 0)
+                v.SetBackgroundColor(Android.Graphics.Color.Transparent);
+            if (depth < 3 && v is ViewGroup g)
+                for (int i = 0; i < g.ChildCount; i++) ClearOpaque(g.GetChildAt(i), depth + 1);
+        }
+        catch { }
+    }
+
+    // диагностика «чёрного фона под шторкой»: что лежит в корне окна и чем закрашены верхние виды шторки
+    static void Diag(ViewGroup root)
+    {
+        try
+        {
+            var sb = new System.Text.StringBuilder();
+            for (int i = 0; i < root.ChildCount; i++)
+            {
+                var c = root.GetChildAt(i);
+                sb.Append($"[{i}] {c.GetType().Name} {c.Width}x{c.Height} vis={c.Visibility} a={c.Alpha:0.0} bg={(c.Background == null ? "нет" : c.Background.GetType().Name)}; ");
+            }
+            Dbg.Log("шторка", "корень окна: " + sb);
+            void Walk(Android.Views.View v, int d)
+            {
+                if (d > 3) return;
+                string bg = v.Background == null ? "нет" : v.Background is Android.Graphics.Drawables.ColorDrawable cd ? "цвет#" + cd.Color.ToArgb().ToString("X8") : v.Background.GetType().Name;
+                Dbg.Log("шторка", new string(' ', d * 2) + $"{v.GetType().Name} {v.Width}x{v.Height} фон={bg} a={v.Alpha:0.0}");
+                if (v is ViewGroup g) for (int i = 0; i < g.ChildCount && i < 4; i++) Walk(g.GetChildAt(i), d + 1);
+            }
+            if (host != null) Walk(host, 0);
+        }
+        catch { }
     }
 
     // Окно НЕ двигается клавиатурой (AdjustNothing) — высоту клавиатуры читаем сами и сдвигаем шторку точно (dp)

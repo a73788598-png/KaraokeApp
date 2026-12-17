@@ -68,7 +68,9 @@ public partial class KaratelPage : ContentPage
             await top.PresentViewControllerAsync(vc, false);
             Dbg.Log("каратель", $"окно чата показано за {swOpen.ElapsedMilliseconds} мс");   // выезд делаем сами — плавный и одинаковый с шторкой устройства
 #else
-            if (!SheetHost.Show(page, () => { _ = page.CloseAsync(); return true; }, kb => page.OnKeyboard(kb))) { open = false; return; }
+            // Android: показываем СОДЕРЖИМОЕ страницы, а не саму страницу — у страницы свой непрозрачный фон (чёрный экран под шторкой)
+            var pageContent = page.Content; page.Content = null;
+            if (pageContent == null || !SheetHost.Show(pageContent, () => { _ = page.CloseAsync(); return true; }, kb => page.OnKeyboard(kb))) { open = false; return; }
             await Task.CompletedTask;
 #endif
         }
