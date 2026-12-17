@@ -562,10 +562,19 @@ public partial class KaratelPage : ContentPage
                 VoicePhase.Text = "Каратель отвечает…"; OrbFace.Mood = "happy"; VoiceText.Text = ans.Reply;
                 bool barged = false;
                 var speak = KaratelVoice.SpeakAsync(ans.Reply);
-                var listen = VoiceInput.ListenAsync(t =>
+                string replyLow = (ans.Reply ?? "").ToLowerInvariant();
+                bool noBarge = false;
+#if ANDROID
+                noBarge = true;   // на Android нет эхоподавления — микрофон слышит самого Карателя
+#endif
+                var listen = noBarge ? Task.FromResult<string>(null) : VoiceInput.ListenAsync(t =>
                 {
                     if (barged || !KaratelVoice.Speaking) return;
                     var words = t.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+                    // свои слова из ответа (эхо) не считаем перебиванием
+                    int echo = 0;
+                    foreach (var w in words) { var lw = w.ToLowerInvariant().Trim(',', '.', '!', '?'); if (lw.Length >= 3 && replyLow.Contains(lw)) echo++; }
+                    if (echo * 2 >= words.Length) return;
                     if (words.Length >= 2 && t.Length >= 6)
                     {
                         barged = true;

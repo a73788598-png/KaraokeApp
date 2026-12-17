@@ -34,7 +34,7 @@ static class GlobalKaratel
             int px = (int)(SizeDp * d);
             wrap = new FrameLayout(act) { Visibility = ViewStates.Gone };
             wrap.AddView(native, new FrameLayout.LayoutParams(px, px));
-            root.AddView(wrap, new FrameLayout.LayoutParams(px, px) { Gravity = GravityFlags.Bottom | GravityFlags.End, BottomMargin = (int)(150 * d), RightMargin = (int)(12 * d) });
+            root.AddView(wrap, new FrameLayout.LayoutParams(px, px) { Gravity = GravityFlags.Bottom | GravityFlags.End, BottomMargin = (int)(240 * d), RightMargin = (int)(12 * d) });
             wrap.Touch += OnTouch;
             if (Shell.Current != null && hookedShell != Shell.Current)
             {
