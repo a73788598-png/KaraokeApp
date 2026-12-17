@@ -97,6 +97,28 @@ public partial class KaratelPage : ContentPage
                 AddBubble(m.Text, m.Role == "user");
                 if (m.Cards != null) foreach (var c in m.Cards) AddCard(c);
             }
+#if ANDROID
+        // Android: окно на ~58 % высоты снизу, сверху прозрачная область (тап — закрыть), как полэкрана на iPhone
+        try
+        {
+            var inner = Content;
+            BackgroundColor = Colors.Transparent;
+            var sheet = new Border
+            {
+                Content = inner, StrokeThickness = 0, Padding = 0, BackgroundColor = Color.FromArgb("#F20E0A1A"),
+                StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = new CornerRadius(26, 26, 0, 0) }
+            };
+            var top = new BoxView { Color = Color.FromArgb("#66000000") };
+            var tap = new TapGestureRecognizer();
+            tap.Tapped += async (_, _) => await CloseAsync();
+            top.GestureRecognizers.Add(tap);
+            var root = new Grid { RowDefinitions = new RowDefinitionCollection(new RowDefinition(new GridLength(0.42, GridUnitType.Star)), new RowDefinition(new GridLength(0.58, GridUnitType.Star))) };
+            root.Add(top, 0, 0);
+            root.Add(sheet, 0, 1);
+            Content = root;
+        }
+        catch { }
+#endif
         Loaded += (_, _) =>
         {
             if (autoVoice) { var pre = preText; autoVoice = false; preText = null; _ = StartVoiceAsync(pre); }

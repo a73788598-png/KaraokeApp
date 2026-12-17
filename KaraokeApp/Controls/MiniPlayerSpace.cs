@@ -15,15 +15,15 @@ public sealed class MiniPlayerSpace : ContentView
 
     public MiniPlayerSpace()
     {
-#if IOS
+#if IOS || ANDROID
         HeightRequest = 80;
         InputTransparent = true;
-        IsVisible = Playback.Track != null;
-        void Chg() => MainThread.BeginInvokeOnMainThread(() => IsVisible = Playback.Track != null);
+        IsVisible = Playback.Track != null || OperatingSystem.IsAndroid();   // на Android место нужно и под нижнюю панель
+        void Chg() => MainThread.BeginInvokeOnMainThread(() => IsVisible = Playback.Track != null || OperatingSystem.IsAndroid());
         Loaded += (_, _) =>
         {
             Playback.Changed -= Chg; Playback.Changed += Chg;
-            IsVisible = Playback.Track != null;
+            IsVisible = Playback.Track != null || OperatingSystem.IsAndroid();
             Element e = Parent;
             while (e != null && e is not Page) e = e.Parent;
             if (e is Page pg) { try { pages.AddOrUpdate(pg, new object()); } catch { } }
@@ -32,7 +32,6 @@ public sealed class MiniPlayerSpace : ContentView
         Unloaded += (_, _) => Playback.Changed -= Chg;
 #else
         Content = new MiniPlayer();
-        Margin = new Thickness(0, 0, 0, 78);   // мини-плеер выше своей нижней панели (она лежит поверх экрана)
 #endif
     }
 }

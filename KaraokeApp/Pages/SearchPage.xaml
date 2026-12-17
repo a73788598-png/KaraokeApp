@@ -63,7 +63,10 @@
                             </Border>
                             <VerticalStackLayout Grid.Column="1" VerticalOptions="Center" Spacing="3">
                                 <Label Text="{Binding Title}" FontSize="16" FontAttributes="Bold" LineBreakMode="TailTruncation" />
-                                <Label Text="{Binding Artist}" FontSize="14" TextColor="{StaticResource MutedColor}" LineBreakMode="TailTruncation" />
+                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="5">
+                                    <Image Source="i_explicit.png" WidthRequest="14" HeightRequest="14" VerticalOptions="Center" IsVisible="{Binding Explicit}" />
+                                    <Label Grid.Column="1" Text="{Binding Artist}" FontSize="14" TextColor="{StaticResource MutedColor}" LineBreakMode="TailTruncation" />
+                                </Grid>
                             </VerticalStackLayout>
                             <Border Grid.Column="2" VerticalOptions="Center" StrokeThickness="0" Padding="8,3"
                                     BackgroundColor="{StaticResource AccentSoftColor}" IsVisible="{Binding IsDownloaded}">

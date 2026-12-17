@@ -25,6 +25,7 @@ public static class MusicSearch
                 Artist = t.Artist,
                 CoverUrl = t.CoverFile,
                 TrackId = t.Id,
+                Explicit = t.IsExplicit,
                 Trend = "same"
             }).ToList();
     }
@@ -55,6 +56,7 @@ public static class MusicSearch
             if (!seen.Add(key)) continue;
             var e = new ChartEntry { Title = title, Artist = artist, Trend = "same" };
             if (r.TryGetProperty("album", out var al) && al.TryGetProperty("cover_medium", out var c)) e.CoverUrl = c.GetString();
+            if (r.TryGetProperty("explicit_lyrics", out var xl) && xl.ValueKind == JsonValueKind.True) e.Explicit = true;
             if (r.TryGetProperty("duration", out var d) && d.TryGetInt32(out var sec)) e.Duration = sec;
             list.Add(e);
             if (list.Count >= 25) break;

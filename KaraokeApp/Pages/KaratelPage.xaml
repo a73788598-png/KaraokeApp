@@ -3,7 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:ctl="clr-namespace:KaraokeApp.Controls"
              x:Class="KaraokeApp.Pages.KaratelPage"
-             BackgroundColor="{OnPlatform iOS=Transparent, Android=#0E0A1A}">
+             BackgroundColor="Transparent">
   <Grid RowDefinitions="Auto,*,Auto,Auto" SafeAreaEdges="All" Padding="16,8,16,8" RowSpacing="8">
     <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto,Auto" ColumnSpacing="8">
       <ctl:KaraEyesView x:Name="HeadFace" WidthRequest="40" HeightRequest="40" />

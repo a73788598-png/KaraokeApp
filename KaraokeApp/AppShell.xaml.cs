@@ -41,7 +41,7 @@ public partial class AppShell : Shell
         Dispatcher.StartTimer(TimeSpan.FromMilliseconds(500), () => { IosTabs.Apply(); return false; });
         Dispatcher.StartTimer(TimeSpan.FromSeconds(2), () => { Services.WakeWord.Resume(); return false; });
 #elif ANDROID
-        Dispatcher.Dispatch(() => { GlobalKaratel.Install(); GlobalTabBar.Install(); });
+        Dispatcher.Dispatch(() => { GlobalKaratel.Install(); GlobalTabBar.Install(); GlobalMini.Install(); });
 #endif
     }
 

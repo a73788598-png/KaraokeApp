@@ -121,6 +121,13 @@ public static class MauiProgram
         Microsoft.Maui.Handlers.ImageButtonHandler.Mapper.AppendToMapping("Haptic", (handler, view) =>
         { if (view is ImageButton b) SliderFeel.AttachTap(b); });
 
+#if ANDROID
+        // Полосы прокрутки убраны и на Android
+        Microsoft.Maui.Handlers.ScrollViewHandler.Mapper.AppendToMapping("NoBar", (h, v) =>
+        { try { h.PlatformView.VerticalScrollBarEnabled = false; h.PlatformView.HorizontalScrollBarEnabled = false; } catch { } });
+        Microsoft.Maui.Controls.Handlers.Items.CollectionViewHandler.Mapper.AppendToMapping("NoBar", (h, v) =>
+        { try { if (v is ItemsView iv) { iv.VerticalScrollBarVisibility = ScrollBarVisibility.Never; iv.HorizontalScrollBarVisibility = ScrollBarVisibility.Never; } } catch { } });
+#endif
 #if IOS
         // Прокрутка убирает клавиатуру
         Microsoft.Maui.Handlers.ScrollViewHandler.Mapper.AppendToMapping("KbDismiss", (h, v) =>

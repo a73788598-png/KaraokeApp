@@ -66,6 +66,9 @@ static class GlobalTabBar
         catch (Exception ex) { Dbg.Log("панель", "ошибка установки: " + ex.Message); }
     }
 
+    public static bool Shown => wrap != null && wrap.Visibility == ViewStates.Visible;
+    public static void Raise() { try { if (Shown) wrap.BringToFront(); } catch { } }
+
     public static void Update()
     {
         try
@@ -74,6 +77,7 @@ static class GlobalTabBar
             bar.Refresh();
             wrap.Visibility = MatteTabBar.ShouldShow(Shell.Current?.CurrentPage) ? ViewStates.Visible : ViewStates.Gone;
             if (wrap.Visibility == ViewStates.Visible) wrap.BringToFront();
+            GlobalMini.Update();
         }
         catch { }
     }

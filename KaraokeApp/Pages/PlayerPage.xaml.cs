@@ -526,6 +526,11 @@ public partial class PlayerPage : ContentPage
                 if (rem > 0 && rem <= 3) shown = (int)Math.Ceiling(rem);
             }
         }
+        if (shown == 0 && lines.Count > 0 && idx >= 0 && !IsPause(lines[idx].Text))
+        {
+            double ge = Lyrics.GapEndAt(pos);
+            if (ge > 0) { double rem = ge - pos; if (rem > 0 && rem <= 3) shown = (int)Math.Ceiling(rem); }
+        }
         if (shown != countShown)
         {
             countShown = shown;

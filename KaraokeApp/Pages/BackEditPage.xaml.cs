@@ -315,9 +315,16 @@ public partial class BackEditPage : ContentPage
         fitting = true; fitStart = DateTime.Now; FitBtn.IsEnabled = false;
         fitCts = new CancellationTokenSource();
         var snapshot = lines.ToList();
+        Services.Dbg.Log("подгонка", "Gemini: старт, строк " + snapshot.Count);
+        PendingLabel.Text = "Готовлю голос для Gemini…";
+        var tick = Dispatcher.CreateTimer();
+        tick.Interval = TimeSpan.FromSeconds(1);
+        tick.Tick += (_, _) => { if (fitting) PendingLabel.Text = $"Gemini слушает трек… {(int)(DateTime.Now - fitStart).TotalSeconds} с (до ~2 мин)"; };
+        tick.Start();
         try
         {
             var res = await GeminiBack.AlignAsync(track, snapshot, fitCts.Token);
+            Services.Dbg.Log("подгонка", "Gemini: готово");
             fitOld = snapshot;
             lines = res;
             BuildLines();
@@ -329,10 +336,11 @@ public partial class BackEditPage : ContentPage
         catch (OperationCanceledException) { PendingLabel.Text = "Отменено."; }
         catch (Exception ex)
         {
+            Services.Dbg.Log("подгонка", "Gemini: ошибка " + ex);
             PendingLabel.Text = "Не получилось: " + ex.Message;
             await DisplayAlert("Gemini не справился", ex.Message + "\n\nМожно нажать «Быстро, без Gemini».", "OK");
         }
-        fitting = false; FitBtn.IsEnabled = true;
+        fitting = false; FitBtn.IsEnabled = true; tick.Stop();
     }
 
     void OnSaveFit(object s, EventArgs e)

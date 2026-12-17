@@ -17,7 +17,29 @@ public sealed class LyricsCanvas : GraphicsView, IDrawable
     const float Pad = 9f;         // отступ сверху и снизу строки текста
 
     sealed class Seg { public string Text; public int Start; public float[] Pre; }
-    sealed class Item { public List<Seg> Segs = new(); public float Y, H; public float Act; }
+    sealed class Item { public List<Seg> Segs = new(); public float Y, H; public float Act; public float GapS = -1, GapE = -1; public float GapY; }
+    const float GapH = 40;
+    static bool IsDots(string t) => (t ?? "").Trim() == "• • •";
+
+    /// <summary>Длинная пауза внутри песни (после строки i до следующей > 9 с, без пустой строки с точками). Индексы строк НЕ меняются: место под точки резервируется внутри строки i.</summary>
+    void FindGap(int i, out float gs, out float ge)
+    {
+        gs = ge = -1;
+        if (i < 0 || i + 1 >= lines.Count) return;
+        if (IsDots(lines[i].Text) || IsDots(lines[i + 1].Text)) return;
+        double len = Math.Clamp((lines[i].Text ?? "").Length * 0.085, 2.5, 7);
+        double s0 = lines[i].Time + len, e0 = lines[i + 1].Time;
+        if (e0 - s0 >= 9) { gs = (float)s0; ge = (float)e0; }
+    }
+
+    /// <summary>Если сейчас идёт длинная пауза — время начала следующей строки, иначе -1 (для отсчёта 3-2-1).</summary>
+    public double GapEndAt(double pos)
+    {
+        int idx = activeIdx;
+        if (idx < 0) return -1;
+        FindGap(idx, out var gs, out var ge);
+        return gs >= 0 && pos >= gs && pos < ge ? ge : -1;
+    }
 
     List<LyricLine> lines = new();
     List<VocalTiming.LineWords> words;
@@ -195,6 +217,8 @@ public sealed class LyricsCanvas : GraphicsView, IDrawable
                     sg.Pre[q] = c.GetStringSize(sg.Text.Substring(0, q), font, FontSize).Width;
             }
             it.H = Pad * 2 + it.Segs.Count * LineH;
+            FindGap(i, out it.GapS, out it.GapE);
+            if (it.GapS >= 0) { it.GapY = it.H; it.H += GapH; }
             y += it.H + 2;
             items.Add(it);
             start++;
@@ -321,6 +345,28 @@ public sealed class LyricsCanvas : GraphicsView, IDrawable
                 }
             }
             canvas.RestoreState();
+        }
+        // точки в длинной паузе: три точки по очереди «заполняются» до начала следующей строки
+        for (int i = 0; i < items.Count; i++)
+        {
+            var it = items[i];
+            if (it.GapS < 0 || i != idx || pos < it.GapS || pos >= it.GapE) continue;
+            float y = it.Y - scrollY;
+            double prog = (pos - it.GapS) / (it.GapE - it.GapS);
+            float s = 1f + 0.08f * it.Act;
+            canvas.SaveState();
+            canvas.Translate(0, y + it.H / 2);
+            canvas.Scale(s, s);
+            canvas.Translate(0, -it.H / 2);
+            for (int d = 0; d < 3; d++)
+            {
+                float a = (float)Math.Clamp(prog * 3 - d, 0, 1);
+                canvas.FillColor = Lerp(Dim, Accent, a).WithAlpha(0.45f + 0.55f * a);
+                float r = 5f + (a > 0 && a < 1 ? 1.5f : 0);
+                canvas.FillCircle(12 + d * 22, it.GapY + GapH / 2, r);
+            }
+            canvas.RestoreState();
+            anyAnim = true;
         }
         if (anyAnim) settled = false;
     }
