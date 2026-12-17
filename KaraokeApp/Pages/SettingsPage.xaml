@@ -142,6 +142,17 @@
 
             <Border BackgroundColor="{StaticResource SurfaceColor}" Stroke="{StaticResource CardStrokeColor}" StrokeThickness="1" Padding="16">
                 <Border.StrokeShape><RoundRectangle CornerRadius="18" /></Border.StrokeShape>
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="Каратель без интернета" FontSize="17" FontAttributes="Bold" />
+                    <Label FontSize="14" TextColor="{StaticResource MutedColor}" LineHeight="1.25"
+                           Text="Простые команды (следующий трек, пауза, перемешать) работают без интернета всегда. Чтобы Каратель ещё и отвечал голосом Gemini без сети — и на частые вопросы про приложение — скачайте офлайн-пак (небольшой, нужен интернет один раз). Поиск и свободные вопросы без интернета не работают." />
+                    <Label x:Name="PackStatus" FontSize="13" TextColor="{StaticResource DimColor}" />
+                    <Button x:Name="PackButton" Text="Скачать офлайн-пак Карателя" Clicked="OnPack" />
+                </VerticalStackLayout>
+            </Border>
+
+            <Border BackgroundColor="{StaticResource SurfaceColor}" Stroke="{StaticResource CardStrokeColor}" StrokeThickness="1" Padding="16">
+                <Border.StrokeShape><RoundRectangle CornerRadius="18" /></Border.StrokeShape>
                 <VerticalStackLayout Spacing="6">
                     <Image Source="karanova_logo.png" HeightRequest="84" WidthRequest="84" HorizontalOptions="Start" Margin="0,0,0,4" />
                     <Label Text="KaraNova" FontSize="20" FontAttributes="Bold" />

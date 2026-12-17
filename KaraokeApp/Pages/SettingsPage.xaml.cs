@@ -149,8 +149,27 @@ public partial class SettingsPage : ContentPage
         }
     }
 
+    void RefreshPack()
+    {
+        var (have, total) = Services.KaratelVoice.PackStatus();
+        PackStatus.Text = have >= total ? $"✓ Пак скачан ({have} фраз), голос: {Services.KaratelVoice.Voice}" : $"Скачано {have} из {total} фраз (голос: {Services.KaratelVoice.Voice})";
+        PackButton.Text = have >= total ? "Обновить офлайн-пак" : "Скачать офлайн-пак Карателя";
+    }
+
+    async void OnPack(object sender, EventArgs e)
+    {
+        Haptic.Press();
+        PackButton.IsEnabled = false;
+        PackStatus.Text = "⏳ Скачиваю…";
+        var res = await Services.KaratelVoice.DownloadPackAsync((d, t) => PackStatus.Text = $"⏳ Скачиваю: {d} из {t}");
+        PackButton.IsEnabled = true;
+        RefreshPack();
+        PackStatus.Text += "\n" + res;
+    }
+
     void Refresh()
     {
+        RefreshPack();
         bool ready = ModelManager.AllReady;
         ModelStatus.Text = ready ? "Нейросети скачаны и готовы к работе"
             : "Нейросети ещё не скачаны — скачаются сами при первой обработке";
