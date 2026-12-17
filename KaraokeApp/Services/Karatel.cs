@@ -120,12 +120,10 @@ public static class Karatel
             "Список изменений откройте в Настройках, кнопка «Что нового». Проверить, вышла ли новая версия, я смогу, когда появится интернет."),
         (new[]{ new[]{"умеешь","можешь","помощь","помоги","команд","функци"} },
             "Без интернета я умею простые команды: следующий трек, предыдущий, пауза, играть, перемешать — и отвечаю на частые вопросы про приложение. С интернетом ещё ищу треки и отвечаю на любые вопросы."),
-        (new[]{ new[]{"привет","здравств","здорово","хай","добрый"} },
-            "Привет! Я Каратель. Скажи, что включить."),
     };
 
-    public static IEnumerable<string> PackPhrases => FixedReplies.Concat(Faq.Select(f => f.Answer));
-    public const int PhrasesVersion = 2;
+    public static IEnumerable<string> PackPhrases => FixedReplies.Concat(Faq.Select(f => f.Answer)).Concat(KaratelChat.AllReplies);
+    public const int PhrasesVersion = 3;
 
     /// <summary>Ответ на частый вопрос без интернета; null — не нашли.</summary>
     public static string MatchFaq(string text)
@@ -203,6 +201,15 @@ public static class Karatel
             Persist("model", loc.Value.Reply);
             Dbg.Log("каратель", "простая команда без сервера: " + loc.Value.Reply);
             return new Answer(loc.Value.Reply, loc.Value.Act == null ? new() : new List<Act> { loc.Value.Act }, true);
+        }
+        // лёгкое общение («привет», «как дела», «спасибо», «пока»…) — отвечаем сами, мгновенно и с интернетом, и без
+        var chat = KaratelChat.Match(text);
+        if (chat != null)
+        {
+            History.Add(new Msg("model", chat));
+            Persist("model", chat);
+            Dbg.Log("каратель", "разговорная фраза без сервера");
+            return new Answer(chat, new(), true);
         }
         // без интернета: частые вопросы про приложение отвечаем сами
         bool offline = false;

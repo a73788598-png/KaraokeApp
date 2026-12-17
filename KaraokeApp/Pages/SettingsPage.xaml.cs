@@ -196,6 +196,8 @@ public partial class SettingsPage : ContentPage
     {
         var (have, total) = Services.KaratelVoice.PackStatus();
         PackStatus.Text = have >= total ? $"✓ Пак скачан ({have} фраз), голос: {Services.KaratelVoice.Voice}" : $"Скачано {have} из {total} фраз (голос: {Services.KaratelVoice.Voice})";
+        double mb = Services.KaratelVoice.PackBytes() / 1048576.0;
+        if (mb >= 0.1) PackStatus.Text += $" · занято {mb:0.#} МБ";
         PackButton.Text = have >= total ? "Обновить офлайн-пак" : "Скачать офлайн-пак Карателя";
     }
 

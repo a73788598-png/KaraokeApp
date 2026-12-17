@@ -91,6 +91,32 @@ public static class KaratelVoice
     static bool prefetching;
     public static bool PackBusy => prefetching;
 
+    public const long MaxPackBytes = 72L * 1024 * 1024;
+
+    static string TtsDir() { var d = Path.Combine(FileSystem.CacheDirectory, "tts"); return d; }
+
+    /// <summary>Сколько байт занимают озвученные фразы в кэше телефона.</summary>
+    public static long PackBytes()
+    {
+        try { var d = TtsDir(); return Directory.Exists(d) ? new DirectoryInfo(d).EnumerateFiles().Sum(f => f.Length) : 0; } catch { return 0; }
+    }
+
+    /// <summary>Перед скачиванием убираем файлы, которые не относятся к пакy текущего голоса (старые голоса, случайные фразы), чтобы не раздувать размер.</summary>
+    static void TrimCache(string voice)
+    {
+        try
+        {
+            var d = TtsDir(); if (!Directory.Exists(d)) return;
+            var keep = new HashSet<string>(PackTexts().Select(t => Path.GetFileName(CachePath(voice, t))));
+            foreach (var f in new DirectoryInfo(d).EnumerateFiles().OrderBy(x => x.LastWriteTimeUtc).ToList())
+            {
+                if (PackBytes() < 40L * 1024 * 1024) break;
+                if (!keep.Contains(f.Name)) { try { f.Delete(); } catch { } }
+            }
+        }
+        catch { }
+    }
+
     static IEnumerable<string> PackTexts() => Karatel.PackPhrases.Select(Clean).Where(x => x.Length > 0).Distinct();
     static bool InPack(string cleaned) => PackTexts().Contains(cleaned);
 
@@ -111,7 +137,8 @@ public static class KaratelVoice
         string v = Voice;
         try
         {
-            int total = PackTexts().Count(), done = 0, fail = 0;
+            int total = PackTexts().Count(), done = 0, fail = 0, streak = 0;
+            TrimCache(v);
             foreach (var text in PackTexts())
             {
                 if (Voice != v) return "Голос сменили — запустите скачивание ещё раз.";
@@ -124,7 +151,14 @@ public static class KaratelVoice
                         try { wav = await FetchAsync(text, v, CancellationToken.None); } catch { }
                         if (wav == null) await Task.Delay(2500);
                     }
-                    if (wav != null && wav.Length > 100) await File.WriteAllBytesAsync(f, wav); else fail++;
+                    if (wav != null && wav.Length > 100) { await File.WriteAllBytesAsync(f, wav); streak = 0; }
+                    else
+                    {
+                        fail++; streak++;
+                        // у сервера лимит озвучки (около 60 фраз в час): после трёх подряд отказов останавливаемся, докачаем позже с того же места
+                        if (streak >= 3) { Dbg.Log("голос", $"офлайн-пак: остановка по лимиту, скачано {done} из {total}"); return $"Остановился на {done} из {total}: у сервера озвучки лимит (около 60 фраз в час). Нажмите кнопку позже, и пак продолжит с того же места."; }
+                    }
+                    if (File.Exists(f) && PackBytes() > MaxPackBytes) { Dbg.Log("голос", "офлайн-пак: достигнут предел размера"); return "Достигнут предел размера пака (72 МБ). Остальное докачивать не будем."; }
                     await Task.Delay(1500);   // у TTS на сервере есть лимит запросов — не частим
                 }
                 done++;
