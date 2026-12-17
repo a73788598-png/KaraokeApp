@@ -39,8 +39,13 @@ public interface IBackupStore
 /// <summary>Google Диск, скрытая папка приложения (appDataFolder). Нужные права: drive.appdata.</summary>
 public sealed class GoogleDriveStore : IBackupStore
 {
+#if IOS
+    const string ClientId = "938391071985-8g7ivogi6c1hpjdpc6o7e0bp8ds9dcr4.apps.googleusercontent.com";
+    const string Redirect = "com.googleusercontent.apps.938391071985-8g7ivogi6c1hpjdpc6o7e0bp8ds9dcr4:/oauth2redirect";
+#else
     const string ClientId = "938391071985-tkfoaovd74hvapfe0kmfq0qu0t68f9an.apps.googleusercontent.com";
     const string Redirect = "com.karaoke.app:/oauth2redirect";
+#endif
     const string Scope = "https://www.googleapis.com/auth/drive.appdata openid email";
     const int Chunk = 8 * 1024 * 1024; // кратно 256 КиБ — требование Google
 
