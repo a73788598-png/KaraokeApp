@@ -147,6 +147,23 @@ public sealed class GoogleDriveStore : IBackupStore
 
     public static void Forget(string slot)
     {
+        // при отключении диска отзываем токен у Google (чтобы он не оставался действующим), потом стираем у себя
+        try
+        {
+            string rt = null;
+            try { rt = SecureStorage.Default.GetAsync("bk_rt_" + slot).GetAwaiter().GetResult(); } catch { }
+            if (!string.IsNullOrEmpty(rt))
+                _ = Task.Run(async () =>
+                {
+                    try
+                    {
+                        using var h = new HttpClient { Timeout = TimeSpan.FromSeconds(10) };
+                        await h.PostAsync("https://oauth2.googleapis.com/revoke", new FormUrlEncodedContent(new Dictionary<string, string> { ["token"] = rt }));
+                    }
+                    catch { }
+                });
+        }
+        catch { }
         try { SecureStorage.Default.Remove("bk_rt_" + slot); } catch { }
     }
 

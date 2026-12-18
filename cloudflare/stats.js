@@ -78,7 +78,7 @@ async function statsHandler(req, env) {
   const known = await env.DB.prepare("SELECT id FROM dev WHERE id = ?1").bind(dev).first();
   if (!known && limited(req, 12, "newdev")) return jsonNC({ error: "limit" }, 429);
   if (Math.random() < 0.02) {                      // изредка чистим старые суточные счётчики
-    try { await env.DB.prepare("DELETE FROM dv WHERE day < ?1").bind(day - 2).run(); } catch (e) {}
+    try { await env.DB.prepare("DELETE FROM dv WHERE day < ?1 OR (day >= 1000000 AND day < ?2)").bind(day - 2, 1000000 + day - 2).run(); } catch (e) {}
   }
   let d = await devRow(env, dev, now);
   let ban = banOf(d, now);
@@ -106,11 +106,21 @@ async function statsHandler(req, env) {
         await env.DB.prepare("INSERT INTO ll (d, k, ts) VALUES (?1, ?2, ?3) ON CONFLICT(d, k) DO UPDATE SET ts = ?3").bind(dev, k, now).run();
         await env.DB.prepare("UPDATE stats SET l = l + 1 WHERE k = ?1").bind(k).run();
       } else if (ev === "karaoke") {
+        const cr = await env.DB.prepare("SELECT n FROM dv WHERE d = ?1 AND day = ?2 AND k = '#karaoke'").bind(dev, 1000000 + day).first();
+        if (cr && cr.n >= 30) continue;   // потолок «сделали караоке» на устройство в сутки (накрутка по разным трекам)
         const r = await env.DB.prepare("INSERT OR IGNORE INTO ks (d, k) VALUES (?1, ?2)").bind(dev, k).run();
-        if (r.meta?.changes) await env.DB.prepare("UPDATE stats SET c = c + 1 WHERE k = ?1").bind(k).run();
+        if (r.meta?.changes) {
+          await env.DB.prepare("UPDATE stats SET c = c + 1 WHERE k = ?1").bind(k).run();
+          await env.DB.prepare("INSERT INTO dv (d, day, k, n) VALUES (?1, ?2, '#karaoke', 1) ON CONFLICT(d, day, k) DO UPDATE SET n = n + 1").bind(dev, 1000000 + day).run();
+        }
       } else if (ev === "heart") {
+        const cr = await env.DB.prepare("SELECT n FROM dv WHERE d = ?1 AND day = ?2 AND k = '#heart'").bind(dev, 1000000 + day).first();
+        if (cr && cr.n >= 80) continue;   // потолок новых сердечек на устройство в сутки
         const r = await env.DB.prepare("INSERT OR IGNORE INTO hs (d, k) VALUES (?1, ?2)").bind(dev, k).run();
-        if (r.meta?.changes) await env.DB.prepare("UPDATE stats SET h = h + 1 WHERE k = ?1").bind(k).run();
+        if (r.meta?.changes) {
+          await env.DB.prepare("UPDATE stats SET h = h + 1 WHERE k = ?1").bind(k).run();
+          await env.DB.prepare("INSERT INTO dv (d, day, k, n) VALUES (?1, ?2, '#heart', 1) ON CONFLICT(d, day, k) DO UPDATE SET n = n + 1").bind(dev, 1000000 + day).run();
+        }
       } else if (ev === "unheart") {
         const r = await env.DB.prepare("DELETE FROM hs WHERE d = ?1 AND k = ?2").bind(dev, k).run();
         if (r.meta?.changes) await env.DB.prepare("UPDATE stats SET h = MAX(h - 1, 0) WHERE k = ?1").bind(k).run();

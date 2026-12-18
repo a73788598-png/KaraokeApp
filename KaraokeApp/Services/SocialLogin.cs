@@ -44,7 +44,10 @@ public static class SocialLogin
         {
             var t = await Account.GetIdTokenAsync();
             if (t == null) throw new Exception("Сначала войдите в аккаунт.");
-            url += "&link=" + Uri.EscapeDataString(t);
+            // токен не кладём в адрес (попадал бы в историю браузера): отдаём серверу отдельным POST, привязанным к sid
+            using var lp = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
+            var resp = await lp.PostAsync($"{Server}/auth/link-prepare", new StringContent(JsonSerializer.Serialize(new { sid, idToken = t }), System.Text.Encoding.UTF8, "application/json"));
+            if (!resp.IsSuccessStatusCode) throw new Exception("Не удалось начать привязку. Повторите позже.");
         }
 
         await Browser.Default.OpenAsync(new Uri(url), BrowserLaunchMode.SystemPreferred);

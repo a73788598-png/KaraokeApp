@@ -150,9 +150,16 @@ public static class Library
         try { Saved?.Invoke(); } catch { }
     }
 
+    static readonly object ItemsLock = new();
+    /// <summary>Изменение списка «копией»: читающие потоки держат старый список и не ловят «Collection was modified».</summary>
+    public static void Mutate(Action<List<TrackItem>> change)
+    {
+        lock (ItemsLock) { var n = new List<TrackItem>(Items); change(n); Items = n; }
+    }
+
     public static void Add(TrackItem t)
     {
-        Items.Insert(0, t);
+        Mutate(l => l.Insert(0, t));
         Save();
     }
 
@@ -182,7 +189,7 @@ public static class Library
 
     public static void Remove(TrackItem t)
     {
-        Items.RemoveAll(x => x.Id == t.Id);
+        Mutate(l => l.RemoveAll(x => x.Id == t.Id));
         Save();
         try { Directory.Delete(TrackDir(t.Id), true); } catch { }
         try { Removed?.Invoke(t.Id); } catch { }

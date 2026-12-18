@@ -13,7 +13,33 @@ namespace KaraokeApp.Services;
 /// </summary>
 public static class GeminiBack
 {
-    public static string Key { get => Preferences.Get("gemini_key", ""); set => Preferences.Set("gemini_key", (value ?? "").Trim()); }
+    static string keyCache;
+    /// <summary>Ключ Gemini хранится в защищённом хранилище (Keychain / Keystore), не в обычных настройках. Старое значение переносится при первом чтении.</summary>
+    public static string Key
+    {
+        get
+        {
+            if (keyCache != null) return keyCache;
+            try
+            {
+                var v = SecureStorage.Default.GetAsync("gemini_key").GetAwaiter().GetResult();
+                if (string.IsNullOrEmpty(v))
+                {
+                    var old = Preferences.Get("gemini_key", "");
+                    if (!string.IsNullOrEmpty(old)) { SecureStorage.Default.SetAsync("gemini_key", old).GetAwaiter().GetResult(); v = old; }
+                }
+                Preferences.Remove("gemini_key");
+                return keyCache = v ?? "";
+            }
+            catch { return keyCache = Preferences.Get("gemini_key", ""); }
+        }
+        set
+        {
+            var v = (value ?? "").Trim(); keyCache = v;
+            try { if (v.Length == 0) SecureStorage.Default.Remove("gemini_key"); else SecureStorage.Default.SetAsync("gemini_key", v).GetAwaiter().GetResult(); Preferences.Remove("gemini_key"); }
+            catch { Preferences.Set("gemini_key", v); }
+        }
+    }
     /// <summary>Адрес посредника (Cloudflare Worker) с общим ключом. Сам ключ в приложении не хранится.</summary>
     public const string ProxyUrl = "https://karanova-gemini.a73788598.workers.dev";
     public static bool UseProxy => Key.Length <= 20 && ProxyUrl.Length > 0;

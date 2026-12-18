@@ -196,7 +196,7 @@ public static class Playback
         }
         else
         {
-            var t = Library.Items[from]; Library.Items.RemoveAt(from); Library.Items.Insert(to, t);
+            Library.Mutate(l => { var t = l[from]; l.RemoveAt(from); l.Insert(to, t); });
             Library.Save();
         }
         Changed?.Invoke();
