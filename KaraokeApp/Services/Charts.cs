@@ -100,7 +100,7 @@ public static class Charts
     {
         Spotify => "ТОП-200 SPOTIFY",
         Apple => "ТОП-100 APPLE MUSIC",
-        _ => "ТОП-100 ЯНДЕКС МУЗЫКИ"
+        _ => $"ТОП-100 ЯНДЕКС МУЗЫКИ · {YandexYear}"
     };
 
     public static string NameOf(string src) => src switch
@@ -196,7 +196,77 @@ public static class Charts
         catch { }
     }
 
+    // Год годового плейлиста «Топ-100 треков N» (по умолчанию текущий; если плейлиста ещё нет — предыдущий)
+    public static int YandexYear { get; private set; } = DateTime.Now.Year;
+
+    static async Task<string> YGet(string url, CancellationToken ct)
+    {
+        using var req = new HttpRequestMessage(HttpMethod.Get, url);
+        req.Headers.Add("X-Yandex-Music-Client", "YandexMusicAndroid/24023621");
+        using var resp = await Http.SendAsync(req, ct);
+        resp.EnsureSuccessStatusCode();
+        return await resp.Content.ReadAsStringAsync(ct);
+    }
+
+    // Ищет официальный плейлист «Топ-100 треков <год>» от Яндекс Музыки → (uid, kind)
+    static async Task<(string uid, string kind, int year)?> FindYandexTop(CancellationToken ct)
+    {
+        for (int y = DateTime.Now.Year; y >= DateTime.Now.Year - 1; y--)
+        {
+            try
+            {
+                var json = await YGet("https://api.music.yandex.net/search?type=playlist&page=0&text=" + Uri.EscapeDataString($"Топ-100 треков {y}"), ct);
+                using var d = JsonDocument.Parse(json);
+                if (!d.RootElement.GetProperty("result").TryGetProperty("playlists", out var pl)
+                    || !pl.TryGetProperty("results", out var rs)) continue;
+                foreach (var r in rs.EnumerateArray())
+                {
+                    var title = r.TryGetProperty("title", out var t) ? t.GetString() : null;
+                    var login = r.TryGetProperty("owner", out var o) && o.TryGetProperty("login", out var l) ? l.GetString() : null;
+                    if (title != $"Топ-100 треков {y}" || login != "yandexmusic") continue;
+                    var uid = r.GetProperty("uid").ToString();
+                    var kind = r.GetProperty("kind").ToString();
+                    if (uid.All(char.IsDigit) && kind.All(char.IsDigit)) return (uid, kind, y);
+                }
+            }
+            catch { }
+        }
+        return null;
+    }
+
     static async Task<List<ChartEntry>> FetchYandex(CancellationToken ct)
+    {
+        var found = await FindYandexTop(ct);
+        if (found == null) return await FetchYandexDaily(ct); // запасной: ежедневный чарт
+        YandexYear = found.Value.year;
+        var list = new List<ChartEntry>();
+        using var doc = JsonDocument.Parse(await YGet($"https://api.music.yandex.net/users/{found.Value.uid}/playlists/{found.Value.kind}", ct));
+        int n = 0;
+        foreach (var t in doc.RootElement.GetProperty("result").GetProperty("tracks").EnumerateArray())
+        {
+            if (!t.TryGetProperty("track", out var tr)) continue;
+            n++;
+            var e = new ChartEntry
+            {
+                Position = n,
+                Title = tr.TryGetProperty("title", out var ti) && ti.ValueKind == JsonValueKind.String ? ti.GetString() ?? "" : "",
+                Artist = tr.TryGetProperty("artists", out var ar) && ar.ValueKind == JsonValueKind.Array
+                    ? string.Join(", ", ar.EnumerateArray().Select(a => a.TryGetProperty("name", out var nm) ? nm.GetString() : "").Where(s => !string.IsNullOrEmpty(s)))
+                    : "",
+                Trend = "same"
+            };
+            if (tr.TryGetProperty("contentWarning", out var cw) && cw.ValueKind == JsonValueKind.String
+                && string.Equals(cw.GetString(), "explicit", StringComparison.OrdinalIgnoreCase)) e.Explicit = true;
+            if (tr.TryGetProperty("coverUri", out var cu) && cu.ValueKind == JsonValueKind.String && cu.GetString() is string uri && uri.Length > 0)
+                e.CoverUrl = HttpsOnly("https://" + uri.Replace("%%", "400x400"));
+            if (e.Title.Length > 0) list.Add(e);
+            if (list.Count >= 100) break;
+        }
+        for (int i = 0; i < list.Count; i++) list[i].Position = i + 1;
+        return list.Count > 0 ? list : await FetchYandexDaily(ct);
+    }
+
+    static async Task<List<ChartEntry>> FetchYandexDaily(CancellationToken ct)
     {
         using var req = new HttpRequestMessage(HttpMethod.Get, "https://api.music.yandex.net/landing3/chart/russia");
         req.Headers.Add("X-Yandex-Music-Client", "YandexMusicAndroid/24023621");
