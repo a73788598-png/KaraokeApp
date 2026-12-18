@@ -151,9 +151,9 @@ public static class MauiProgram
             {
                 try
                 {
-                    if (view is Button b && (b.StyleId == "glassbtn" || b.StyleId == "glassbtnacc"))
+                    if (view is Button b && b.StyleId == "glassbtn")
                     {
-                        b.BackgroundColor = Color.FromArgb(b.StyleId == "glassbtnacc" ? "#99EC4899" : "#8C150F22");
+                        b.BackgroundColor = Color.FromArgb("#8C150F22");
                         b.BorderColor = Color.FromArgb("#40FFFFFF");
                         b.BorderWidth = 1;
                         b.TextColor = Colors.White;

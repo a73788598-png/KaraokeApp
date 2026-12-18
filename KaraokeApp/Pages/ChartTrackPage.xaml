@@ -7,8 +7,8 @@
     <Grid RowDefinitions="Auto,*,Auto" Padding="{OnPlatform iOS='20,8,20,110', Android='20,8,20,110'}" RowSpacing="12">
 
 
-        <ScrollView Grid.Row="0" Grid.RowSpan="3">
-            <VerticalStackLayout Spacing="18" Padding="0,68,0,230">
+        <ScrollView Grid.Row="0" Grid.RowSpan="{OnPlatform iOS=3, Android=2}">
+            <VerticalStackLayout Spacing="18" Padding="{OnPlatform iOS='0,68,0,230', Android='0,68,0,0'}">
                 <Border x:Name="Cover" WidthRequest="260" HeightRequest="260" StrokeThickness="0" HorizontalOptions="Center">
                     <Border.StrokeShape><RoundRectangle CornerRadius="24" /></Border.StrokeShape>
                     <Border.Shadow><Shadow Brush="#000000" Radius="30" Opacity="0.5" Offset="0,10" /></Border.Shadow>
@@ -79,12 +79,12 @@
             <Label x:Name="HintLabel" FontSize="13" TextColor="{StaticResource MutedColor}" HorizontalTextAlignment="Center"
                    Text="Скачайте песню через браузер, затем выберите её для создания караоке." />
             <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
-                <Button Text="Скачать" StyleId="glassbtn" TextColor="White" BackgroundColor="Transparent"
+                <Button Text="Скачать" StyleId="{OnPlatform iOS=glassbtn, Android=plain}"
                         Clicked="OnDownload"
                         HeightRequest="54"
                         FontSize="16"
                         CornerRadius="16" />
-                <Button x:Name="MakeButton" StyleId="glassbtnacc" TextColor="White" BackgroundColor="Transparent"
+                <Button x:Name="MakeButton" StyleId="{OnPlatform iOS=glassbtnacc, Android=plain}"
                         Grid.Column="1"
                         Text="Сделать караоке"
                         Clicked="OnMake"
