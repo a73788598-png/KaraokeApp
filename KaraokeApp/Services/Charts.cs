@@ -111,7 +111,8 @@ public static class Charts
     };
 
     // имя файла — только из известных источников (никаких «../» из настроек)
-    static string SafeSrc(string src) => src == Spotify || src == Apple ? src : Yandex;
+    static string SafeSrc(string src) => src == Spotify || src == Apple ? src
+        : src.Length == 10 && src.StartsWith("yandex") && src.Skip(6).All(char.IsAsciiDigit) ? src : Yandex;
     static string CachePath(string src) => Path.Combine(FileSystem.AppDataDirectory, $"chart2_{SafeSrc(src)}.json");
     static string PrevPath(string src) => Path.Combine(FileSystem.AppDataDirectory, $"chart2_{SafeSrc(src)}_prev.json");
 
@@ -160,6 +161,7 @@ public static class Charts
         if (items.Count == 0) throw new Exception("Чарт пустой");
 
         if (src == Apple) ApplyLocalTrends(src, items);
+        else if (src == Yandex && YandexYearly) ApplyLocalTrends("yandex" + YandexYear, items);
         CoverCache.Apply(items);
         try
         {
@@ -198,6 +200,7 @@ public static class Charts
 
     // Год годового плейлиста «Топ-100 треков N» (по умолчанию текущий; если плейлиста ещё нет — предыдущий)
     public static int YandexYear { get; private set; } = DateTime.Now.Year;
+    static bool YandexYearly; // true — данные из годового плейлиста (стрелки считаем сами), false — ежедневный чарт со своими стрелками
 
     static async Task<string> YGet(string url, CancellationToken ct)
     {
@@ -237,8 +240,9 @@ public static class Charts
     static async Task<List<ChartEntry>> FetchYandex(CancellationToken ct)
     {
         var found = await FindYandexTop(ct);
-        if (found == null) return await FetchYandexDaily(ct); // запасной: ежедневный чарт
+        if (found == null) { YandexYearly = false; return await FetchYandexDaily(ct); } // запасной: ежедневный чарт
         YandexYear = found.Value.year;
+        YandexYearly = true;
         var list = new List<ChartEntry>();
         using var doc = JsonDocument.Parse(await YGet($"https://api.music.yandex.net/users/{found.Value.uid}/playlists/{found.Value.kind}", ct));
         int n = 0;
@@ -263,7 +267,9 @@ public static class Charts
             if (list.Count >= 100) break;
         }
         for (int i = 0; i < list.Count; i++) list[i].Position = i + 1;
-        return list.Count > 0 ? list : await FetchYandexDaily(ct);
+        if (list.Count > 0) return list;
+        YandexYearly = false;
+        return await FetchYandexDaily(ct);
     }
 
     static async Task<List<ChartEntry>> FetchYandexDaily(CancellationToken ct)
