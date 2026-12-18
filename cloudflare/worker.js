@@ -368,13 +368,24 @@ function b64bytes(b) { const s = atob(b); const a = new Uint8Array(s.length); fo
 const TTS_HOUR = 240, TTS_DAY = 2000;
 async function tts(req, env) {
   if (!env.GEMINI_KEY) return jsonNC({ error: "server key is not set" }, 500);
-  if (limited(req, TTS_HOUR, "tts") || limitedDay(req, TTS_DAY, "tts")) return jsonNC({ error: "limit" }, 429);
   const rj = await readJson(req, 4000);
   if (rj.status) return jsonNC({ error: rj.status === 413 ? "too large" : "bad json" }, rj.status);
   const body = rj.v;
   const text = String(body?.text || "").replace(/\s+/g, " ").trim().slice(0, 450);
   if (!text) return jsonNC({ error: "no text" }, 400);
   const voice = TTS_VOICES.includes(body?.voice) ? body.voice : "Kore";
+  // Фразы офлайн-пака общие для всех: готовую озвучку берём из общего кэша (мгновенно, без лимитов и без Gemini)
+  const pack = body?.pack === true && env.AUTH_KV;
+  let ckey = "";
+  if (pack) {
+    try {
+      const h = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(voice + "|" + text));
+      ckey = "tts:" + [...new Uint8Array(h)].map(b => b.toString(16).padStart(2, "0")).join("");
+      const hit = await env.AUTH_KV.get(ckey, "arrayBuffer");
+      if (hit && hit.byteLength > 100) return new Response(hit, { status: 200, headers: { "content-type": "audio/wav", "cache-control": "no-store", "x-tts-model": "cache" } });
+    } catch (e) { ckey = ""; }
+  }
+  if (limited(req, TTS_HOUR, "tts") || limitedDay(req, TTS_DAY, "tts")) return jsonNC({ error: "limit" }, 429);
   let last = 502; const stats = [];
   for (const model of ["gemini-3.1-flash-tts-preview", "gemini-3.8-flash-tts", "gemini-2.5-flash-preview-tts"]) {
     try {
@@ -393,6 +404,7 @@ async function tts(req, env) {
       if (!(mime.includes("wav") || (bytes[0] === 0x52 && bytes[1] === 0x49))) {
         const m = /rate=(\d+)/.exec(mime); bytes = wavFromPcm(bytes, m ? Number(m[1]) : 24000);
       }
+      if (ckey && bytes.byteLength > 100 && bytes.byteLength < 2_000_000) { try { await env.AUTH_KV.put(ckey, bytes); } catch (e) { /* лимит записи KV — не страшно */ } }
       return new Response(bytes, { status: 200, headers: { "content-type": "audio/wav", "cache-control": "no-store", "x-tts-model": model } });
     } catch (e) { continue; }
   }
@@ -482,7 +494,8 @@ async function assistant(req, env) {
     } catch (e) { continue; }
   }
   try {
-    const fb = await fallbackLLM(systemPrompt(ctx, release), contents);
+    // запасной ИИ — сторонний сервис без нашего ключа: список скачанных треков и текущий трек человека ему НЕ отправляем
+    const fb = await fallbackLLM(systemPrompt({ ...ctx, library: [], track: "" }, release), contents);
     if (fb) {
       const actions = (Array.isArray(fb.actions) ? fb.actions : [])
         .filter(a => a && ACTIONS.includes(a.type)).slice(0, 3)

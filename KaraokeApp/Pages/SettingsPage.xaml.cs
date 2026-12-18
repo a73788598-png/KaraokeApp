@@ -227,10 +227,8 @@ public partial class SettingsPage : ContentPage
     void RefreshPack()
     {
         var (have, total) = Services.KaratelVoice.PackStatus();
-        PackStatus.Text = have >= total ? $"✓ Пак скачан ({have} фраз), голос: {Services.KaratelVoice.Voice}" : $"Скачано {have} из {total} фраз (голос: {Services.KaratelVoice.Voice})";
-        double mb = Services.KaratelVoice.PackBytes() / 1048576.0;
-        if (mb >= 0.1) PackStatus.Text += $" · занято {mb:0.#} МБ";
-        PackButton.Text = have >= total ? "Обновить офлайн-пак" : "Скачать офлайн-пак Карателя";
+        PackStatus.Text = $"Скачано {have} из {total}";
+        PackButton.Text = have >= total ? "Обновить офлайн-пак и голос Карателя" : "Скачать офлайн-пак и голос Карателя";
     }
 
     async void OnPack(object sender, EventArgs e)
@@ -239,7 +237,7 @@ public partial class SettingsPage : ContentPage
         {
             Haptic.Press();
             PackButton.IsEnabled = false;
-            PackStatus.Text = "⏳ Скачиваю…";
+            PackStatus.Text = "Скачано 0 из …";
             Services.BgJob.Start("pack", "Скачиваем голос Карателя", "Офлайн-пак");
             string res;
             try
@@ -247,12 +245,10 @@ public partial class SettingsPage : ContentPage
                 res = await Services.KaratelVoice.DownloadPackAsync((d, t, bytes) =>
                 {
                     try { Services.BgJob.Update(t > 0 ? d / (double)t : 0, null, $"{d} из {t} · {bytes / 1048576.0:0.#} МБ"); } catch { }
-                    double mbDone = bytes / 1048576.0;
-                    double est = d > 0 ? mbDone / d * t : 0;   // оценка полного размера по уже скачанным фразам
                     // колбэк приходит из параллельных потоков — UI трогаем только из UI-потока
                     MainThread.BeginInvokeOnMainThread(() =>
                     {
-                        try { PackStatus.Text = $"⏳ Скачиваю: {d} из {t} · {mbDone:0.#}" + (est > 0 ? $" из ~{est:0} МБ" : " МБ"); } catch { }
+                        try { PackStatus.Text = $"Скачано {d} из {t}"; } catch { }
                     });
                 });
             }
@@ -264,7 +260,8 @@ public partial class SettingsPage : ContentPage
             finally { Services.BgJob.End("pack", true); }
             PackButton.IsEnabled = true;
             RefreshPack();
-            PackStatus.Text += "\n" + res;
+            var (hv, tt) = Services.KaratelVoice.PackStatus();
+            if (hv < tt) PackStatus.Text += "\n" + res;
         }
         catch (Exception ex) { KaraokeApp.Services.Dbg.Log("ui", "OnPack: " + ex.Message); }
     }

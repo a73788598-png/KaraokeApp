@@ -156,7 +156,7 @@ public static class KaratelVoice
             Report();
             var todo = new Queue<string>(all.Where(t => !File.Exists(CachePath(v, t))));
             // 3 фразы одновременно: у Gemini генерация одной фразы ~3–6 с, по одной это 10+ минут
-            const int Parallel = 3;
+            const int Parallel = 6;   // готовые фразы берутся из общего кэша сервера мгновенно, новые генерирует Gemini
             async Task Worker()
             {
                 while (stopMsg == null)
@@ -168,8 +168,8 @@ public static class KaratelVoice
                     byte[] wav = null;
                     for (int tries = 0; tries < 3 && wav == null; tries++)
                     {
-                        try { wav = await FetchAsync(text, v, CancellationToken.None); } catch { }
-                        if (wav == null) await Task.Delay(2500 * (tries + 1));   // 2,5 → 5 → 7,5 с
+                        try { wav = await FetchAsync(text, v, CancellationToken.None, true); } catch { }
+                        if (wav == null) await Task.Delay(1500 * (tries + 1));   // 1,5 → 3 → 4,5 с
                     }
                     if (wav != null && wav.Length > 100)
                     {
@@ -210,9 +210,9 @@ public static class KaratelVoice
         return sb.ToString().Replace("  ", " ").Trim();
     }
 
-    static async Task<byte[]> FetchAsync(string text, string voice, CancellationToken ct)
+    static async Task<byte[]> FetchAsync(string text, string voice, CancellationToken ct, bool pack = false)
     {
-        var body = JsonSerializer.Serialize(new { text, voice });
+        var body = JsonSerializer.Serialize(pack ? new { text, voice, pack = true } : new { text, voice, pack = false });
         if (Stats.Banned) return null;
         using var rq = new HttpRequestMessage(HttpMethod.Post, GeminiBack.ProxyUrl + "/tts") { Content = new StringContent(body, Encoding.UTF8, "application/json") };
         rq.Headers.Add("x-dev", Stats.DeviceId);

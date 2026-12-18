@@ -145,7 +145,7 @@
                     <Label FontSize="14" TextColor="{StaticResource MutedColor}" LineHeight="1.25"
                            Text="Простые команды (следующий трек, пауза, перемешать) работают без интернета всегда. Чтобы Каратель ещё и отвечал голосом Gemini без сети — и на частые вопросы про приложение, и в обычной беседе («привет», «как дела», «спасибо», «пока» и т.п.) — скачайте офлайн-пак (около 40 МБ, нужен интернет; если сервер озвучки отказывает, нажмите кнопку позже — докачает с того же места). Поиск и свободные вопросы без интернета не работают." />
                     <Label x:Name="PackStatus" FontSize="13" TextColor="{StaticResource DimColor}" />
-                    <Button x:Name="PackButton" Text="Скачать офлайн-пак Карателя" Clicked="OnPack" />
+                    <Button x:Name="PackButton" Text="Скачать офлайн-пак и голос Карателя" Clicked="OnPack" />
                 </VerticalStackLayout>
             </Border>
 

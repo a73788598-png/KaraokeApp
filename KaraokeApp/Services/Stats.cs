@@ -89,9 +89,64 @@ public static class Stats
         }
     }
 
+    // ---------- время сервера ----------
+    // Срок бана считаем по времени СЕРВЕРА, а не по часам телефона: человек не снимет бан, переведя часы вперёд.
+    // Запоминаем время сервера из последнего ответа и считаем, сколько прошло по монотонному таймеру
+    // (он не зависит от часов телефона и идёт во сне; сбрасывается только при перезагрузке).
+    static long Mono()
+    {
+#if ANDROID
+        return Android.OS.SystemClock.ElapsedRealtime() / 1000;
+#elif IOS
+        try { return (long)(clock_gettime_nsec_np(6) / 1_000_000_000UL); } catch { return Environment.TickCount64 / 1000; }
+#else
+        return Environment.TickCount64 / 1000;
+#endif
+    }
+#if IOS
+    [System.Runtime.InteropServices.DllImport("/usr/lib/libSystem.dylib")]
+    static extern ulong clock_gettime_nsec_np(int clockId);
+#endif
+
+    static long lastEstSave;
+
+    /// <summary>Текущее время сервера (unix, секунды). Без связи с сервером после перезагрузки время «замирает» на последнем известном — бан не истекает раньше срока.</summary>
+    public static long ServerNow()
+    {
+        try
+        {
+            long anchor = Preferences.Get("srv_now", 0L);
+            if (anchor == 0) return DateTimeOffset.UtcNow.ToUnixTimeSeconds();   // сервер ещё ни разу не отвечал
+            long mono = Mono();
+            long anchorMono = Preferences.Get("srv_mono", 0L);
+            if (mono < anchorMono)
+            {
+                // телефон перезагружали: продолжаем с последнего сохранённого значения, часы телефона не используем
+                anchor = Math.Max(anchor, Preferences.Get("srv_est", anchor));
+                anchorMono = mono;
+                Preferences.Set("srv_now", anchor); Preferences.Set("srv_mono", mono);
+            }
+            long est = anchor + (mono - anchorMono);
+            if (mono - lastEstSave >= 30 || lastEstSave > mono) { lastEstSave = mono; Preferences.Set("srv_est", est); }
+            return est;
+        }
+        catch { return DateTimeOffset.UtcNow.ToUnixTimeSeconds(); }
+    }
+
+    static void SetServerNow(long now)
+    {
+        try
+        {
+            if (now < 1_600_000_000L || now > 4_000_000_000L) return;
+            Preferences.Set("srv_now", now); Preferences.Set("srv_mono", Mono()); Preferences.Set("srv_est", now);
+            lastEstSave = Mono();
+        }
+        catch { }
+    }
+
     public static bool Banned
     {
-        get { var b = Ban; return b != null && (b.Perm || b.Until > DateTimeOffset.UtcNow.ToUnixTimeSeconds()); }
+        get { var b = Ban; return b != null && (b.Perm || b.Until > ServerNow()); }
     }
 
     public static bool HardBanned => Banned && Ban.Hard;
@@ -192,6 +247,7 @@ public static class Stats
             // ответ не от нашего сервера (портал Wi-Fi, прокси): бан не трогаем, события не теряем
             if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("stats", out _)) { Dbg.Log("статистика", "неожиданный ответ сервера"); return null; }
             lock (Gate) { Queue.RemoveAll(e => batch.Contains(e)); SaveQueue(); }
+            if (root.TryGetProperty("now", out var nowEl) && nowEl.ValueKind == JsonValueKind.Number) SetServerNow(nowEl.GetInt64());
             if (root.TryGetProperty("ban", out var bj) && bj.ValueKind == JsonValueKind.Object)
             {
                 SetBan(new BanInfo

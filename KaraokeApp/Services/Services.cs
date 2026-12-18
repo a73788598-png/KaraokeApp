@@ -234,38 +234,68 @@ public static class ModelManager
             var path = PathOf(k);
             Directory.CreateDirectory(Path.GetDirectoryName(path));
             var tmp = path + ".part";
-            using var http = new HttpClient { Timeout = TimeSpan.FromMinutes(30) };
-            // запрос идёт в фоновом потоке: на главном Android запрещает работу с сетью
-            using var resp = await Task.Run(() => http.GetAsync(Base + FileName(k), HttpCompletionOption.ResponseHeadersRead, ct), ct);
-            resp.EnsureSuccessStatusCode();
-            long? declared = resp.Content.Headers.ContentLength;
-            if (declared.HasValue && (declared.Value < 10_000_000 || declared.Value > 400_000_000))
-                throw new Exception("Неожиданный размер файла нейросети.");
-            long total = declared ?? 60_000_000;
-            await using (var src = await resp.Content.ReadAsStreamAsync(ct))
-            await using (var dst = File.Create(tmp))
+            const long Min = 10_000_000, Max = 400_000_000;
+            long total = 0;   // полный размер файла (узнаём из ответа сервера)
+            Exception last = null;
+            // Докачка: если соединение «замёрзло» (приложение свернули, iOS усыпила сеть) или оборвалось —
+            // продолжаем с того же места (Range), а не начинаем заново и не объявляем «готово».
+            for (int attempt = 0; attempt < 12; attempt++)
             {
-                var buf = new byte[1 << 16];
-                long done = 0;
-                int n;
-                while ((n = await src.ReadAsync(buf, ct)) > 0)
+                ct.ThrowIfCancellationRequested();
+                try
                 {
-                    await dst.WriteAsync(buf.AsMemory(0, n), ct);
-                    done += n;
-                    if (done > 400_000_000) throw new Exception("Файл нейросети слишком большой.");
-                    progress?.Report(Math.Min(1.0, done / (double)total));
+                    long have = File.Exists(tmp) ? new FileInfo(tmp).Length : 0;
+                    if (total > 0 && have == total) break;
+                    using var http = new HttpClient { Timeout = Timeout.InfiniteTimeSpan };
+                    using var rq = new HttpRequestMessage(HttpMethod.Get, Base + FileName(k));
+                    if (have > 0) rq.Headers.Range = new System.Net.Http.Headers.RangeHeaderValue(have, null);
+                    using var hdrCts = CancellationTokenSource.CreateLinkedTokenSource(ct); hdrCts.CancelAfter(TimeSpan.FromSeconds(30));
+                    using var resp = await Task.Run(() => http.SendAsync(rq, HttpCompletionOption.ResponseHeadersRead, hdrCts.Token), hdrCts.Token);
+                    if ((int)resp.StatusCode == 416) { if (total > 0 && have >= total) break; try { File.Delete(tmp); } catch { } continue; }
+                    resp.EnsureSuccessStatusCode();
+                    bool partial = (int)resp.StatusCode == 206;
+                    if (!partial && have > 0) have = 0;   // сервер отдаёт файл целиком — качаем заново
+                    long len = resp.Content.Headers.ContentLength ?? 0;
+                    long full = partial ? (resp.Content.Headers.ContentRange?.Length ?? (len > 0 ? have + len : 0)) : len;
+                    if (full > 0)
+                    {
+                        if (full < Min || full > Max) throw new Exception("Неожиданный размер файла нейросети.");
+                        total = full;
+                    }
+                    long done = have;
+                    await using var src = await resp.Content.ReadAsStreamAsync(ct);
+                    await using var dst = new FileStream(tmp, partial ? FileMode.Append : FileMode.Create, FileAccess.Write);
+                    var buf = new byte[1 << 16];
+                    while (true)
+                    {
+                        // каждое чтение ограничено 25 с: «замороженное» соединение не висит бесконечно
+                        using var rd = CancellationTokenSource.CreateLinkedTokenSource(ct); rd.CancelAfter(TimeSpan.FromSeconds(25));
+                        int n = await src.ReadAsync(buf.AsMemory(), rd.Token);
+                        if (n <= 0) break;
+                        await dst.WriteAsync(buf.AsMemory(0, n), ct);
+                        done += n;
+                        if (done > Max) throw new Exception("Файл нейросети слишком большой.");
+                        progress?.Report(Math.Min(1.0, done / (double)(total > 0 ? total : 60_000_000)));
+                    }
+                    await dst.FlushAsync(ct);
+                    if (total > 0 && done < total) throw new IOException("Соединение оборвалось, докачиваем…");
+                    break;
+                }
+                catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+                catch (Exception ex) when (ex.Message.StartsWith("Неожиданный размер") || ex.Message.StartsWith("Файл нейросети слишком")) { try { File.Delete(tmp); } catch { } throw; }
+                catch (Exception ex)
+                {
+                    last = ex;
+                    Dbg.Log("модели", $"загрузка {k}: попытка {attempt + 1} прервана ({ex.GetType().Name}), докачиваем");
+                    await Task.Delay(1500, ct);
                 }
             }
-            // оборванная загрузка не должна выглядеть как готовая модель
-            var got = new FileInfo(tmp).Length;
-            if (got < 10_000_000 || (declared.HasValue && got != declared.Value))
-            {
-                try { File.Delete(tmp); } catch { }
-                throw new Exception("Нейросеть скачалась не полностью — повторите.");
-            }
+            long got = File.Exists(tmp) ? new FileInfo(tmp).Length : 0;
+            if (got < Min || (total > 0 && got != total))
+                throw new Exception("Нейросеть скачалась не полностью (" + (got / 1048576) + " МБ" + (total > 0 ? " из " + total / 1048576 : "") + "). Нажмите ещё раз — докачается с того же места." + (last != null ? " " + last.Message : ""));
             File.Move(tmp, path, true);
+            progress?.Report(1);
         }
-        catch (Exception) when (CleanTmp(PathOf(k) + ".part")) { throw; }
         finally { Gate.Release(); }
     }
 }
