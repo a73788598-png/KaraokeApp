@@ -10,11 +10,34 @@ namespace KaraokeApp;
 static class PageRevive
 {
     public static string LastFix = "";
+    static bool hooked;
+    static DateTime lastRun = DateTime.MinValue;
+    static int touchGen;
+    static int dumps;
 
-    public static void Run()
+    /// <summary>Пустая страница возникает без перехода (Navigated не приходит) — поэтому проверяем и после касаний (с задержкой, не чаще раза в 1,5 с).</summary>
+    static void Hook()
+    {
+        if (hooked) return;
+        hooked = true;
+        TouchHub.Touch += (pt, ph) =>
+        {
+            if (ph != UITouchPhase.Ended) return;
+            int g = ++touchGen;
+            Task.Delay(700).ContinueWith(_ => MainThread.BeginInvokeOnMainThread(() =>
+            {
+                if (g != touchGen || (DateTime.Now - lastRun).TotalSeconds < 1.5) return;
+                Run(true);
+            }));
+        };
+    }
+
+    public static void Run(bool quiet = false)
     {
         try
         {
+            Hook();
+            lastRun = DateTime.Now;
             var page = Shell.Current?.CurrentPage;
             if (page?.Handler?.PlatformView is not UIView v) return;
             var notes = new List<string>();
@@ -58,8 +81,41 @@ static class PageRevive
                 foreach (var c in x.Subviews) WalkScroll(c, d + 1);
             }
             WalkScroll(v, 0);
+            // «живая, но пустая»: прокрутка есть, а содержимое внутри нулевой высоты / MAUI-содержимое без размера
+            bool blank = false;
+            void WalkBlank(UIView x, int d)
+            {
+                if (d > 7 || blank) return;
+                if (x is UIScrollView sv && sv.Bounds.Height > 200 && sv.ContentSize.Height < 60) blank = true;
+                foreach (var c in x.Subviews) WalkBlank(c, d + 1);
+            }
+            WalkBlank(v, 0);
+            if (page is ContentPage cp2 && cp2.Content != null && v.Frame.Height > 200 && (cp2.Content.Height < 1 || cp2.Content.Width < 1)) blank = true;
+            if (blank)
+            {
+                notes.Add("пустая раскладка");
+                try
+                {
+                    if (page is ContentPage cp3 && cp3.Content is View old)
+                    {
+                        cp3.Content = null; cp3.Content = old;   // пересобираем нативное содержимое
+                        old.InvalidateMeasure();
+                    }
+                }
+                catch { }
+                string tree = "";
+                void Dump(UIView x, int d)
+                {
+                    if (d > 5 || tree.Length > 1500) return;
+                    tree += $"\n{new string(' ', d)}{x.GetType().Name} {x.Frame.X:0},{x.Frame.Y:0} {x.Frame.Width:0}x{x.Frame.Height:0}{(x.Hidden ? " H" : "")}{(x.Alpha < 1 ? " a=" + x.Alpha.ToString("0.0") : "")}";
+                    foreach (var c in x.Subviews) Dump(c, d + 1);
+                }
+                if (dumps++ < 5) Dump(v, 0); else tree = " (дерево уже записано)";
+                KaraokeApp.Services.Dbg.Log("страница", "ПУСТАЯ — дерево до исправления:" + tree);
+            }
             v.SetNeedsLayout();
             KaraokeApp.Services.Dbg.Log("страница", page.GetType().Name + (notes.Count > 0 ? " ПРОБЛЕМА: " + string.Join(", ", notes) : " ок") + scrollInfo + $" [вид {v.Frame.Width:0}x{v.Frame.Height:0}, подвидов {v.Subviews.Length}]");
+            if (notes.Count > 0 && quiet && blank) { LastFix = DateTime.Now.ToString("HH:mm:ss") + " " + page.GetType().Name + ": " + string.Join(", ", notes); return; }
             if (notes.Count > 0)
             {
                 LastFix = DateTime.Now.ToString("HH:mm:ss") + " " + page.GetType().Name + ": " + string.Join(", ", notes);
