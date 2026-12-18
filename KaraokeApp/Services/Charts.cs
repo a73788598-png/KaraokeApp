@@ -380,7 +380,7 @@ public static class CoverCache
                     if (r.TryGetProperty("album", out var al) && al.TryGetProperty("cover_medium", out var c))
                     {
                         bool expl = r.TryGetProperty("explicit_lyrics", out var ex) && ex.ValueKind == JsonValueKind.True;
-                        return (HttpsOnly(c.GetString()), expl);
+                        return (Charts.HttpsOnly(c.GetString()), expl);
                     }
         }
         return (null, false);
