@@ -366,68 +366,7 @@ function wavFromPcm(pcm, rate) {
   const out = new Uint8Array(44 + pcm.length); out.set(new Uint8Array(h), 0); out.set(pcm, 44); return out;
 }
 function b64bytes(b) { const s = atob(b); const a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return a; }
-
-// ---------- Озвучка нейроголосами Microsoft Edge (неофициальный канал «Прочитать вслух»; без ключа и квоты) ----------
-// ВАЖНО: для рекламы/платных функций убрать (условия Microsoft). Если канал изменится — озвучка вернётся к Gemini/системному голосу.
-const EDGE_TOKEN = "6A5AA1D4EAFF4E9FB37E23D68491D6F4";
-const EDGE_VER = "143.0.3650.75";
-const EDGE_VOICES = { Svetlana: "ru-RU-SvetlanaNeural", Dmitry: "ru-RU-DmitryNeural", Dariya: "ru-RU-DariyaNeural" };
-const GEMINI_MALE = ["Puck", "Charon", "Fenrir", "Orus"];
-function hex(buf) { return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, "0")).join(""); }
-async function edgeGec() {
-  let t = Math.floor(Date.now() / 1000) + 11644473600; t -= t % 300; t = BigInt(t) * 10000000n;
-  const h = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(String(t) + EDGE_TOKEN));
-  return hex(h).toUpperCase();
-}
-function xmlEsc(s) { return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;"); }
-let edgeDown = 0; // до какого времени (мс) не пробуем Edge после отказа
-async function edgeSpeak(text, voiceName, format) {
-  const gec = await edgeGec();
-  const muid = hex(crypto.getRandomValues(new Uint8Array(16))).toUpperCase();
-  const url = "https://speech.platform.bing.com/consumer/speech/synthesize/readaloud/edge/v1?TrustedClientToken=" + EDGE_TOKEN +
-    "&Sec-MS-GEC=" + gec + "&Sec-MS-GEC-Version=1-" + EDGE_VER + "&ConnectionId=" + hex(crypto.getRandomValues(new Uint8Array(16)));
-  const r = await fetch(url, { headers: {
-    Upgrade: "websocket", Pragma: "no-cache", "Cache-Control": "no-cache",
-    Origin: "chrome-extension://jdiccldimpdaibmpdkjnbmckianbfold",
-    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/" + EDGE_VER.split(".")[0] + ".0.0.0 Safari/537.36 Edg/" + EDGE_VER.split(".")[0] + ".0.0.0",
-    "Accept-Language": "en-US,en;q=0.9", Cookie: "muid=" + muid + ";",
-  } });
-  const ws = r.webSocket;
-  if (!ws) throw new Error("edge ws " + r.status);
-  ws.accept();
-  const chunks = []; let total = 0;
-  const done = new Promise((resolve, reject) => {
-    const to = setTimeout(() => { try { ws.close(); } catch (e) {} reject(new Error("edge timeout")); }, 12000);
-    ws.addEventListener("message", ev => {
-      const d = ev.data;
-      if (typeof d === "string") { if (d.includes("Path:turn.end")) { clearTimeout(to); resolve(); } return; }
-      const u = new Uint8Array(d); if (u.length < 2) return;
-      const hl = (u[0] << 8) | u[1];
-      const head = new TextDecoder().decode(u.subarray(2, 2 + hl));
-      if (head.includes("Path:audio")) { const a = u.subarray(2 + hl); if (a.length) { chunks.push(a); total += a.length; } }
-    });
-    ws.addEventListener("close", () => { clearTimeout(to); resolve(); });
-    ws.addEventListener("error", () => { clearTimeout(to); reject(new Error("edge ws error")); });
-  });
-  const ts = new Date().toUTCString().replace("GMT", "GMT+0000 (Coordinated Universal Time)");
-  ws.send("X-Timestamp:" + ts + "\r\nContent-Type:application/json; charset=utf-8\r\nPath:speech.config\r\n\r\n" +
-    '{"context":{"synthesis":{"audio":{"metadataoptions":{"sentenceBoundaryEnabled":"false","wordBoundaryEnabled":"false"},"outputFormat":"' + format + '"}}}}\r\n');
-  const ssml = "<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' xml:lang='ru-RU'><voice name='" + voiceName + "'><prosody pitch='+0Hz' rate='+0%' volume='+0%'>" + xmlEsc(text) + "</prosody></voice></speak>";
-  ws.send("X-RequestId:" + hex(crypto.getRandomValues(new Uint8Array(16))) + "\r\nContent-Type:application/ssml+xml\r\nX-Timestamp:" + ts + "Z\r\nPath:ssml\r\n\r\n" + ssml);
-  await done;
-  try { ws.close(); } catch (e) {}
-  if (total < 200) throw new Error("edge empty");
-  const out = new Uint8Array(total); let o = 0; for (const c of chunks) { out.set(c, o); o += c.length; }
-  return out;
-}
-async function edgeWav(text, shortName) {
-  const name = EDGE_VOICES[shortName] || EDGE_VOICES.Svetlana;
-  const b = await edgeSpeak(text, name, "riff-24khz-16bit-mono-pcm");
-  if (b[0] === 0x52 && b[1] === 0x49) return b;      // уже WAV
-  return wavFromPcm(b, 24000);                        // сырой PCM — оборачиваем
-}
 const TTS_HOUR = 240, TTS_DAY = 2000;
-let geminiDown = 0;
 async function tts(req, env) {
   if (!env.GEMINI_KEY) return jsonNC({ error: "server key is not set" }, 500);
   const rj = await readJson(req, 4000);
@@ -435,8 +374,7 @@ async function tts(req, env) {
   const body = rj.v;
   const text = String(body?.text || "").replace(/\s+/g, " ").trim().slice(0, 450);
   if (!text) return jsonNC({ error: "no text" }, 400);
-  const voice = (TTS_VOICES.includes(body?.voice) || EDGE_VOICES[body?.voice]) ? body.voice : "Kore";
-  const isEdge = !!EDGE_VOICES[voice];
+  const voice = TTS_VOICES.includes(body?.voice) ? body.voice : "Kore";
   // Фразы офлайн-пака общие для всех: готовую озвучку берём из общего кэша (мгновенно, без лимитов и без Gemini)
   const pack = body?.pack === true && env.AUTH_KV;
   let ckey = "";
@@ -449,15 +387,8 @@ async function tts(req, env) {
     } catch (e) { ckey = ""; }
   }
   if (limited(req, TTS_HOUR, "tts") || limitedDay(req, TTS_DAY, "tts")) return jsonNC({ error: "limit" }, 429);
-  if (isEdge) {
-    try {
-      const wav = await edgeWav(text, voice);
-      if (ckey && wav.byteLength > 100 && wav.byteLength < 2_000_000) { try { await env.AUTH_KV.put(ckey, wav); } catch (e) {} }
-      return new Response(wav, { status: 200, headers: { "content-type": "audio/wav", "cache-control": "no-store", "x-tts-model": "edge" } });
-    } catch (e) { return jsonNC({ error: "tts unavailable", status: 502, models: ["edge:" + String(e && e.message || e).slice(0, 60)] }, 502); }
-  }
   let last = 502; const stats = [];
-  for (const model of (Date.now() < geminiDown ? [] : ["gemini-3.1-flash-tts-preview", "gemini-3.8-flash-tts", "gemini-2.5-flash-preview-tts"])) {
+  for (const model of ["gemini-3.1-flash-tts-preview", "gemini-3.8-flash-tts", "gemini-2.5-flash-preview-tts"]) {
     try {
       const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
         method: "POST",
@@ -478,11 +409,6 @@ async function tts(req, env) {
       return new Response(bytes, { status: 200, headers: { "content-type": "audio/wav", "cache-control": "no-store", "x-tts-model": model } });
     } catch (e) { continue; }
   }
-  if (!stats.length || stats.every(x => /:(429|5\d\d)$/.test(x))) geminiDown = Date.now() + 5 * 60 * 1000;   // Gemini недоступен — 5 минут сразу идём на Edge
-  try {
-    const wav = await edgeWav(text, GEMINI_MALE.includes(voice) ? "Dmitry" : "Svetlana");
-    return new Response(wav, { status: 200, headers: { "content-type": "audio/wav", "cache-control": "no-store", "x-tts-model": "edge-fallback" } });   // в общий кэш пака не кладём
-  } catch (e) { stats.push("edge:" + String(e && e.message || e).slice(0, 60)); }
   return jsonNC({ error: "tts unavailable", status: last, models: stats }, 502);
 }
 
