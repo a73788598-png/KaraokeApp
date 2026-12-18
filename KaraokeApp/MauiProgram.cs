@@ -81,13 +81,16 @@ public static class MauiProgram
         {
             try
             {
-                if (view is Button b && b.StyleId == "glassbtn")
+                if (view is Button b && (b.StyleId == "glassbtn" || b.StyleId == "glassbtnacc"))
                 {
                     b.BackgroundColor = Colors.Transparent;
                     b.BorderWidth = 0;
                     b.TextColor = Colors.White;   // раньше текст «Готово» был серым, как у выключенной кнопки
                     b.IsEnabled = true;
-                    NativeGlass.Attach(handler.PlatformView, -1, 0.06f);
+                    if (b.StyleId == "glassbtnacc")   // акцентная стеклянная кнопка: розовый тинт стекла
+                        NativeGlass.Attach(handler.PlatformView, 20, 0.10f, false, UIKit.UIColor.FromRGBA(0.93f, 0.28f, 0.60f, 0.45f));
+                    else
+                        NativeGlass.Attach(handler.PlatformView, -1, 0.06f);
                 }
             }
             catch { }
@@ -148,9 +151,9 @@ public static class MauiProgram
             {
                 try
                 {
-                    if (view is Button b && b.StyleId == "glassbtn")
+                    if (view is Button b && (b.StyleId == "glassbtn" || b.StyleId == "glassbtnacc"))
                     {
-                        b.BackgroundColor = Color.FromArgb("#8C150F22");
+                        b.BackgroundColor = Color.FromArgb(b.StyleId == "glassbtnacc" ? "#99EC4899" : "#8C150F22");
                         b.BorderColor = Color.FromArgb("#40FFFFFF");
                         b.BorderWidth = 1;
                         b.TextColor = Colors.White;
