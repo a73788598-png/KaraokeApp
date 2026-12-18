@@ -77,7 +77,7 @@
                         </Grid>
                     </DataTemplate>
                 </CollectionView.ItemTemplate>
-                <CollectionView.Footer><BoxView HeightRequest="{OnPlatform iOS=200, Android=0}" Color="Transparent" /></CollectionView.Footer>
+                <CollectionView.Footer><BoxView HeightRequest="{OnPlatform iOS=200, Android=140}" Color="Transparent" /></CollectionView.Footer>
             </CollectionView>
             <BoxView VerticalOptions="Start" HeightRequest="22" Margin="-20,0,-20,0" InputTransparent="True">
               <BoxView.Background><LinearGradientBrush StartPoint="0,0" EndPoint="0,1"><GradientStop Color="#F20A0A0F" Offset="0.0"/><GradientStop Color="#000A0A0F" Offset="1.0"/></LinearGradientBrush></BoxView.Background>

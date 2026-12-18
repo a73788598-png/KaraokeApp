@@ -8,7 +8,7 @@
              Title="Главная">
   <Grid RowDefinitions="*,Auto" SafeAreaEdges="{OnPlatform iOS='Container,Container,Container,None', Android=Container}">
     <ScrollView Grid.RowSpan="2">
-      <VerticalStackLayout Padding="{OnPlatform iOS='20,24,20,200', Android='20,24,20,16'}" Spacing="18">
+      <VerticalStackLayout Padding="{OnPlatform iOS='20,24,20,200', Android='20,24,20,140'}" Spacing="18">
 
         <Grid ColumnDefinitions="*,Auto">
           <Label FontSize="30" FontAttributes="Bold" VerticalOptions="Center">

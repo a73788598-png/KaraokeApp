@@ -59,7 +59,7 @@
           </DataTemplate>
         </CollectionView.ItemTemplate>
         <CollectionView.Footer>
-          <BoxView HeightRequest="{OnPlatform iOS=200, Android=12}" Color="Transparent" />
+          <BoxView HeightRequest="{OnPlatform iOS=200, Android=140}" Color="Transparent" />
         </CollectionView.Footer>
       </CollectionView>
     </RefreshView>

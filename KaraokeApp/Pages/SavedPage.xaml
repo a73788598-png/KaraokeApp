@@ -16,7 +16,7 @@
                 <Label x:Name="EmptyLabel" Margin="20,16" FontSize="15" TextColor="{StaticResource MutedColor}"
                        Text="Нажмите сердечко у любого трека в чартах, поиске или рекомендациях — он появится здесь. Скачивать его не обязательно." />
             </CollectionView.EmptyView>
-            <CollectionView.Footer><BoxView HeightRequest="{OnPlatform iOS=200, Android=20}" Color="Transparent" /></CollectionView.Footer>
+            <CollectionView.Footer><BoxView HeightRequest="{OnPlatform iOS=200, Android=140}" Color="Transparent" /></CollectionView.Footer>
             <CollectionView.ItemTemplate>
                 <DataTemplate x:DataType="s:SavedItem">
                     <Grid Padding="20,7" ColumnDefinitions="56,*,Auto" ColumnSpacing="12">
