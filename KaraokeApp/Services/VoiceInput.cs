@@ -115,7 +115,7 @@ public static class VoiceInput
         finally
         {
             try { engine.Stop(); input.RemoveTapOnBus(0); req.EndAudio(); task?.Cancel(); } catch { }
-            try { session.SetMode(AVFoundation.AVAudioSession.ModeDefault, out _); session.SetCategory(AVFoundation.AVAudioSession.CategoryPlayback, out _); session.SetActive(true, out _); } catch { }
+            try { KaratelVoice.ForceSpeaker(); } catch { }
         }
         return text;
     }

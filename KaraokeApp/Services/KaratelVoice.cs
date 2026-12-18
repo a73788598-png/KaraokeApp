@@ -232,6 +232,20 @@ public static class KaratelVoice
         try { synth?.StopSpeaking(AVFoundation.AVSpeechBoundary.Immediate); } catch { }
     }
 
+    /// <summary>Всегда громкий динамик (не разговорный у уха): режим «звонка» по умолчанию уводит звук в разговорный динамик, и Каратель слышал сам себя.</summary>
+    public static void ForceSpeaker()
+    {
+        try
+        {
+            var ses = AVFoundation.AVAudioSession.SharedInstance();
+            ses.SetCategory(AVFoundation.AVAudioSession.CategoryPlayAndRecord,
+                AVFoundation.AVAudioSessionCategoryOptions.DefaultToSpeaker | AVFoundation.AVAudioSessionCategoryOptions.AllowBluetoothA2DP, out _);
+            ses.SetActive(true, out _);
+            ses.OverrideOutputAudioPort(AVFoundation.AVAudioSessionPortOverride.Speaker, out _);
+        }
+        catch { }
+    }
+
     static async Task<bool> PlayWav(byte[] wav, CancellationToken ct)
     {
         try
@@ -240,12 +254,7 @@ public static class KaratelVoice
             if (p == null) { Dbg.Log("голос", "AVAudioPlayer: " + err?.LocalizedDescription); return false; }
             player = p;
             p.Volume = 1f;
-            try
-            {
-                var ses = AVFoundation.AVAudioSession.SharedInstance();
-                ses.OverrideOutputAudioPort(AVFoundation.AVAudioSessionPortOverride.Speaker, out _);   // громкий динамик по умолчанию
-            }
-            catch { }
+            ForceSpeaker();
             p.MeteringEnabled = true;
             p.PrepareToPlay(); p.Play();
             while (p.Playing && !ct.IsCancellationRequested)
@@ -261,6 +270,7 @@ public static class KaratelVoice
 
     static async Task SystemSpeak(string text, CancellationToken ct)
     {
+        ForceSpeaker();
         synth ??= new AVFoundation.AVSpeechSynthesizer();
         var u = new AVFoundation.AVSpeechUtterance(text) { Voice = AVFoundation.AVSpeechSynthesisVoice.FromLanguage("ru-RU"), Rate = 0.5f };
         synth.SpeakUtterance(u);
