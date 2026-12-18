@@ -49,7 +49,7 @@ static class PageRevive
                     double minY = -(double)ins.Top;
                     double y = (double)sv.ContentOffset.Y;
                     if (scrollInfo.Length < 120) scrollInfo += $" [прокрутка y={y:0} из {minY:0}…{maxY:0}, высота {sv.ContentSize.Height:0}]";
-                    if (y > maxY + 2 || y < minY - 2)
+                    if (y > maxY + 120 || y < minY - 120)   // малое выхождение за край — обычная «резинка» прокрутки, не пустая страница
                     {
                         sv.SetContentOffset(new CoreGraphics.CGPoint(sv.ContentOffset.X, Math.Clamp(y, minY, maxY)), false);
                         notes.Add($"scroll:{y:0}");
