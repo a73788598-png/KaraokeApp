@@ -46,9 +46,9 @@ public class PlaybackService : Service
 
         switch (intent?.Action)
         {
-            case ActPrev: MainThread.BeginInvokeOnMainThread(Playback.Previous); break;
-            case ActNext: MainThread.BeginInvokeOnMainThread(() => Playback.Next(auto: false)); break;
-            case ActToggle: MainThread.BeginInvokeOnMainThread(Playback.Toggle); break;
+            case ActPrev: MainThread.BeginInvokeOnMainThread(() => { if (!Stats.HardBanned) Playback.Previous(); }); break;
+            case ActNext: MainThread.BeginInvokeOnMainThread(() => { if (!Stats.HardBanned) Playback.Next(auto: false); }); break;
+            case ActToggle: MainThread.BeginInvokeOnMainThread(() => { if (!Stats.HardBanned) Playback.Toggle(); }); break;
             case ActShuffle: MainThread.BeginInvokeOnMainThread(Playback.ToggleShuffle); break;
             case ActRepeat: MainThread.BeginInvokeOnMainThread(Playback.CycleRepeat); break;
         }
@@ -96,13 +96,12 @@ public class PlaybackService : Service
         var t = Playback.Track;
         bool playing = Playback.IsPlaying;
         var open = PackageManager.GetLaunchIntentForPackage(PackageName);
-        var contentPi = PendingIntent.GetActivity(this, 0, open, PendingIntentFlags.Immutable | PendingIntentFlags.UpdateCurrent);
+        PendingIntent contentPi = open == null ? null : PendingIntent.GetActivity(this, 0, open, PendingIntentFlags.Immutable | PendingIntentFlags.UpdateCurrent);
 
         var b = Build.VERSION.SdkInt >= BuildVersionCodes.O ? new Notification.Builder(this, Channel) : new Notification.Builder(this);
         b.SetSmallIcon(Resource.Drawable.ic_stat_music)
          .SetContentTitle(t?.Title ?? "KaraNova")
          .SetContentText(t?.Artist ?? "")
-         .SetContentIntent(contentPi)
          .SetOngoing(playing)
          .SetShowWhen(false)
          .SetVisibility(NotificationVisibility.Public)
@@ -112,6 +111,7 @@ public class PlaybackService : Service
          .AddAction(new Notification.Action.Builder(Android.Resource.Drawable.IcMediaNext, "Дальше", Act(ActNext, 3)).Build())
          .AddAction(new Notification.Action.Builder(Resource.Drawable.ic_shuffle, Playback.Shuffle ? "Перемешивание: вкл" : "Перемешать", Act(ActShuffle, 4)).Build())
          .AddAction(new Notification.Action.Builder(Resource.Drawable.ic_repeat, Playback.Repeat switch { 1 => "Повтор: все", 2 => "Повтор: один", _ => "Повтор" }, Act(ActRepeat, 5)).Build());
+        if (contentPi != null) b.SetContentIntent(contentPi);
         if (cover != null) b.SetLargeIcon(cover);
         var style = new Notification.MediaStyle().SetShowActionsInCompactView(0, 1, 2);
         if (session != null) style.SetMediaSession(session.SessionToken);
@@ -123,16 +123,20 @@ public class PlaybackService : Service
 
     sealed class SessionCallback : MediaSession.Callback
     {
-        public override void OnPlay() { if (!Playback.IsPlaying) Playback.Toggle(); }
-        public override void OnPause() { if (Playback.IsPlaying) Playback.Toggle(); }
-        public override void OnStop() { Playback.Pause(); }
-        public override void OnSkipToNext() => Playback.Next(auto: false);
-        public override void OnSkipToPrevious() => Playback.Previous();
-        public override void OnSeekTo(long pos) { Playback.Player?.Seek(pos / 1000.0); }
+        public override void OnPlay() { try { if (Stats.HardBanned) return; if (!Playback.IsPlaying) Playback.Toggle(); } catch { } }
+        public override void OnPause() { try { if (Playback.IsPlaying) Playback.Toggle(); } catch { } }
+        public override void OnStop() { try { Playback.Pause(); } catch { } }
+        public override void OnSkipToNext() { try { if (!Stats.HardBanned) Playback.Next(auto: false); } catch { } }
+        public override void OnSkipToPrevious() { try { if (!Stats.HardBanned) Playback.Previous(); } catch { } }
+        public override void OnSeekTo(long pos) { try { if (!Stats.HardBanned && pos >= 0) Playback.Player?.Seek(pos / 1000.0); } catch { } }
         public override void OnCustomAction(string action, Bundle extras)
         {
-            if (action == ActShuffle) Playback.ToggleShuffle();
-            else if (action == ActRepeat) Playback.CycleRepeat();
+            try
+            {
+                if (action == ActShuffle) Playback.ToggleShuffle();
+                else if (action == ActRepeat) Playback.CycleRepeat();
+            }
+            catch { }
         }
     }
 

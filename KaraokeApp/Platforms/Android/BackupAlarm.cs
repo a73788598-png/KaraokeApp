@@ -21,6 +21,7 @@ public static class BackupAlarm
     {
         var c = Android.App.Application.Context;
         var am = (AlarmManager)c.GetSystemService(Context.AlarmService);
+        if (am == null) return;
         long ms = new DateTimeOffset(local).ToUnixTimeMilliseconds();
         var pi = Pending(c);
         bool exact = Build.VERSION.SdkInt < BuildVersionCodes.S || am.CanScheduleExactAlarms();
@@ -32,7 +33,7 @@ public static class BackupAlarm
     {
         var c = Android.App.Application.Context;
         var am = (AlarmManager)c.GetSystemService(Context.AlarmService);
-        am.Cancel(Pending(c));
+        am?.Cancel(Pending(c));
     }
 }
 
@@ -71,8 +72,12 @@ public class BackupService : Service
         }
         var b = Build.VERSION.SdkInt >= BuildVersionCodes.O ? new Notification.Builder(this, Channel) : new Notification.Builder(this);
         b.SetContentTitle("KaraNova").SetContentText("Копирую треки на ваш диск…").SetSmallIcon(Android.Resource.Drawable.StatSysUpload).SetOngoing(true);
-        if (Build.VERSION.SdkInt >= BuildVersionCodes.Q) StartForeground(NotifId, b.Build(), ForegroundService.TypeDataSync);
-        else StartForeground(NotifId, b.Build());
+        try
+        {
+            if (Build.VERSION.SdkInt >= BuildVersionCodes.Q) StartForeground(NotifId, b.Build(), ForegroundService.TypeDataSync);
+            else StartForeground(NotifId, b.Build());
+        }
+        catch { StopSelf(); return StartCommandResult.NotSticky; }   // запуск из фона запрещён системой — не падаем
 
         _ = Task.Run(async () =>
         {
@@ -80,8 +85,7 @@ public class BackupService : Service
             catch { }
             finally
             {
-                StopForeground(StopForegroundFlags.Remove);
-                StopSelf();
+                try { StopForeground(StopForegroundFlags.Remove); StopSelf(); } catch { }
             }
         });
         return StartCommandResult.NotSticky;

@@ -30,8 +30,15 @@ public partial class TrackEditPage : ContentPage
             var f = track.CoverFile;
             if (f != null)
             {
-                var bytes = File.ReadAllBytes(f);
-                CoverImage.Source = ImageSource.FromStream(() => new MemoryStream(bytes));
+                try
+                {
+                    if (File.Exists(f))
+                    {
+                        var bytes = File.ReadAllBytes(f);
+                        CoverImage.Source = ImageSource.FromStream(() => new MemoryStream(bytes));
+                    }
+                }
+                catch (Exception ex) { KaraokeApp.Services.Dbg.Log("обложка", ex.Message); }
             }
         }
         LyricsButton.Text = track.HasLyrics ? "Изменить текст песни" : "Добавить текст песни";
@@ -62,20 +69,24 @@ public partial class TrackEditPage : ContentPage
 
     async void OnFindCover(object sender, EventArgs e)
     {
-        Busy.IsVisible = Busy.IsRunning = true;
         try
         {
-            var bytes = await CoverArt.FindAsync(TitleEntry.Text?.Trim(), ArtistEntry.Text?.Trim());
-            if (bytes == null)
-                await DisplayAlert("Не нашли точного совпадения", "Чужую картинку ставить не будем. Проверьте название и исполнителя, нажмите «Найти в Google» и выберите картинку из галереи.", "OK");
-            else
-                ShowCover(bytes);
+            Busy.IsVisible = Busy.IsRunning = true;
+            try
+            {
+                var bytes = await CoverArt.FindAsync(TitleEntry.Text?.Trim(), ArtistEntry.Text?.Trim());
+                if (bytes == null)
+                    await DisplayAlert("Не нашли точного совпадения", "Чужую картинку ставить не будем. Проверьте название и исполнителя, нажмите «Найти в Google» и выберите картинку из галереи.", "OK");
+                else
+                    ShowCover(bytes);
+            }
+            catch (Exception ex)
+            {
+                await DisplayAlert("Ошибка", ex.Message, "OK");
+            }
+            Busy.IsVisible = Busy.IsRunning = false;
         }
-        catch (Exception ex)
-        {
-            await DisplayAlert("Ошибка", ex.Message, "OK");
-        }
-        Busy.IsVisible = Busy.IsRunning = false;
+        catch (Exception ex) { KaraokeApp.Services.Dbg.Log("ui", "OnFindCover: " + ex.Message); }
     }
 
     async void OnGoogleCover(object sender, EventArgs e)
@@ -91,8 +102,11 @@ public partial class TrackEditPage : ContentPage
 
     void Apply()
     {
+        if (track == null) return;
         var title = TitleEntry.Text?.Trim();
         var artist = ArtistEntry.Text?.Trim();
+        if (title != null && title.Length > 200) title = title.Substring(0, 200);
+        if (artist != null && artist.Length > 200) artist = artist.Substring(0, 200);
         if (!string.IsNullOrEmpty(title)) track.Title = title;
         if (!string.IsNullOrEmpty(artist)) track.Artist = artist;
         if (newCover != null)
@@ -105,23 +119,35 @@ public partial class TrackEditPage : ContentPage
 
     async void OnSave(object sender, EventArgs e)
     {
-        Apply();
-        await Shell.Current.GoToAsync("..");
+        try
+        {
+            Apply();
+            await Shell.Current.GoToAsync("..");
+        }
+        catch (Exception ex) { KaraokeApp.Services.Dbg.Log("nav", ex.Message); }
     }
 
     async void OnBackEdit(object sender, EventArgs e)
     {
-        Apply();
-        AppState.Current = track;
-        await Shell.Current.GoToAsync("backedit");
+        try
+        {
+            Apply();
+            AppState.Current = track;
+            await Shell.Current.GoToAsync("backedit");
+        }
+        catch (Exception ex) { KaraokeApp.Services.Dbg.Log("nav", ex.Message); }
     }
 
     async void OnLyrics(object sender, EventArgs e)
     {
-        Apply();
-        AppState.Current = track;
-        await Shell.Current.GoToAsync("lyrics");
+        try
+        {
+            Apply();
+            AppState.Current = track;
+            await Shell.Current.GoToAsync("lyrics");
+        }
+        catch (Exception ex) { KaraokeApp.Services.Dbg.Log("nav", ex.Message); }
     }
 
-    async void OnBack(object sender, EventArgs e) => await Shell.Current.GoToAsync("..");
+    async void OnBack(object sender, EventArgs e) { try { await Shell.Current.GoToAsync(".."); } catch (Exception ex) { KaraokeApp.Services.Dbg.Log("nav", ex.Message); } }
 }

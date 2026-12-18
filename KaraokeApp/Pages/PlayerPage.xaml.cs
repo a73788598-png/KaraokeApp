@@ -238,16 +238,20 @@ public partial class PlayerPage : ContentPage
 
     async void OnToggleView(object sender, EventArgs e)
     {
-        Haptic.Tap();
-        showCover = !showCover;
-        Preferences.Set("player_cover", showCover);
-        var hide = showCover ? (VisualElement)LyricsHost : BigCover;
-        var show = showCover ? (VisualElement)BigCover : LyricsHost;
-        await hide.FadeTo(0, 120);
-        ApplyView();
-        show.Opacity = 0;
-        await show.FadeTo(1, 180);
-        hide.Opacity = 1;
+        try
+        {
+            Haptic.Tap();
+            showCover = !showCover;
+            Preferences.Set("player_cover", showCover);
+            var hide = showCover ? (VisualElement)LyricsHost : BigCover;
+            var show = showCover ? (VisualElement)BigCover : LyricsHost;
+            await hide.FadeTo(0, 120);
+            ApplyView();
+            show.Opacity = 0;
+            await show.FadeTo(1, 180);
+            hide.Opacity = 1;
+        }
+        catch (Exception ex) { KaraokeApp.Services.Dbg.Log("ui", "OnToggleView: " + ex.Message); }
     }
 
     // нажатие на маленькую обложку сверху — открыть её на весь экран (или вернуть текст)
@@ -259,16 +263,24 @@ public partial class PlayerPage : ContentPage
 
     async void OnDevices(object sender, EventArgs e)
     {
-        Haptic.Press();
-        await KaraokeApp.Controls.DeviceSheet.ShowAsync();
+        try
+        {
+            Haptic.Press();
+            await KaraokeApp.Controls.DeviceSheet.ShowAsync();
+        }
+        catch (Exception ex) { KaraokeApp.Services.Dbg.Log("ui", "OnDevices: " + ex.Message); }
     }
 
     async void OnDevicesClose(object sender, EventArgs e)
     {
-        if (!DevicesOverlay.IsVisible) return;
-        Haptic.Tap();
-        await Task.WhenAll(DevicesPanel.TranslateTo(0, DevicesHeight, 220, Easing.CubicIn), DevicesDim.FadeTo(0, 200));
-        DevicesOverlay.IsVisible = false;
+        try
+        {
+            if (!DevicesOverlay.IsVisible) return;
+            Haptic.Tap();
+            await Task.WhenAll(DevicesPanel.TranslateTo(0, DevicesHeight, 220, Easing.CubicIn), DevicesDim.FadeTo(0, 200));
+            DevicesOverlay.IsVisible = false;
+        }
+        catch (Exception ex) { KaraokeApp.Services.Dbg.Log("ui", "OnDevicesClose: " + ex.Message); }
     }
 
     void OnBluetoothSettings(object sender, EventArgs e) { Haptic.Tap(); OutputRoute.OpenBluetoothSettings(); }
@@ -334,65 +346,81 @@ public partial class PlayerPage : ContentPage
 
     async void OnQueue(object sender, EventArgs e)
     {
-        Haptic.Press();
-        queueH = Math.Max(480, Height * 0.86) + 70;
-        QueuePanel.HeightRequest = queueH;
-        BuildQueue();
-        QueuePanel.TranslationY = queueH;
-        QueueDim.Opacity = 0;
-        QueueOverlay.IsVisible = true;
-        await Task.WhenAll(
-            QueuePanel.TranslateTo(0, 0, 280, Easing.CubicOut),
-            QueueDim.FadeTo(1, 220));
+        try
+        {
+            Haptic.Press();
+            queueH = Math.Max(480, Height * 0.86) + 70;
+            QueuePanel.HeightRequest = queueH;
+            BuildQueue();
+            QueuePanel.TranslationY = queueH;
+            QueueDim.Opacity = 0;
+            QueueOverlay.IsVisible = true;
+            await Task.WhenAll(
+                QueuePanel.TranslateTo(0, 0, 280, Easing.CubicOut),
+                QueueDim.FadeTo(1, 220));
+        }
+        catch (Exception ex) { KaraokeApp.Services.Dbg.Log("ui", "OnQueue: " + ex.Message); }
     }
 
     /// <summary>Потянули шторку очереди вниз — закрывается.</summary>
     async void OnQueuePan(object sender, PanUpdatedEventArgs e)
     {
-        switch (e.StatusType)
+        try
         {
-            case GestureStatus.Running:
-                QueuePanel.TranslationY = Math.Max(0, e.TotalY);
-                QueueDim.Opacity = Math.Clamp(1 - e.TotalY / queueH, 0, 1);
-                break;
-            case GestureStatus.Completed:
-            case GestureStatus.Canceled:
-                if (QueuePanel.TranslationY > 110) OnQueueClose(sender, EventArgs.Empty);
-                else await Task.WhenAll(QueuePanel.TranslateTo(0, 0, 160, Easing.CubicOut), QueueDim.FadeTo(1, 160));
-                break;
+            switch (e.StatusType)
+            {
+                case GestureStatus.Running:
+                    QueuePanel.TranslationY = Math.Max(0, e.TotalY);
+                    QueueDim.Opacity = Math.Clamp(1 - e.TotalY / queueH, 0, 1);
+                    break;
+                case GestureStatus.Completed:
+                case GestureStatus.Canceled:
+                    if (QueuePanel.TranslationY > 110) OnQueueClose(sender, EventArgs.Empty);
+                    else await Task.WhenAll(QueuePanel.TranslateTo(0, 0, 160, Easing.CubicOut), QueueDim.FadeTo(1, 160));
+                    break;
+            }
         }
+        catch (Exception ex) { KaraokeApp.Services.Dbg.Log("ui", "OnQueuePan: " + ex.Message); }
     }
 
     /// <summary>Потянули плеер за обложку/название вниз — закрывается.</summary>
     async void OnPagePan(object sender, PanUpdatedEventArgs e)
     {
-        if (Content == null) return;
-        switch (e.StatusType)
+        try
         {
-            case GestureStatus.Running:
-                Content.TranslationY = Math.Max(0, e.TotalY);
-                break;
-            case GestureStatus.Completed:
-            case GestureStatus.Canceled:
-                if (Content.TranslationY > 120)
-                {
-                    Haptic.Tap();
-                    await Shell.Current.GoToAsync("..");
-                    Content.TranslationY = 0;
-                }
-                else await Content.TranslateTo(0, 0, 160, Easing.CubicOut);
-                break;
+            if (Content == null) return;
+            switch (e.StatusType)
+            {
+                case GestureStatus.Running:
+                    Content.TranslationY = Math.Max(0, e.TotalY);
+                    break;
+                case GestureStatus.Completed:
+                case GestureStatus.Canceled:
+                    if (Content.TranslationY > 120)
+                    {
+                        Haptic.Tap();
+                        await Shell.Current.GoToAsync("..");
+                        Content.TranslationY = 0;
+                    }
+                    else await Content.TranslateTo(0, 0, 160, Easing.CubicOut);
+                    break;
+            }
         }
+        catch (Exception ex) { KaraokeApp.Services.Dbg.Log("ui", "OnPagePan: " + ex.Message); }
     }
 
     async void OnQueueClose(object sender, EventArgs e)
     {
-        if (!QueueOverlay.IsVisible) return;
-        Haptic.Tap();
-        await Task.WhenAll(
-            QueuePanel.TranslateTo(0, queueH, 220, Easing.CubicIn),
-            QueueDim.FadeTo(0, 200));
-        QueueOverlay.IsVisible = false;
+        try
+        {
+            if (!QueueOverlay.IsVisible) return;
+            Haptic.Tap();
+            await Task.WhenAll(
+                QueuePanel.TranslateTo(0, queueH, 220, Easing.CubicIn),
+                QueueDim.FadeTo(0, 200));
+            QueueOverlay.IsVisible = false;
+        }
+        catch (Exception ex) { KaraokeApp.Services.Dbg.Log("ui", "OnQueueClose: " + ex.Message); }
     }
 
     void OnQueueShuffle(object sender, TappedEventArgs e) { Haptic.Tap(); Playback.ToggleShuffle(); BuildQueue(); }
@@ -823,28 +851,32 @@ public partial class PlayerPage : ContentPage
     /// <summary>«Проверить подпевки»: Gemini заново слушает трек. Если подпевок нет, бэк-дорожка отключается.</summary>
     async void OnBackCheck(object sender, TappedEventArgs e)
     {
-        var t = track;
-        if (t == null || t.Mode != "neural") { await DisplayAlert("Подпевки", "Проверка работает для треков, разделённых нейросетью.", "OK"); return; }
-        if (!GeminiBack.Enabled) { await DisplayAlert("Нужен Gemini", "Нет связи с сервером Gemini. Можно вставить свой ключ в «Настройках».", "OK"); return; }
-        if (string.IsNullOrWhiteSpace(t.SyncedLyrics)) { await DisplayAlert("Подпевки", "Сначала нужен текст трека.", "OK"); return; }
-        Haptic.Tap();
-        BackCheckLabel.Text = "Gemini слушает трек…";
-        BackCheckLabel.IsEnabled = false;
-        backCheckCts?.Cancel();
-        backCheckCts = new CancellationTokenSource();
         try
         {
-            await GeminiBack.AnalyzeAsync(t, backCheckCts.Token);
-            if (t != track) return;
-            if (words != null) await ApplyBackAsync(t, LyricLine.ParseLrc(t.SyncedLyrics), words);
-            int n = GeminiBack.Parse(t.AiBack).Count;
-            await DisplayAlert("Проверка подпевок", n == 0
-                ? "Подпевок в этом треке не найдено. Остатки голоса в режиме караоке теперь не слышны. Если подпевки всё-таки есть, отметьте их через карандашик → «Изменить подпевки»."
-                : $"Найдено строк с подпевками: {n}. Если что-то не так, исправьте через карандашик → «Изменить подпевки».", "OK");
+            var t = track;
+            if (t == null || t.Mode != "neural") { await DisplayAlert("Подпевки", "Проверка работает для треков, разделённых нейросетью.", "OK"); return; }
+            if (!GeminiBack.Enabled) { await DisplayAlert("Нужен Gemini", "Нет связи с сервером Gemini. Можно вставить свой ключ в «Настройках».", "OK"); return; }
+            if (string.IsNullOrWhiteSpace(t.SyncedLyrics)) { await DisplayAlert("Подпевки", "Сначала нужен текст трека.", "OK"); return; }
+            Haptic.Tap();
+            BackCheckLabel.Text = "Gemini слушает трек…";
+            BackCheckLabel.IsEnabled = false;
+            backCheckCts?.Cancel();
+            backCheckCts = new CancellationTokenSource();
+            try
+            {
+                await GeminiBack.AnalyzeAsync(t, backCheckCts.Token);
+                if (t != track) return;
+                if (words != null) await ApplyBackAsync(t, LyricLine.ParseLrc(t.SyncedLyrics), words);
+                int n = GeminiBack.Parse(t.AiBack).Count;
+                await DisplayAlert("Проверка подпевок", n == 0
+                    ? "Подпевок в этом треке не найдено. Остатки голоса в режиме караоке теперь не слышны. Если подпевки всё-таки есть, отметьте их через карандашик → «Изменить подпевки»."
+                    : $"Найдено строк с подпевками: {n}. Если что-то не так, исправьте через карандашик → «Изменить подпевки».", "OK");
+            }
+            catch (OperationCanceledException) { }
+            catch (Exception ex) { await DisplayAlert("Не получилось", ex.Message, "OK"); }
+            finally { BackCheckLabel.Text = "Проверить подпевки (Gemini)"; BackCheckLabel.IsEnabled = true; }
         }
-        catch (OperationCanceledException) { }
-        catch (Exception ex) { await DisplayAlert("Не получилось", ex.Message, "OK"); }
-        finally { BackCheckLabel.Text = "Проверить подпевки (Gemini)"; BackCheckLabel.IsEnabled = true; }
+        catch (Exception ex) { KaraokeApp.Services.Dbg.Log("ui", "OnBackCheck: " + ex.Message); }
     }
 
     /// <summary>Долгое нажатие на строку, которая и так подсвечена, — отметить/снять отметку «подпевка».</summary>
@@ -1004,31 +1036,43 @@ public partial class PlayerPage : ContentPage
         }
     }
 
-    async void OnBack(object sender, EventArgs e) => await Shell.Current.GoToAsync("..");
+    async void OnBack(object sender, EventArgs e) { try { await Shell.Current.GoToAsync(".."); } catch (Exception ex) { KaraokeApp.Services.Dbg.Log("nav", ex.Message); } }
 
     async void OnEditTrack(object sender, EventArgs e)
     {
-        if (track == null) return;
-        AppState.Current = track;
-        await Shell.Current.GoToAsync("edit");
+        try
+        {
+            if (track == null) return;
+            AppState.Current = track;
+            await Shell.Current.GoToAsync("edit");
+        }
+        catch (Exception ex) { KaraokeApp.Services.Dbg.Log("ui", "OnEditTrack: " + ex.Message); }
     }
 
     async void OnEditLyrics(object sender, EventArgs e)
     {
-        if (track == null) return;
-        AppState.Current = track;
-        await Shell.Current.GoToAsync("lyrics");
+        try
+        {
+            if (track == null) return;
+            AppState.Current = track;
+            await Shell.Current.GoToAsync("lyrics");
+        }
+        catch (Exception ex) { KaraokeApp.Services.Dbg.Log("ui", "OnEditLyrics: " + ex.Message); }
     }
 
     async void OnDelete(object sender, EventArgs e)
     {
-        if (track == null) return;
-        if (!await DisplayAlert("Удалить трек?", $"«{track.Title}» и его дорожки будут удалены с телефона.", "Удалить", "Отмена"))
-            return;
-        timer?.Stop();
-        Playback.Changed -= OnPlaybackChanged;
-        if (Playback.Track?.Id == track.Id) Playback.Stop();
-        Library.Remove(track);
-        await Shell.Current.GoToAsync("..");
+        try
+        {
+            if (track == null) return;
+            if (!await DisplayAlert("Удалить трек?", $"«{track.Title}» и его дорожки будут удалены с телефона.", "Удалить", "Отмена"))
+                return;
+            timer?.Stop();
+            Playback.Changed -= OnPlaybackChanged;
+            if (Playback.Track?.Id == track.Id) Playback.Stop();
+            Library.Remove(track);
+            await Shell.Current.GoToAsync("..");
+        }
+        catch (Exception ex) { KaraokeApp.Services.Dbg.Log("ui", "OnDelete: " + ex.Message); }
     }
 }

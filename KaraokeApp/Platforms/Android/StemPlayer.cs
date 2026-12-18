@@ -104,6 +104,8 @@ public sealed class StemPlayer : IDisposable
 
     public StemPlayer(string leadPath, string backPath, string musicPath)
     {
+        try
+        {
         files[0] = new FileStream(leadPath, FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 16);
         files[1] = new FileStream(backPath, FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 16);
         files[2] = new FileStream(musicPath, FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 16);
@@ -127,6 +129,15 @@ public sealed class StemPlayer : IDisposable
         KaraokeApp.OutputRoute.Apply(track);
         thread = new Thread(Loop) { IsBackground = true, Name = "StemPlayer" };
         thread.Start();
+        }
+        catch
+        {
+            // не удалось создать плеер: не оставляем открытые файлы и AudioTrack
+            running = false;
+            try { track?.Release(); } catch { }
+            foreach (var f in files) { try { f?.Dispose(); } catch { } }
+            throw;
+        }
     }
 
     /// <summary>Применить выбранное устройство вывода (наушники/динамик) к уже играющему треку.</summary>
@@ -138,8 +149,9 @@ public sealed class StemPlayer : IDisposable
     public void Play()
     {
         if (readFrame >= totalFrames && Interlocked.Read(ref pendingSeek) < 0) Seek(0);
+        if (disposed) return;
         playing = true;
-        track.Play();
+        try { track.Play(); } catch { playing = false; }
     }
 
     public void Pause()
@@ -150,11 +162,23 @@ public sealed class StemPlayer : IDisposable
 
     public void Seek(double seconds)
     {
+        if (double.IsNaN(seconds) || double.IsInfinity(seconds)) return;
         long f = (long)(Math.Clamp(seconds, 0, Duration) * Rate);
         Interlocked.Exchange(ref pendingSeek, f);
     }
 
     void Loop()
+    {
+        try { LoopCore(); }
+        catch (Exception ex)
+        {
+            // исключение в аудио-потоке не должно ронять приложение (файл закрыт при Dispose, ошибка чтения)
+            playing = false;
+            if (!disposed) System.Diagnostics.Debug.WriteLine("StemPlayer loop: " + ex.Message);
+        }
+    }
+
+    void LoopCore()
     {
         var bytes = new byte[3][] { new byte[Block * 4], new byte[Block * 4], new byte[Block * 4] };
         var mix = new short[Block * 2];
@@ -244,13 +268,17 @@ public sealed class StemPlayer : IDisposable
         }
     }
 
+    volatile bool disposed;
+
     public void Dispose()
     {
+        if (disposed) return;
+        disposed = true;
         running = false;
         playing = false;
         try { track.Pause(); track.Flush(); track.Stop(); } catch { }
-        thread.Join(500);
+        try { thread?.Join(1000); } catch { }
         try { track.Release(); } catch { }
-        foreach (var f in files) f?.Dispose();
+        foreach (var f in files) { try { f?.Dispose(); } catch { } }
     }
 }

@@ -98,7 +98,7 @@ public partial class EqualizerPage : ContentPage
         }
     }
 
-    async void OnBack(object sender, EventArgs e) => await Shell.Current.GoToAsync("..");
+    async void OnBack(object sender, EventArgs e) { try { await Shell.Current.GoToAsync(".."); } catch (Exception ex) { KaraokeApp.Services.Dbg.Log("nav", ex.Message); } }
 }
 
 /// <summary>График эквалайзера: 6 точек, тянутся вверх-вниз.</summary>

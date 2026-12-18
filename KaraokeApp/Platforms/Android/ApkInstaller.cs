@@ -24,6 +24,17 @@ public static class ApkInstaller
     public static void Install(string apkPath)
     {
         var ctx = Platform.AppContext;
+        // файл должен лежать в нашем каталоге обновлений (внутренний кэш), быть APK нашего пакета и новее установленного
+        var root = System.IO.Path.GetFullPath(System.IO.Path.Combine(Microsoft.Maui.Storage.FileSystem.CacheDirectory, "updates")) + System.IO.Path.DirectorySeparatorChar;
+        if (!System.IO.Path.GetFullPath(apkPath).StartsWith(root, StringComparison.Ordinal))
+            throw new InvalidOperationException("Недопустимый путь обновления");
+        var info = ctx.PackageManager.GetPackageArchiveInfo(apkPath, (global::Android.Content.PM.PackageInfoFlags)0);
+        if (info == null || info.PackageName != ctx.PackageName)
+            throw new InvalidOperationException("Файл обновления не относится к приложению");
+        long newCode = Build.VERSION.SdkInt >= BuildVersionCodes.P ? info.LongVersionCode : info.VersionCode;
+        var cur = ctx.PackageManager.GetPackageInfo(ctx.PackageName, (global::Android.Content.PM.PackageInfoFlags)0);
+        long curCode = Build.VERSION.SdkInt >= BuildVersionCodes.P ? cur.LongVersionCode : cur.VersionCode;
+        if (newCode <= curCode) throw new InvalidOperationException("Версия файла не новее установленной");
         var uri = AndroidX.Core.Content.FileProvider.GetUriForFile(ctx, Authority, new Java.IO.File(apkPath));
         var intent = new Intent(Intent.ActionView);
         intent.SetDataAndType(uri, "application/vnd.android.package-archive");

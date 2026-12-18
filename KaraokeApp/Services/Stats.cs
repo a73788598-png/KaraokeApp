@@ -54,7 +54,7 @@ public static class Stats
                 Preferences.Set("karanova_dev", id);
                 devId = id;
             }
-            catch { devId = "x" + Guid.NewGuid().ToString("N"); }
+            catch { var x = "x" + Guid.NewGuid().ToString("N"); try { Preferences.Set("karanova_dev", x); } catch { } devId = x; }
             return devId;
         }
     }
@@ -83,7 +83,7 @@ public static class Stats
         {
             if (ban == null)
             {
-                try { var s = Preferences.Get("ban_json", ""); if (!string.IsNullOrEmpty(s)) ban = JsonSerializer.Deserialize<BanInfo>(s); } catch { }
+                try { var s = Preferences.Get("ban_json", ""); if (!string.IsNullOrEmpty(s)) ban = JsonSerializer.Deserialize<BanInfo>(s); } catch { ban = null; }
             }
             return ban;
         }
@@ -98,11 +98,11 @@ public static class Stats
 
     static void SetBan(BanInfo b)
     {
-        bool was = Banned;
+        bool was = Banned, wasHard = HardBanned;
         ban = b;
         try { Preferences.Set("ban_json", b == null ? "" : JsonSerializer.Serialize(b)); } catch { }
         Dbg.Log("статистика", b == null ? "бан снят/нет" : $"БАН: уровень {b.Level}, {(b.Perm ? "навсегда" : "до " + DateTimeOffset.FromUnixTimeSeconds(b.Until).LocalDateTime)}, {b.Reason}");
-        if (Banned && !was) MainThread.BeginInvokeOnMainThread(() => { if (HardBanned) { try { Playback.Stop(notify: true); } catch { } } BanChanged?.Invoke(); ShowBanPage(); });
+        if (Banned && (!was || (HardBanned && !wasHard))) MainThread.BeginInvokeOnMainThread(() => { if (HardBanned) { try { Playback.Stop(notify: true); } catch { } } BanChanged?.Invoke(); ShowBanPage(); });
         else if (!Banned && was) MainThread.BeginInvokeOnMainThread(() => BanChanged?.Invoke());
     }
 
@@ -112,7 +112,13 @@ public static class Stats
     {
         try
         {
-            if (banShown || !Banned || Shell.Current == null) return;
+            if (banShown || !Banned) return;
+            if (Shell.Current == null)
+            {
+                // оболочка ещё не создана — повторяем несколько раз
+                for (int i = 0; i < 10 && Shell.Current == null; i++) await Task.Delay(500);
+                if (Shell.Current == null || banShown || !Banned) return;
+            }
             banShown = true;
             await Shell.Current.GoToAsync("ban");
         }
@@ -135,7 +141,7 @@ public static class Stats
         get
         {
             if (queue != null) return queue;
-            try { queue = JsonSerializer.Deserialize<List<Ev>>(Preferences.Get("stats_q", "[]")) ?? new(); } catch { queue = new(); }
+            try { queue = JsonSerializer.Deserialize<List<Ev>>(Preferences.Get("stats_q", "[]")) ?? new(); queue.RemoveAll(e => e == null || string.IsNullOrEmpty(e.k)); while (queue.Count > 300) queue.RemoveAt(0); } catch { queue = new(); }
             return queue;
         }
     }
@@ -173,18 +179,27 @@ public static class Stats
         {
             var body = JsonSerializer.Serialize(new { dev = DeviceId, events = batch, keys = keys?.ToArray() ?? Array.Empty<string>() });
             using var resp = await Http.PostAsync(Url, new StringContent(body, Encoding.UTF8, "application/json"));
-            if (!resp.IsSuccessStatusCode) { Dbg.Log("статистика", "сервер ответил " + (int)resp.StatusCode); return null; }
+            if (!resp.IsSuccessStatusCode)
+            {
+                int code = (int)resp.StatusCode;
+                Dbg.Log("статистика", "сервер ответил " + code);
+                // «битая» пачка (400/413) не должна застревать в очереди навсегда; сетевые/серверные сбои (5xx, 429) — оставляем
+                if (code == 400 || code == 413) lock (Gate) { Queue.RemoveAll(e => batch.Contains(e)); SaveQueue(); }
+                return null;
+            }
             using var doc = JsonDocument.Parse(await resp.Content.ReadAsStringAsync());
             var root = doc.RootElement;
+            // ответ не от нашего сервера (портал Wi-Fi, прокси): бан не трогаем, события не теряем
+            if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("stats", out _)) { Dbg.Log("статистика", "неожиданный ответ сервера"); return null; }
             lock (Gate) { Queue.RemoveAll(e => batch.Contains(e)); SaveQueue(); }
             if (root.TryGetProperty("ban", out var bj) && bj.ValueKind == JsonValueKind.Object)
             {
                 SetBan(new BanInfo
                 {
-                    Perm = bj.GetProperty("perm").GetBoolean(),
-                    Until = bj.GetProperty("until").GetInt64(),
-                    Reason = bj.TryGetProperty("reason", out var r) ? r.GetString() : null,
-                    Level = bj.TryGetProperty("level", out var l) ? l.GetInt32() : 0,
+                    Perm = bj.TryGetProperty("perm", out var pm) && pm.ValueKind == JsonValueKind.True,
+                    Until = bj.TryGetProperty("until", out var un) && un.ValueKind == JsonValueKind.Number ? un.GetInt64() : 0,
+                    Reason = bj.TryGetProperty("reason", out var r) && r.ValueKind == JsonValueKind.String ? r.GetString() : null,
+                    Level = bj.TryGetProperty("level", out var l) && l.ValueKind == JsonValueKind.Number ? l.GetInt32() : 0,
                     Hard = bj.TryGetProperty("hard", out var hd) && hd.ValueKind == JsonValueKind.True
                 });
             }
@@ -192,7 +207,10 @@ public static class Stats
             var res = new Dictionary<string, Counts>();
             if (root.TryGetProperty("stats", out var st) && st.ValueKind == JsonValueKind.Object)
                 foreach (var p in st.EnumerateObject())
-                    res[p.Name] = new Counts(p.Value.GetProperty("v").GetInt64(), p.Value.GetProperty("l").GetInt64(), p.Value.GetProperty("c").GetInt64(), p.Value.GetProperty("h").GetInt64());
+                    {
+                    static long G(JsonElement e, string n) => e.ValueKind == JsonValueKind.Object && e.TryGetProperty(n, out var x) && x.ValueKind == JsonValueKind.Number ? x.GetInt64() : 0;
+                    res[p.Name] = new Counts(G(p.Value, "v"), G(p.Value, "l"), G(p.Value, "c"), G(p.Value, "h"));
+                }
             return res;
         }
         catch (Exception ex) { Dbg.Log("статистика", "нет связи: " + ex.Message); return null; }

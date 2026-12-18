@@ -210,8 +210,12 @@ public partial class ProcessingPage : ContentPage
 
     async void OnCancel(object sender, EventArgs e)
     {
-        cts?.Cancel();
-        await Shell.Current.GoToAsync("..");
+        try
+        {
+            cts?.Cancel();
+            await Shell.Current.GoToAsync("..");
+        }
+        catch (Exception ex) { KaraokeApp.Services.Dbg.Log("ui", "OnCancel: " + ex.Message); }
     }
 
     protected override bool OnBackButtonPressed()

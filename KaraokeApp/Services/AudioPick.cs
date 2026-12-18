@@ -16,12 +16,31 @@ public static class AudioPick
         var file = await FilePicker.Default.PickAsync(new PickOptions { PickerTitle = title, FileTypes = types });
         if (file == null) return (null, null);
 
-        var ext = Path.GetExtension(file.FileName);
+        // расширение из имени файла — недоверенное: только буквы/цифры, короткое (никаких «/», «..»)
+        var ext = Path.GetExtension(file.FileName ?? "") ?? "";
+        if (ext.Length > 8 || ext.Length < 2 || !ext.Skip(1).All(char.IsLetterOrDigit)) ext = ".bin";
         var dest = Path.Combine(FileSystem.CacheDirectory, "input_" + Guid.NewGuid().ToString("N") + ext);
-        await using (var src = await file.OpenReadAsync())
-        await using (var dst = File.Create(dest))
+        const long MaxBytes = 1L << 30; // 1 ГБ — защита от случайного огромного файла и переполнения памяти
+        try
         {
-            await src.CopyToAsync(dst);
+            await using (var src = await file.OpenReadAsync())
+            await using (var dst = File.Create(dest))
+            {
+                var buf = new byte[81920];
+                long total = 0;
+                int n;
+                while ((n = await src.ReadAsync(buf, 0, buf.Length)) > 0)
+                {
+                    total += n;
+                    if (total > MaxBytes) throw new IOException("Файл слишком большой (больше 1 ГБ)");
+                    await dst.WriteAsync(buf, 0, n);
+                }
+            }
+        }
+        catch
+        {
+            try { if (File.Exists(dest)) File.Delete(dest); } catch { }
+            throw;
         }
         return (dest, file.FileName);
     }

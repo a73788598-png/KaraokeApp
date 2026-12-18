@@ -18,6 +18,19 @@ namespace KaraokeApp.Services;
 public class StorageFullException : Exception { public StorageFullException() : base("На диске не хватает места.") { } }
 public class ReauthException : Exception { public ReauthException(string m) : base(m) { } }
 
+/// <summary>Предельные размеры того, что принимаем из облака (имена/размеры оттуда недоверенные).</summary>
+internal static class CloudLimits
+{
+    public const long MaxFile = 3L << 30;      // 3 ГБ на файл
+    public const long MaxManifest = 4L << 20;  // 4 МБ на описание трека / профиль
+    public const int MaxTracks = 5000;
+    public static void CheckUrl(string url)
+    {
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var u) || u.Scheme != Uri.UriSchemeHttps)
+            throw new Exception("Сервер диска дал небезопасный адрес.");
+    }
+}
+
 public sealed class RemoteFile
 {
     public string Id;
@@ -100,7 +113,7 @@ public sealed class GoogleDriveStore : IBackupStore
             res.Properties.TryGetValue("error", out var err);
             throw new Exception("Google не вернул код входа" + (err != null ? ": " + err : "."));
         }
-        if (res.Properties.TryGetValue("state", out var st) && st != state) throw new Exception("Ответ Google не прошёл проверку.");
+        if (!res.Properties.TryGetValue("state", out var st) || st != state) throw new Exception("Ответ Google не прошёл проверку.");
 
         var resp = await Http.PostAsync("https://oauth2.googleapis.com/token", new FormUrlEncodedContent(new Dictionary<string, string>
         {
@@ -254,6 +267,7 @@ public sealed class GoogleDriveStore : IBackupStore
             await Check(r);
             session = r.Headers.Location?.ToString();
             if (string.IsNullOrEmpty(session)) throw new Exception("Google Диск не дал адрес для загрузки.");
+            CloudLimits.CheckUrl(session);
         }
 
         using var s = open();
@@ -318,6 +332,7 @@ public sealed class GoogleDriveStore : IBackupStore
             {
                 await fs.WriteAsync(buf.AsMemory(0, k), ct);
                 total += k;
+                if (total > CloudLimits.MaxFile || (file.Size > 0 && total > file.Size)) throw new IOException("Файл на диске больше заявленного размера.");
                 progress?.Invoke(total);
             }
         }
@@ -385,7 +400,7 @@ public sealed class YandexDiskStore : IBackupStore
             res.Properties.TryGetValue("error_description", out var err);
             throw new Exception("Яндекс не вернул код входа" + (err != null ? ": " + err : "."));
         }
-        if (res.Properties.TryGetValue("state", out var st) && st != state) throw new Exception("Ответ Яндекса не прошёл проверку.");
+        if (!res.Properties.TryGetValue("state", out var st) || st != state) throw new Exception("Ответ Яндекса не прошёл проверку.");
 
         var resp = await Http.PostAsync("https://oauth.yandex.ru/token", new FormUrlEncodedContent(new Dictionary<string, string>
         {
@@ -565,6 +580,7 @@ public sealed class YandexDiskStore : IBackupStore
             await Check(r);
             using var d = JsonDocument.Parse(await r.Content.ReadAsStringAsync(ct));
             href = d.RootElement.GetProperty("href").GetString();
+            CloudLimits.CheckUrl(href);
         }
         for (int attempt = 0; ; attempt++)
         {
@@ -596,6 +612,7 @@ public sealed class YandexDiskStore : IBackupStore
             await Check(r);
             using var d = JsonDocument.Parse(await r.Content.ReadAsStringAsync(ct));
             href = d.RootElement.GetProperty("href").GetString();
+            CloudLimits.CheckUrl(href);
         }
         using var resp = await Http.GetAsync(href, HttpCompletionOption.ResponseHeadersRead, ct);
         await Check(resp);
@@ -611,6 +628,7 @@ public sealed class YandexDiskStore : IBackupStore
             {
                 await fs.WriteAsync(buf.AsMemory(0, k), ct);
                 total += k;
+                if (total > CloudLimits.MaxFile || (file.Size > 0 && total > file.Size)) throw new IOException("Файл на диске больше заявленного размера.");
                 progress?.Invoke(total);
             }
         }
@@ -1213,23 +1231,25 @@ public static class CloudBackup
             {
                 string id = kv.Key.Substring(2, kv.Key.Length - 7);
                 if (!ValidId(id) || local.Contains(id) || res.Any(r => r.Id == id)) continue;
+                if (kv.Value.Size <= 0 || kv.Value.Size > CloudLimits.MaxManifest || res.Count >= CloudLimits.MaxTracks) continue;
                 string tmp = Path.Combine(FileSystem.CacheDirectory, "bk_" + id + ".json");
                 try
                 {
                     await s.DownloadAsync(kv.Value, tmp, null, ct);
-                    var m = JsonSerializer.Deserialize<BackupManifest>(File.ReadAllText(tmp));
-                    try { File.Delete(tmp); } catch { }
+                    BackupManifest m;
+                    try { m = JsonSerializer.Deserialize<BackupManifest>(File.ReadAllText(tmp)); }
+                    finally { try { File.Delete(tmp); } catch { } }
                     if (m?.Track == null || m.Track.Id != id || m.Files == null) continue;
                     var r = new RestorableTrack { Id = id, Track = m.Track, Store = s };
                     bool ok = true;
                     foreach (var need in new[] { "lead.pcm", "back.pcm", "music.pcm" })
                     {
-                        if (list.TryGetValue("t_" + id + "." + need, out var rf) && m.Files.TryGetValue(need, out var sz) && rf.Size == sz) { r.Files[need] = rf; r.Bytes += rf.Size; }
+                        if (list.TryGetValue("t_" + id + "." + need, out var rf) && m.Files.TryGetValue(need, out var sz) && rf.Size == sz && rf.Size > 0 && rf.Size <= CloudLimits.MaxFile) { r.Files[need] = rf; r.Bytes += rf.Size; }
                         else ok = false;
                     }
                     if (!ok) continue;
                     foreach (var opt in new[] { "env.bin", "cover" })
-                        if (list.TryGetValue("t_" + id + "." + opt, out var rf2)) { r.Files[opt] = rf2; r.Bytes += rf2.Size; }
+                        if (list.TryGetValue("t_" + id + "." + opt, out var rf2) && rf2.Size >= 0 && rf2.Size <= CloudLimits.MaxFile) { r.Files[opt] = rf2; r.Bytes += rf2.Size; }
                     res.Add(r);
                 }
                 catch (OperationCanceledException) { throw; }
@@ -1240,7 +1260,14 @@ public static class CloudBackup
         return res;
     }
 
-    static string SafeName(string n) => string.IsNullOrWhiteSpace(n) || Path.GetFileName(n) != n ? "cover.jpg" : n;
+    // имя обложки пришло из облака: только простое имя файла с расширением картинки, без путей и «..»
+    static string SafeName(string n)
+    {
+        if (string.IsNullOrWhiteSpace(n) || n.Length > 100 || Path.GetFileName(n) != n || n == "." || n == ".." ||
+            n.IndexOfAny(new[] { '/', '\\', ':', '\0' }) >= 0 || n.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0) return "cover.jpg";
+        string ext = Path.GetExtension(n).ToLowerInvariant();
+        return ext is ".jpg" or ".jpeg" or ".png" or ".webp" ? n : "cover.jpg";
+    }
 
     public static async Task<int> RestoreAsync(List<RestorableTrack> items, Action<string> note, CancellationToken ct = default)
     {

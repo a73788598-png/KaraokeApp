@@ -22,14 +22,15 @@ public static class PlaybackService
         c.NextTrackCommand.Enabled = true;
         c.PreviousTrackCommand.Enabled = true;
         c.ChangePlaybackPositionCommand.Enabled = true;
-        c.PlayCommand.AddTarget(_ => { if (!Playback.IsPlaying) Playback.Toggle(); return MPRemoteCommandHandlerStatus.Success; });
-        c.PauseCommand.AddTarget(_ => { if (Playback.IsPlaying) Playback.Toggle(); return MPRemoteCommandHandlerStatus.Success; });
-        c.TogglePlayPauseCommand.AddTarget(_ => { Playback.Toggle(); return MPRemoteCommandHandlerStatus.Success; });
-        c.NextTrackCommand.AddTarget(_ => { Playback.Next(auto: false); return MPRemoteCommandHandlerStatus.Success; });
-        c.PreviousTrackCommand.AddTarget(_ => { Playback.Previous(); return MPRemoteCommandHandlerStatus.Success; });
+        c.PlayCommand.AddTarget(_ => { if (Stats.HardBanned) return MPRemoteCommandHandlerStatus.CommandFailed; if (!Playback.IsPlaying) Playback.Toggle(); return MPRemoteCommandHandlerStatus.Success; });
+        c.PauseCommand.AddTarget(_ => { if (Stats.HardBanned) return MPRemoteCommandHandlerStatus.CommandFailed; if (Playback.IsPlaying) Playback.Toggle(); return MPRemoteCommandHandlerStatus.Success; });
+        c.TogglePlayPauseCommand.AddTarget(_ => { if (Stats.HardBanned) return MPRemoteCommandHandlerStatus.CommandFailed; Playback.Toggle(); return MPRemoteCommandHandlerStatus.Success; });
+        c.NextTrackCommand.AddTarget(_ => { if (Stats.HardBanned) return MPRemoteCommandHandlerStatus.CommandFailed; Playback.Next(auto: false); return MPRemoteCommandHandlerStatus.Success; });
+        c.PreviousTrackCommand.AddTarget(_ => { if (Stats.HardBanned) return MPRemoteCommandHandlerStatus.CommandFailed; Playback.Previous(); return MPRemoteCommandHandlerStatus.Success; });
         c.ChangePlaybackPositionCommand.AddTarget(e =>
         {
-            if (e is MPChangePlaybackPositionCommandEvent pe) Playback.Player?.Seek(pe.PositionTime);
+            if (Stats.HardBanned) return MPRemoteCommandHandlerStatus.CommandFailed;
+            if (e is MPChangePlaybackPositionCommandEvent pe && !double.IsNaN(pe.PositionTime) && pe.PositionTime >= 0) Playback.Player?.Seek(pe.PositionTime);
             return MPRemoteCommandHandlerStatus.Success;
         });
     }

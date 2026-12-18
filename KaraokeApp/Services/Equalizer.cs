@@ -50,7 +50,10 @@ public static class EqSettings
                 var s = Preferences.Get("eq_gains", "");
                 var parts = s.Split(',', StringSplitOptions.RemoveEmptyEntries);
                 for (int i = 0; i < 6 && i < parts.Length; i++)
-                    g[i] = float.Parse(parts[i], System.Globalization.CultureInfo.InvariantCulture);
+                {
+                    float v = float.Parse(parts[i], System.Globalization.CultureInfo.InvariantCulture);
+                    g[i] = float.IsFinite(v) ? Math.Clamp(v, -MaxDb, MaxDb) : 0f; // битая настройка не должна «взрывать» фильтр
+                }
             }
             catch { }
             return g;
@@ -110,6 +113,8 @@ public sealed class EqFilter
     {
         if (version != EqSettings.Version) Update();
         if (!active) return;
+        if (mix == null) return;
+        if (frames > mix.Length / 2) frames = mix.Length / 2;
         for (int f = 0; f < frames; f++)
         {
             for (int ch = 0; ch < 2; ch++)
@@ -121,6 +126,12 @@ public sealed class EqFilter
                     z1[b, ch] = b1[b] * x - a1[b] * y + z2[b, ch];
                     z2[b, ch] = b2[b] * x - a2[b] * y;
                     x = y;
+                }
+                if (float.IsNaN(x))
+                {
+                    // фильтр «захлебнулся» — сбрасываем состояние, чтобы не было вечной тишины
+                    x = 0;
+                    Array.Clear(z1); Array.Clear(z2);
                 }
                 if (x > 32767f) x = 32767f; else if (x < -32768f) x = -32768f;
                 mix[f * 2 + ch] = (short)x;

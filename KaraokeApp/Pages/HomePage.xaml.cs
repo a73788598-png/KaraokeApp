@@ -15,40 +15,44 @@ public partial class HomePage : ContentPage
 
     protected override async void OnAppearing()
     {
-        base.OnAppearing();
-        // защита от «пустой Главной» после свайпа/закрытия карточки: принудительно возвращаем видимость и пересчитываем раскладку
         try
         {
-            if (Content != null)
+            base.OnAppearing();
+            // защита от «пустой Главной» после свайпа/закрытия карточки: принудительно возвращаем видимость и пересчитываем раскладку
+            try
             {
-                Content.IsVisible = true; Content.Opacity = 1; Content.TranslationX = 0; Content.TranslationY = 0;
-                Content.InvalidateMeasure();
-                Dispatcher.Dispatch(() => { try { Content?.InvalidateMeasure(); } catch { } });
+                if (Content != null)
+                {
+                    Content.IsVisible = true; Content.Opacity = 1; Content.TranslationX = 0; Content.TranslationY = 0;
+                    Content.InvalidateMeasure();
+                    Dispatcher.Dispatch(() => { try { Content?.InvalidateMeasure(); } catch { } });
+                }
             }
-        }
-        catch { }
-        _ = FillRecsAsync();
-        var mine = Library.Items.ToList();
-        MyList.ItemsSource = mine;
-        MyList.IsVisible = MyTitle.IsVisible = mine.Count > 0;
+            catch { }
+            _ = FillRecsAsync();
+            var mine = Library.Items.ToList();
+            MyList.ItemsSource = mine;
+            MyList.IsVisible = MyTitle.IsVisible = mine.Count > 0;
 
-        var news = Updater.TakeWhatsNew();
-        if (news != null)
-        {
-            updateShown = true;
-            Updater.Pending = null;
-            Updater.PendingNews = news;
-            await Shell.Current.GoToAsync("update");
-            return;
-        }
-        _ = CheckUpdate();
+            var news = Updater.TakeWhatsNew();
+            if (news != null)
+            {
+                updateShown = true;
+                Updater.Pending = null;
+                Updater.PendingNews = news;
+                await Shell.Current.GoToAsync("update");
+                return;
+            }
+            _ = CheckUpdate();
 
-        if (crashShown) return;
-        crashShown = true;
-        var crash = CrashLog.Take();
-        if (crash != null)
-            await DisplayAlert("Прошлый запуск завершился с ошибкой",
-                crash.Length > 1500 ? crash.Substring(0, 1500) : crash, "OK");
+            if (crashShown) return;
+            crashShown = true;
+            var crash = CrashLog.Take();
+            if (crash != null)
+                await DisplayAlert("Прошлый запуск завершился с ошибкой",
+                    crash.Length > 1500 ? crash.Substring(0, 1500) : crash, "OK");
+        }
+        catch (Exception ex) { KaraokeApp.Services.Dbg.Log("ui", "OnAppearing: " + ex.Message); }
     }
 
     /// <summary>Вышла новая версия — полноэкранное окно (один раз за запуск).</summary>
@@ -94,59 +98,75 @@ public partial class HomePage : ContentPage
 
     async void OnVk(object sender, TappedEventArgs e)
     {
-        Haptic.Tap();
-        await DisplayAlert("Чарты VK Музыки", "У VK Музыки нет открытого списка чартов, поэтому пока их здесь нет. Мы ищем способ подключить.", "Понятно");
+        try
+        {
+            Haptic.Tap();
+            await DisplayAlert("Чарты VK Музыки", "У VK Музыки нет открытого списка чартов, поэтому пока их здесь нет. Мы ищем способ подключить.", "Понятно");
+        }
+        catch (Exception ex) { KaraokeApp.Services.Dbg.Log("ui", "OnVk: " + ex.Message); }
     }
 
     async void OnMyTapped(object sender, TappedEventArgs e)
     {
-        if ((sender as BindableObject)?.BindingContext is not TrackItem t) return;
-        Haptic.Tap();
-        await Playback.StartQuietAsync(t, this);
+        try
+        {
+            if ((sender as BindableObject)?.BindingContext is not TrackItem t) return;
+            Haptic.Tap();
+            await Playback.StartQuietAsync(t, this);
+        }
+        catch (Exception ex) { KaraokeApp.Services.Dbg.Log("ui", "OnMyTapped: " + ex.Message); }
     }
 
     async void OnAllMine(object sender, TappedEventArgs e) { Haptic.Tap(); TracksPage.Favorites = false; await Shell.Current.GoToAsync("tracks"); }
 
-    async void OnAllRecs(object sender, TappedEventArgs e) { Haptic.Tap(); await Shell.Current.GoToAsync("recs"); }
+    async void OnAllRecs(object sender, TappedEventArgs e) { Haptic.Tap(); try { await Shell.Current.GoToAsync("recs"); } catch (Exception ex) { KaraokeApp.Services.Dbg.Log("nav", ex.Message); } }
 
     async void OnRecTapped(object sender, TappedEventArgs e)
     {
-        if ((sender as BindableObject)?.BindingContext is not ChartEntry c) return;
-        Haptic.Tap();
-        AppState.ChartPick = c;
-        AppState.ChartPickSource = null;
-        await Shell.Current.GoToAsync("chart-track");
+        try
+        {
+            if ((sender as BindableObject)?.BindingContext is not ChartEntry c) return;
+            Haptic.Tap();
+            AppState.ChartPick = c;
+            AppState.ChartPickSource = null;
+            await Shell.Current.GoToAsync("chart-track");
+        }
+        catch (Exception ex) { KaraokeApp.Services.Dbg.Log("ui", "OnRecTapped: " + ex.Message); }
     }
 
     // ----- свой файл -----
     async void OnUploadTapped(object sender, TappedEventArgs e)
     {
-        var (path, fileName) = await PickAudio();
-        if (path == null) return;
-
-        var name = Path.GetFileNameWithoutExtension(fileName ?? path);
-        string title = name, artist = "";
-        var dash = name.IndexOf(" - ", StringComparison.Ordinal);
-        if (dash > 0)
+        try
         {
-            artist = name.Substring(0, dash).Trim();
-            title = name.Substring(dash + 3).Trim();
+            var (path, fileName) = await PickAudio();
+            if (path == null) return;
+
+            var name = Path.GetFileNameWithoutExtension(fileName ?? path);
+            string title = name, artist = "";
+            var dash = name.IndexOf(" - ", StringComparison.Ordinal);
+            if (dash > 0)
+            {
+                artist = name.Substring(0, dash).Trim();
+                title = name.Substring(dash + 3).Trim();
+            }
+
+            // теги из самого файла: название, исполнитель, встроенная обложка
+            var tags = KaraokeApp.Audio.AudioDecoder.ReadTags(path);
+            if (!string.IsNullOrWhiteSpace(tags.title)) title = tags.title;
+            if (!string.IsNullOrWhiteSpace(tags.artist)) artist = tags.artist;
+
+            AppState.Job = new ProcessingJob
+            {
+                AudioPath = path,
+                Title = title,
+                Artist = artist,
+                LyricsQuery = $"{artist} {title}".Replace('_', ' ').Trim(),
+                CoverBytes = tags.cover
+            };
+            await Shell.Current.GoToAsync("processing");
         }
-
-        // теги из самого файла: название, исполнитель, встроенная обложка
-        var tags = KaraokeApp.Audio.AudioDecoder.ReadTags(path);
-        if (!string.IsNullOrWhiteSpace(tags.title)) title = tags.title;
-        if (!string.IsNullOrWhiteSpace(tags.artist)) artist = tags.artist;
-
-        AppState.Job = new ProcessingJob
-        {
-            AudioPath = path,
-            Title = title,
-            Artist = artist,
-            LyricsQuery = $"{artist} {title}".Replace('_', ' ').Trim(),
-            CoverBytes = tags.cover
-        };
-        await Shell.Current.GoToAsync("processing");
+        catch (Exception ex) { KaraokeApp.Services.Dbg.Log("ui", "OnUploadTapped: " + ex.Message); }
     }
 
     async Task<(string path, string name)> PickAudio()

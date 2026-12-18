@@ -67,17 +67,34 @@ public static class VocalTiming
 
     public static Voice Load(string trackId, CancellationToken ct = default)
     {
-        float[] env;
+        float[] env = null;
         var path = Library.EnvPath(trackId);
-        if (File.Exists(path))
+        try
         {
-            env = MemoryMarshal.Cast<byte, float>(File.ReadAllBytes(path)).ToArray();
+            // битый/пустой кэш огибающей — просто пересчитываем
+            if (File.Exists(path))
+            {
+                var raw = File.ReadAllBytes(path);
+                if (raw.Length >= 4) env = MemoryMarshal.Cast<byte, float>(raw.AsSpan(0, raw.Length & ~3)).ToArray();
+            }
         }
-        else
+        catch { env = null; }
+        if (env == null || env.Length == 0)
         {
             env = Compute(Library.LeadPath(trackId), Library.BackPath(trackId), ct);
-            try { File.WriteAllBytes(path, MemoryMarshal.AsBytes(env.AsSpan()).ToArray()); } catch { }
+            if (env.Length > 0)
+            {
+                try
+                {
+                    var tmp = path + ".tmp";
+                    File.WriteAllBytes(tmp, MemoryMarshal.AsBytes(env.AsSpan()).ToArray());
+                    File.Move(tmp, path, true);
+                }
+                catch { }
+            }
         }
+        // NaN/Inf в кэше не должны ломать сортировку и пороги
+        for (int q = 0; q < env.Length; q++) if (!float.IsFinite(env[q])) env[q] = 0;
 
         var sorted = env.Where(v => v > 0).OrderBy(v => v).ToArray();
         float p90 = sorted.Length > 0 ? sorted[(int)(sorted.Length * 0.9)] : 0;
@@ -378,7 +395,7 @@ public static class VocalTiming
             if (IsPause(lines[i].Text)) continue;
             var w = words[i];
             if (w.VoiceStart < 0) continue;
-            int f0 = Math.Max(0, (int)(w.VoiceStart / FrameSec)), f1 = Math.Min(lead.Length, (int)(w.VoiceEnd / FrameSec));
+            int f0 = Math.Max(0, (int)(w.VoiceStart / FrameSec)), f1 = Math.Min(Math.Min(lead.Length, back.Length), (int)(w.VoiceEnd / FrameSec));
             if (f1 - f0 < 10) continue;
             double sl = 0, sb = 0;
             for (int f = f0; f < f1; f++) { sl += lead[f] * lead[f]; sb += back[f] * back[f]; }
@@ -405,10 +422,11 @@ public static class VocalTiming
         if (string.IsNullOrWhiteSpace(s)) return -1;
         var parts = s.Trim().Replace(',', '.').Replace('.', ':').Split(':', StringSplitOptions.RemoveEmptyEntries);
         if (parts.Length < 1 || parts.Length > 3) return -1;
-        foreach (var p in parts) foreach (var ch in p) if (!char.IsDigit(ch)) return -1;
+        foreach (var p in parts) foreach (var ch in p) if (ch < '0' || ch > '9') return -1;
         double m = 0, sec = 0, frac = 0;
-        if (parts.Length == 1) sec = double.Parse(parts[0]);
-        else { m = double.Parse(parts[0]); sec = double.Parse(parts[1]); }
+        var inv = System.Globalization.CultureInfo.InvariantCulture;
+        if (parts.Length == 1) sec = double.Parse(parts[0], inv);
+        else { m = double.Parse(parts[0], inv); sec = double.Parse(parts[1], inv); }
         if (parts.Length == 3) frac = double.Parse("0." + parts[2], System.Globalization.CultureInfo.InvariantCulture);
         return m * 60 + sec + frac;
     }

@@ -90,9 +90,11 @@ public static class Migration
     {
         bool bg = includeSplit && !quiet;
         if (bg) BgJob.Start("upgrade", "Улучшаем звук", "Готовлюсь…", CancelRun);
-        if (quiet && includeSplit) await Task.Delay(TimeSpan.FromSeconds(10));
+        try { if (quiet && includeSplit) await Task.Delay(TimeSpan.FromSeconds(10)); } catch { }
         if (includeSplit && !quiet) MainThread.BeginInvokeOnMainThread(() => DeviceDisplay.Current.KeepScreenOn = true);
         try { await RunLoop(includeSplit, quiet); }
+        catch (OperationCanceledException) { }
+        catch (Exception ex) { LastError = $"{ex.GetType().Name}: {ex.Message}"; }
         finally
         {
             if (includeSplit && !quiet) MainThread.BeginInvokeOnMainThread(() => DeviceDisplay.Current.KeepScreenOn = false);
@@ -105,7 +107,7 @@ public static class Migration
         // два прохода: трек, который сейчас играет, обновим, когда его перестанут слушать
         for (int pass = 0; pass < 20; pass++)
         {
-            var todo = Library.Items.Where(t => includeSplit ? Needs(t) : NeedsLight(t)).ToList();
+            var todo = Library.Items.ToList().Where(t => includeSplit ? Needs(t) : NeedsLight(t)).ToList();
             if (todo.Count == 0) { Status = "Все треки обновлены"; return; }
             bool skipped = false;
             int k = 0;

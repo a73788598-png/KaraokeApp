@@ -7,3 +7,20 @@ obj/
 *.aab
 *.keystore
 *.jks
+
+# secrets / signing
+*.p12
+*.pfx
+*.mobileprovision
+*.p8
+*.pem
+.env
+.env.*
+CLAUDE.md
+**/CLAUDE.md
+google-services.json
+GoogleService-Info.plist
+*service-account*.json
+.dev.vars
+[Bb]in/
+[Oo]bj/

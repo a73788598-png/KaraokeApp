@@ -151,7 +151,7 @@ public static class GeminiBack
     /// <summary>Запрос к Gemini (через общий сервер или по ключу пользователя); возвращает текст ответа.</summary>
     static async Task<string> GenerateAsync(string json, CancellationToken ct)
     {
-        using var http = new HttpClient { Timeout = TimeSpan.FromMinutes(6) };
+        using var http = new HttpClient { Timeout = TimeSpan.FromMinutes(6), MaxResponseContentBufferSize = 16 * 1024 * 1024 };
         if (!UseProxy) http.DefaultRequestHeaders.Add("x-goog-api-key", Key);
         string lastErr = null;
         foreach (var model in ModelIds)
@@ -168,6 +168,7 @@ public static class GeminiBack
                 {
                     string msg = raw;
                     try { msg = JsonDocument.Parse(raw).RootElement.GetProperty("error").GetProperty("message").GetString(); } catch { }
+                    if (msg != null && msg.Length > 300) msg = msg.Substring(0, 300);
                     lastErr = $"{code}: {msg}";
                     bool temporary = code == 429 || code == 500 || code == 502 || code == 503 || code == 504;
                     if (!temporary) throw new Exception(lastErr);

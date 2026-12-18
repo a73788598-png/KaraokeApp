@@ -17,8 +17,16 @@ public static class KaratelVoice
     };
 
     /// <summary>voice — озвучивать, когда говорил голосом (по умолчанию); always — всегда; off — выключено.</summary>
-    public static string Mode { get => Preferences.Get("kv_mode", "voice"); set => Preferences.Set("kv_mode", value); }
-    public static string Voice { get => Preferences.Get("kv_voice", "Kore"); set => Preferences.Set("kv_voice", value); }
+    public static string Mode
+    {
+        get { var m = Preferences.Get("kv_mode", "voice"); return m is "voice" or "always" or "off" ? m : "voice"; }
+        set { if (value is "voice" or "always" or "off") Preferences.Set("kv_mode", value); }
+    }
+    public static string Voice
+    {
+        get { var v = Preferences.Get("kv_voice", "Kore"); return Voices.Any(x => x.Id == v) ? v : "Kore"; }   // только известные голоса — имя идёт на сервер и в имя кэша
+        set { if (Voices.Any(x => x.Id == value)) Preferences.Set("kv_voice", value); }
+    }
     public static bool Wake { get => Preferences.Get("kv_wake", false); set { Preferences.Set("kv_wake", value); if (value) WakeWord.Resume(); else WakeWord.Pause(); } }
 
     public static bool Speaking { get; private set; }
@@ -28,7 +36,7 @@ public static class KaratelVoice
     public static string LastSource = "";
 
     static CancellationTokenSource cts;
-    static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(25) };
+    static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(25), MaxResponseContentBufferSize = 25_000_000 };
 
     public static void Stop()
     {
@@ -40,6 +48,8 @@ public static class KaratelVoice
     {
         text = Clean(text);
         if (text.Length == 0) return;
+        if (text.Length > 1500) text = text[..1500];
+        if (voice != null && !Voices.Any(x => x.Id == voice)) voice = null;
         Stop();
         var my = cts = new CancellationTokenSource();
         var ct = my.Token;
@@ -208,6 +218,7 @@ public static class KaratelVoice
         rq.Headers.Add("x-dev", Stats.DeviceId);
         using var resp = await Http.SendAsync(rq, ct);
         if (!resp.IsSuccessStatusCode) { Dbg.Log("голос", "/tts вернул " + (int)resp.StatusCode); return null; }
+        if (resp.Content.Headers.ContentLength > 25_000_000) { Dbg.Log("голос", "/tts: слишком большой ответ"); return null; }
         return await resp.Content.ReadAsByteArrayAsync(ct);
     }
 

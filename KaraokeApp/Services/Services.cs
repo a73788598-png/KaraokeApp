@@ -80,12 +80,31 @@ public static class Library
 
     static string IndexPath => Path.Combine(FileSystem.AppDataDirectory, "library.json");
 
-    public static string TrackDir(string id) => Path.Combine(FileSystem.AppDataDirectory, "tracks", id);
+    /// <summary>Id трека — только буквы/цифры/«-»/«_» (защита от «../» из резервной копии или битого json).</summary>
+    public static bool SafeId(string id)
+    {
+        if (string.IsNullOrEmpty(id) || id.Length > 64) return false;
+        foreach (var c in id)
+            if (!(char.IsAsciiLetterOrDigit(c) || c == '-' || c == '_')) return false;
+        return true;
+    }
+
+    public static string TrackDir(string id)
+    {
+        if (!SafeId(id)) throw new ArgumentException("Недопустимый id трека");
+        return Path.Combine(FileSystem.AppDataDirectory, "tracks", id);
+    }
     public static string LeadPath(string id) => Path.Combine(TrackDir(id), "lead.pcm");
     public static string BackPath(string id) => Path.Combine(TrackDir(id), "back.pcm");
     public static string MusicPath(string id) => Path.Combine(TrackDir(id), "music.pcm");
     public static string EnvPath(string id) => Path.Combine(TrackDir(id), "voice_env.bin");
-    public static string CoverPath(string id, string name = "cover.jpg") => Path.Combine(TrackDir(id), name ?? "cover.jpg");
+    public static string CoverPath(string id, string name = "cover.jpg") => Path.Combine(TrackDir(id), SafeName(name));
+
+    static string SafeName(string name)
+    {
+        var n = Path.GetFileName(name ?? "");
+        return string.IsNullOrWhiteSpace(n) || n == "." || n == ".." ? "cover.jpg" : n;
+    }
 
     /// <summary>Сохраняет новую обложку под новым именем файла (иначе Android покажет старую из кэша).</summary>
     public static void SetCover(TrackItem t, byte[] bytes)
@@ -104,10 +123,12 @@ public static class Library
         {
             if (File.Exists(IndexPath))
                 Items = JsonSerializer.Deserialize<List<TrackItem>>(File.ReadAllText(IndexPath)) ?? new();
-            Items = Items.Where(t => File.Exists(MusicPath(t.Id))).ToList();
+            Items = Items.Where(t => t != null && SafeId(t.Id) && File.Exists(MusicPath(t.Id))).ToList();
         }
         catch
         {
+            // битый файл: сохраняем копию, чтобы следующий Save() не затёр единственную версию
+            try { if (File.Exists(IndexPath)) File.Copy(IndexPath, IndexPath + ".bad", true); } catch { }
             Items = new();
         }
     }
@@ -119,8 +140,12 @@ public static class Library
         lock (SaveLock)
         {
             var tmp = IndexPath + ".tmp";
-            File.WriteAllText(tmp, JsonSerializer.Serialize(Items.ToList()));
-            File.Move(tmp, IndexPath, true);
+            try
+            {
+                File.WriteAllText(tmp, JsonSerializer.Serialize(Items.ToList()));
+                File.Move(tmp, IndexPath, true);
+            }
+            catch { try { File.Delete(tmp); } catch { } throw; }
         }
         try { Saved?.Invoke(); } catch { }
     }
@@ -198,6 +223,8 @@ public static class ModelManager
         progress?.Report(1);
     }
 
+    static bool CleanTmp(string p) { try { File.Delete(p); } catch { } return false; }
+
     public static async Task DownloadAsync(Kind k, IProgress<double> progress, CancellationToken ct)
     {
         await Gate.WaitAsync(ct);
@@ -211,7 +238,10 @@ public static class ModelManager
             // запрос идёт в фоновом потоке: на главном Android запрещает работу с сетью
             using var resp = await Task.Run(() => http.GetAsync(Base + FileName(k), HttpCompletionOption.ResponseHeadersRead, ct), ct);
             resp.EnsureSuccessStatusCode();
-            long total = resp.Content.Headers.ContentLength ?? 60_000_000;
+            long? declared = resp.Content.Headers.ContentLength;
+            if (declared.HasValue && (declared.Value < 10_000_000 || declared.Value > 400_000_000))
+                throw new Exception("Неожиданный размер файла нейросети.");
+            long total = declared ?? 60_000_000;
             await using (var src = await resp.Content.ReadAsStreamAsync(ct))
             await using (var dst = File.Create(tmp))
             {
@@ -222,12 +252,20 @@ public static class ModelManager
                 {
                     await dst.WriteAsync(buf.AsMemory(0, n), ct);
                     done += n;
+                    if (done > 400_000_000) throw new Exception("Файл нейросети слишком большой.");
                     progress?.Report(Math.Min(1.0, done / (double)total));
                 }
             }
-            if (File.Exists(path)) File.Delete(path);
-            File.Move(tmp, path);
+            // оборванная загрузка не должна выглядеть как готовая модель
+            var got = new FileInfo(tmp).Length;
+            if (got < 10_000_000 || (declared.HasValue && got != declared.Value))
+            {
+                try { File.Delete(tmp); } catch { }
+                throw new Exception("Нейросеть скачалась не полностью — повторите.");
+            }
+            File.Move(tmp, path, true);
         }
+        catch (Exception) when (CleanTmp(PathOf(k) + ".part")) { throw; }
         finally { Gate.Release(); }
     }
 }
@@ -268,7 +306,7 @@ public static class TrackInfo
 /// </summary>
 public static class CoverArt
 {
-    static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(15) };
+    static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(15), MaxResponseContentBufferSize = 12_000_000 };
 
     static string Norm(string s)
     {

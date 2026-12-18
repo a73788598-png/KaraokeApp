@@ -111,33 +111,41 @@ public partial class BackupPage : ContentPage
 
     async void OnAddGoogle(object sender, EventArgs e)
     {
-        Haptic.Tap();
-        AddGoogle.IsEnabled = false;
         try
         {
-            var st = await CloudBackup.AddGoogleAsync();
-            freeText.Remove(st.Slot);
-            _ = RefreshFreeAsync();
+            Haptic.Tap();
+            AddGoogle.IsEnabled = false;
+            try
+            {
+                var st = await CloudBackup.AddGoogleAsync();
+                freeText.Remove(st.Slot);
+                _ = RefreshFreeAsync();
+            }
+            catch (Exception ex) { Status.Text = ex.Message; }
+            AddGoogle.IsEnabled = true;
+            ShowStores();
         }
-        catch (Exception ex) { Status.Text = ex.Message; }
-        AddGoogle.IsEnabled = true;
-        ShowStores();
+        catch (Exception ex) { KaraokeApp.Services.Dbg.Log("ui", "OnAddGoogle: " + ex.Message); }
     }
 
     async void OnAddYandex(object sender, EventArgs e)
     {
-        Haptic.Tap();
-        if (!YandexDiskStore.Configured) { Status.Text = "Яндекс Диск пока не настроен в этой версии приложения."; return; }
-        AddYandex.IsEnabled = false;
         try
         {
-            var st = await CloudBackup.AddYandexAsync();
-            freeText.Remove(st.Slot);
-            _ = RefreshFreeAsync();
+            Haptic.Tap();
+            if (!YandexDiskStore.Configured) { Status.Text = "Яндекс Диск пока не настроен в этой версии приложения."; return; }
+            AddYandex.IsEnabled = false;
+            try
+            {
+                var st = await CloudBackup.AddYandexAsync();
+                freeText.Remove(st.Slot);
+                _ = RefreshFreeAsync();
+            }
+            catch (Exception ex) { Status.Text = ex.Message; }
+            AddYandex.IsEnabled = true;
+            ShowStores();
         }
-        catch (Exception ex) { Status.Text = ex.Message; }
-        AddYandex.IsEnabled = true;
-        ShowStores();
+        catch (Exception ex) { KaraokeApp.Services.Dbg.Log("ui", "OnAddYandex: " + ex.Message); }
     }
 
     void OnWifiToggled(object sender, ToggledEventArgs e) { if (!loading) CloudBackup.UseWifi = e.Value; }
@@ -148,24 +156,28 @@ public partial class BackupPage : ContentPage
 
     async void OnRestore(object sender, EventArgs e)
     {
-        Haptic.Tap();
-        if (!CloudBackup.HasStores) { Status.Text = "Сначала подключите диск."; return; }
-        if (loading) return;
-        loading = true;
         try
         {
-            Status.Text = "Ищу треки на дисках…";
-            var found = await CloudBackup.FindRestorableAsync();
-            if (found.Count == 0) { Status.Text = "Новых треков на дисках не найдено."; return; }
-            double mb = found.Sum(x => x.Bytes) / 1048576.0;
-            bool yes = await DisplayAlert("Вернуть треки?", $"Найдено треков: {found.Count} (около {mb:0} МБ). Скачать их на этот телефон?", "Вернуть", "Не сейчас");
-            if (!yes) { Status.Text = ""; return; }
-            int ok = await CloudBackup.RestoreAsync(found, s => MainThread.BeginInvokeOnMainThread(() => Status.Text = s));
-            Status.Text = $"Готово: возвращено треков — {ok} из {found.Count}.";
+            Haptic.Tap();
+            if (!CloudBackup.HasStores) { Status.Text = "Сначала подключите диск."; return; }
+            if (loading) return;
+            loading = true;
+            try
+            {
+                Status.Text = "Ищу треки на дисках…";
+                var found = await CloudBackup.FindRestorableAsync();
+                if (found.Count == 0) { Status.Text = "Новых треков на дисках не найдено."; return; }
+                double mb = found.Sum(x => x.Bytes) / 1048576.0;
+                bool yes = await DisplayAlert("Вернуть треки?", $"Найдено треков: {found.Count} (около {mb:0} МБ). Скачать их на этот телефон?", "Вернуть", "Не сейчас");
+                if (!yes) { Status.Text = ""; return; }
+                int ok = await CloudBackup.RestoreAsync(found, s => MainThread.BeginInvokeOnMainThread(() => Status.Text = s));
+                Status.Text = $"Готово: возвращено треков — {ok} из {found.Count}.";
+            }
+            catch (Exception ex) { Status.Text = ex.Message; }
+            finally { loading = false; }
         }
-        catch (Exception ex) { Status.Text = ex.Message; }
-        finally { loading = false; }
+        catch (Exception ex) { KaraokeApp.Services.Dbg.Log("ui", "OnRestore: " + ex.Message); }
     }
 
-    async void OnBack(object sender, EventArgs e) => await Shell.Current.GoToAsync("..");
+    async void OnBack(object sender, EventArgs e) { try { await Shell.Current.GoToAsync(".."); } catch (Exception ex) { KaraokeApp.Services.Dbg.Log("nav", ex.Message); } }
 }

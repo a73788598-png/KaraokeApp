@@ -35,7 +35,20 @@ public static class Karatel
     static void LoadChats()
     {
         if (chats != null) return;
-        try { chats = File.Exists(ChatsPath) ? JsonSerializer.Deserialize<List<Chat>>(File.ReadAllText(ChatsPath)) ?? new() : new(); }
+        try
+        {
+            var fi = new FileInfo(ChatsPath);
+            chats = fi.Exists && fi.Length < 8_000_000 ? JsonSerializer.Deserialize<List<Chat>>(File.ReadAllText(ChatsPath)) ?? new() : new();
+            // битый/подменённый файл: убираем пустые записи и нулевые поля, режем длину
+            chats = chats.Where(c => c != null && !string.IsNullOrEmpty(c.Id)).ToList();
+            foreach (var c in chats)
+            {
+                c.Title ??= "";
+                if (c.Title.Length > 60) c.Title = c.Title[..60];
+                c.Msgs = (c.Msgs ?? new()).Where(m => m != null && (m.Role == "user" || m.Role == "model") && !string.IsNullOrEmpty(m.Text)).Take(400)
+                    .Select(m => new StoredMsg { Role = m.Role, Text = m.Text.Length > 4000 ? m.Text[..4000] : m.Text }).ToList();
+            }
+        }
         catch { chats = new(); }
     }
 
@@ -71,11 +84,12 @@ public static class Karatel
         try
         {
             LoadChats();
-            if (curChat == null)
+            if (curChat == null || !chats.Contains(curChat))
             {
                 curChat = new Chat { Id = Guid.NewGuid().ToString("N"), Title = text.Length > 42 ? text[..42] + "…" : text };
                 chats.Add(curChat);
             }
+            if (curChat.Msgs.Count > 400) curChat.Msgs.RemoveRange(0, curChat.Msgs.Count - 400);
             curChat.Msgs.Add(new StoredMsg { Role = role, Text = text });
             curChat.Updated = DateTime.Now;
             while (chats.Count > 40) chats.Remove(chats.OrderBy(c => c.Updated).First());
@@ -84,7 +98,18 @@ public static class Karatel
         catch { }
     }
     const string NoConnectMsg = "Не получилось получить ответ. Проверь интернет. Если интернет в порядке — возможно, Gemini недоступен в твоём регионе: попробуй включить VPN и повтори.";
-    static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(25) };
+    static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(25), MaxResponseContentBufferSize = 1_000_000 };
+    const int MaxReply = 1500, MaxArg = 200;
+    // названия треков уходят в ctx как данные: убираем переводы строк/управляющие символы и режем длину (защита от prompt-injection через названия)
+    static string Clean(string s, int n = 80)
+    {
+        s ??= "";
+        var sb = new StringBuilder(Math.Min(s.Length, n));
+        foreach (var ch in s) { if (sb.Length >= n) break; sb.Append(char.IsControl(ch) ? ' ' : ch); }
+        return sb.ToString().Trim();
+    }
+    static string lastUserText = "";
+    static string Cap(string s, int n) { s ??= ""; return s.Length > n ? s[..n] : s; }
 
     // то же, что разрешает сервер; всё остальное игнорируется и здесь
     static readonly HashSet<string> Allowed = new()
@@ -123,6 +148,8 @@ public static class Karatel
                     if (val is "voice" or "always" or "off") KaratelVoice.Mode = val;
                     break;
                 case "wake_word":
+                    // включение микрофонного прослушивания — только если человек сам об этом просил (иначе это могла вставить инъекция)
+                    { var u = Norm(lastUserText); if (on && !(u.Contains("слов") || u.Contains("актив") || u.Contains("кара") || u.Contains("прослуш"))) { Dbg.Log("каратель", "wake_word on отклонён: человек не просил"); return; } }
                     if (WakeWord.Supported) KaratelVoice.Wake = on;
                     break;
                 case "shuffle":
@@ -208,7 +235,7 @@ public static class Karatel
         try
         {
             var l = recs ? HomeFeed.Recommendations(15) : HomeFeed.LoadCached(HomeFeed.All);
-            return (l ?? new()).Take(recs ? 15 : 25).Select(e => $"{e.Artist} — {e.Title}").ToArray();
+            return (l ?? new()).Take(recs ? 15 : 25).Select(e => Clean($"{e.Artist} — {e.Title}", 100)).ToArray();
         }
         catch { return Array.Empty<string>(); }
     }
@@ -238,7 +265,7 @@ public static class Karatel
                 for (int k = 0; k < tl.Count; k++) top.TryAdd(Norm(tl[k].Title), k + 1);
             }
             catch { }
-            return items.Select((x, i) => $"{i + 1}. {x.Artist} — {x.Title}" + "").ToArray();
+            return items.Select((x, i) => $"{i + 1}. " + Clean($"{x.Artist} — {x.Title}", 100)).ToArray();
         }
         catch { libIds = new(); return Array.Empty<string>(); }
     }
@@ -389,6 +416,7 @@ public static class Karatel
         text = (text ?? "").Trim();
         if (text.Length == 0) return new Answer("", new());
         if (text.Length > 400) text = text[..400];
+        lastUserText = text;
         History.Add(new Msg("user", text));
         Persist("user", text);
         while (History.Count > 200) History.RemoveAt(0);
@@ -449,7 +477,7 @@ public static class Karatel
                 {
                     version = AppInfo.Current.VersionString,
                     platform = DeviceInfo.Platform.ToString(),
-                    track = t == null ? "" : $"{t.Artist} — {t.Title}",
+                    track = t == null ? "" : Clean($"{t.Artist} — {t.Title}", 100),
                     library = BuildLibraryCtx(),
                     charts = BuildChartsCtx(false),
                     recs = BuildChartsCtx(true),
@@ -464,18 +492,21 @@ public static class Karatel
             var json = await resp.Content.ReadAsStringAsync();
             using var doc = JsonDocument.Parse(json);
             var root = doc.RootElement;
-            string reply = root.TryGetProperty("reply", out var r) ? r.GetString() ?? "" : "";
+            if (root.ValueKind != JsonValueKind.Object) throw new HttpRequestException("неверный ответ сервера");
+            string reply = root.TryGetProperty("reply", out var r) && r.ValueKind == JsonValueKind.String ? Cap(r.GetString(), MaxReply) : "";
             var acts = new List<Act>();
             offers.Clear();
             if (root.TryGetProperty("actions", out var a) && a.ValueKind == JsonValueKind.Array)
                 foreach (var x in a.EnumerateArray())
                 {
-                    string type = x.TryGetProperty("type", out var ty) ? ty.GetString() ?? "" : "";
+                    if (x.ValueKind != JsonValueKind.Object) continue;
+                    if (acts.Count >= 3) break;
+                    string type = x.TryGetProperty("type", out var ty) && ty.ValueKind == JsonValueKind.String ? ty.GetString() ?? "" : "";
                     if (!Allowed.Contains(type)) continue;
                     if (type == "offer_track")
                     {
                         // Каратель предложил трек из скачанных и спросил «Включить?» — запоминаем, дальше «да/нет» обрабатываем сами, мгновенно
-                        string nm = x.TryGetProperty("name", out var on0) ? on0.GetString() ?? "" : "";
+                        string nm = x.TryGetProperty("name", out var on0) && on0.ValueKind == JsonValueKind.String ? Cap(on0.GetString(), 20) : "";
                         if (int.TryParse(nm.Trim().TrimEnd('.'), out var num) && num >= 1 && num <= libIds.Count)
                         {
                             var tr0 = Library.Items.FirstOrDefault(z => z.Id == libIds[num - 1]);
@@ -484,8 +515,8 @@ public static class Karatel
                         continue;
                     }
                     acts.Add(new Act(type,
-                        x.TryGetProperty("query", out var q) ? q.GetString() ?? "" : "",
-                        x.TryGetProperty("name", out var n) ? n.GetString() ?? "" : ""));
+                        x.TryGetProperty("query", out var q) && q.ValueKind == JsonValueKind.String ? Cap(q.GetString(), MaxArg) : "",
+                        x.TryGetProperty("name", out var n) && n.ValueKind == JsonValueKind.String ? Cap(n.GetString(), MaxArg) : ""));
                 }
             if (string.IsNullOrWhiteSpace(reply)) reply = "Не расслышал, повтори ещё раз 🙂";
             History.Add(new Msg("model", reply));

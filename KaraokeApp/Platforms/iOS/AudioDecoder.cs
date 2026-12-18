@@ -35,7 +35,9 @@ public static class AudioDecoder
         using var asset = AVAsset.FromUrl(NSUrl.FromFilename(path));
         var tracks = asset.TracksWithMediaType(AVMediaTypes.Audio.GetConstant());
         if (tracks == null || tracks.Length == 0) throw new Exception("В файле нет звука");
-        double total = Math.Max(1, asset.Duration.Seconds);
+        double total = asset.Duration.Seconds;
+        if (double.IsNaN(total) || double.IsInfinity(total) || total < 1) total = 1;
+        if (total > 3600) total = 3600;   // защита от битых заголовков с гигантской длительностью
 
         using var reader = new AVAssetReader(asset, out var err);
         if (reader == null) throw new Exception("Не удалось открыть файл: " + err?.LocalizedDescription);
@@ -53,7 +55,7 @@ public static class AudioDecoder
         reader.AddOutput(output);
         if (!reader.StartReading()) throw new Exception("Не удалось декодировать: " + reader.Error?.LocalizedDescription);
 
-        var left = new float[(int)(total * TargetRate) + TargetRate];
+        var left = new float[(int)(Math.Min(total, 900) * TargetRate) + TargetRate];   // дальше растёт по мере чтения
         var right = new float[left.Length];
         int n = 0;
         var tmp = new float[1 << 16];
@@ -68,8 +70,10 @@ public static class AudioDecoder
             int floats = bytes / 4;
             if (tmp.Length < floats) tmp = new float[floats];
             IntPtr ptr = IntPtr.Zero; bb.GetDataPointer(0, out _, out _, ref ptr);
+            if (ptr == IntPtr.Zero) continue;
             Marshal.Copy(ptr, tmp, 0, floats);
             int frames = floats / 2;
+            if (n + frames > 60_000_000) throw new Exception("Файл слишком длинный для обработки.");
             if (n + frames > left.Length)
             {
                 Array.Resize(ref left, (n + frames) * 2);

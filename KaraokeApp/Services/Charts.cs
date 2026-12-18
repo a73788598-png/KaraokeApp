@@ -84,7 +84,7 @@ public static class Charts
     static readonly HttpClient Http = CreateClient();
     static HttpClient CreateClient()
     {
-        var h = new HttpClient { Timeout = TimeSpan.FromSeconds(20) };
+        var h = new HttpClient { Timeout = TimeSpan.FromSeconds(20), MaxResponseContentBufferSize = 8 * 1024 * 1024 };
         h.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 (Linux; Android 14) KaraokeApp/1.0");
         h.DefaultRequestHeaders.AcceptLanguage.ParseAdd("ru");
         return h;
@@ -110,8 +110,17 @@ public static class Charts
         _ => "Яндекс Музыке"
     };
 
-    static string CachePath(string src) => Path.Combine(FileSystem.AppDataDirectory, $"chart2_{src}.json");
-    static string PrevPath(string src) => Path.Combine(FileSystem.AppDataDirectory, $"chart2_{src}_prev.json");
+    // имя файла — только из известных источников (никаких «../» из настроек)
+    static string SafeSrc(string src) => src == Spotify || src == Apple ? src : Yandex;
+    static string CachePath(string src) => Path.Combine(FileSystem.AppDataDirectory, $"chart2_{SafeSrc(src)}.json");
+    static string PrevPath(string src) => Path.Combine(FileSystem.AppDataDirectory, $"chart2_{SafeSrc(src)}_prev.json");
+
+    /// <summary>Ссылка на обложку из недоверенного ответа: только https, иначе null (http/file/javascript не пропускаем).</summary>
+    public static string HttpsOnly(string url)
+    {
+        if (string.IsNullOrWhiteSpace(url) || url.Length > 2048) return null;
+        return Uri.TryCreate(url.Trim(), UriKind.Absolute, out var u) && u.Scheme == Uri.UriSchemeHttps ? u.AbsoluteUri : null;
+    }
 
     class Cache
     {
@@ -204,8 +213,8 @@ public static class Charts
             var e = new ChartEntry
             {
                 Position = n,
-                Title = tr.TryGetProperty("title", out var ti) ? ti.GetString() : "",
-                Artist = tr.TryGetProperty("artists", out var ar)
+                Title = tr.TryGetProperty("title", out var ti) && ti.ValueKind == JsonValueKind.String ? ti.GetString() ?? "" : "",
+                Artist = tr.TryGetProperty("artists", out var ar) && ar.ValueKind == JsonValueKind.Array
                     ? string.Join(", ", ar.EnumerateArray().Select(a => a.TryGetProperty("name", out var nm) ? nm.GetString() : "").Where(s => !string.IsNullOrEmpty(s)))
                     : "",
                 Trend = "same"
@@ -213,7 +222,7 @@ public static class Charts
             if (tr.TryGetProperty("contentWarning", out var cw) && cw.ValueKind == JsonValueKind.String
                 && string.Equals(cw.GetString(), "explicit", StringComparison.OrdinalIgnoreCase)) e.Explicit = true;
             if (tr.TryGetProperty("coverUri", out var cu) && cu.GetString() is string uri && uri.Length > 0)
-                e.CoverUrl = "https://" + uri.Replace("%%", "400x400");
+                e.CoverUrl = HttpsOnly("https://" + uri.Replace("%%", "400x400"));
             if (t.TryGetProperty("chart", out var ch))
             {
                 if (ch.TryGetProperty("position", out var p) && p.TryGetInt32(out var pos)) e.Position = pos;
@@ -241,26 +250,28 @@ public static class Charts
             var e = new ChartEntry
             {
                 Position = n,
-                Title = r.TryGetProperty("name", out var nm) ? nm.GetString() : "",
-                Artist = r.TryGetProperty("artistName", out var an) ? an.GetString() : "",
+                Title = r.TryGetProperty("name", out var nm) && nm.ValueKind == JsonValueKind.String ? nm.GetString() ?? "" : "",
+                Artist = r.TryGetProperty("artistName", out var an) && an.ValueKind == JsonValueKind.String ? an.GetString() ?? "" : "",
                 Trend = "same"
             };
             if (r.TryGetProperty("contentAdvisoryRating", out var car) && car.ValueKind == JsonValueKind.String
                 && string.Equals(car.GetString(), "Explicit", StringComparison.OrdinalIgnoreCase)) e.Explicit = true;
             if (r.TryGetProperty("artworkUrl100", out var a) && a.GetString() is string url)
-                e.CoverUrl = url.Replace("100x100bb", "400x400bb");
+                e.CoverUrl = HttpsOnly(url.Replace("100x100bb", "400x400bb"));
             list.Add(e);
         }
         return list;
     }
 
-    static readonly Regex Row = new(@"<tr[^>]*>(.*?)</tr>", RegexOptions.Singleline | RegexOptions.Compiled);
-    static readonly Regex Cell = new(@"<td[^>]*>(.*?)</td>", RegexOptions.Singleline | RegexOptions.Compiled);
-    static readonly Regex Tag = new(@"<[^>]+>", RegexOptions.Compiled);
+    static readonly TimeSpan RxTimeout = TimeSpan.FromSeconds(2);
+    static readonly Regex Row = new(@"<tr[^>]*>(.*?)</tr>", RegexOptions.Singleline | RegexOptions.Compiled, RxTimeout);
+    static readonly Regex Cell = new(@"<td[^>]*>(.*?)</td>", RegexOptions.Singleline | RegexOptions.Compiled, RxTimeout);
+    static readonly Regex Tag = new(@"<[^>]+>", RegexOptions.Compiled, RxTimeout);
 
     static async Task<List<ChartEntry>> FetchSpotify(CancellationToken ct)
     {
         var html = await Http.GetStringAsync("https://kworb.net/spotify/country/by_daily.html", ct);
+        if (html.Length > 3_000_000) html = html.Substring(0, 3_000_000);
         var list = new List<ChartEntry>();
         foreach (Match r in Row.Matches(html))
         {
@@ -298,7 +309,7 @@ public static class Charts
 /// </summary>
 public static class CoverCache
 {
-    static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(10) };
+    static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(10), MaxResponseContentBufferSize = 2 * 1024 * 1024 };
     static Dictionary<string, string> map;
     static readonly object Lock = new();
     static string FilePath => Path.Combine(FileSystem.AppDataDirectory, "chart_covers.json");
@@ -357,8 +368,10 @@ public static class CoverCache
 
     static async Task<(string url, bool expl)> Find(ChartEntry e, CancellationToken ct)
     {
-        var artist = e.Artist.Split(',', '&')[0].Trim();
-        foreach (var q in new[] { $"artist:\"{artist}\" track:\"{e.Title}\"", $"{artist} {e.Title}" })
+        var artist = (e.Artist ?? "").Split(',', '&')[0].Trim().Replace("\"", " ");
+        var title = (e.Title ?? "").Replace("\"", " ");
+        if (artist.Length + title.Length > 300) return (null, false);
+        foreach (var q in new[] { $"artist:\"{artist}\" track:\"{title}\"", $"{artist} {title}" })
         {
             var json = await Http.GetStringAsync($"https://api.deezer.com/search?q={Uri.EscapeDataString(q)}&limit=1", ct);
             using var doc = JsonDocument.Parse(json);
@@ -367,7 +380,7 @@ public static class CoverCache
                     if (r.TryGetProperty("album", out var al) && al.TryGetProperty("cover_medium", out var c))
                     {
                         bool expl = r.TryGetProperty("explicit_lyrics", out var ex) && ex.ValueKind == JsonValueKind.True;
-                        return (c.GetString(), expl);
+                        return (HttpsOnly(c.GetString()), expl);
                     }
         }
         return (null, false);

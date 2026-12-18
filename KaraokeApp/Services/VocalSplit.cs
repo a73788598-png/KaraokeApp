@@ -74,12 +74,19 @@ public static class VocalSplit
         var (leadL, leadR) = LeadByKaraokeModel(mixL, mixR, null, ct);
 
         string leadTmp = Library.LeadPath(t.Id) + ".new", backTmp = Library.BackPath(t.Id) + ".new", musTmp = Library.MusicPath(t.Id) + ".new";
-        Pcm.Write(leadTmp, len, i => (leadL[i], leadR[i]));
-        Pcm.Write(backTmp, len, i => (mixL[i] - iL[i] - leadL[i], mixR[i] - iR[i] - leadR[i]));
-        Pcm.Write(musTmp, len, i => (iL[i], iR[i]));
-        File.Move(leadTmp, Library.LeadPath(t.Id), true);
-        File.Move(backTmp, Library.BackPath(t.Id), true);
-        File.Move(musTmp, Library.MusicPath(t.Id), true);
+        try
+        {
+            Pcm.Write(leadTmp, len, i => (leadL[i], leadR[i]));
+            Pcm.Write(backTmp, len, i => (mixL[i] - iL[i] - leadL[i], mixR[i] - iR[i] - leadR[i]));
+            Pcm.Write(musTmp, len, i => (iL[i], iR[i]));
+            File.Move(leadTmp, Library.LeadPath(t.Id), true);
+            File.Move(backTmp, Library.BackPath(t.Id), true);
+            File.Move(musTmp, Library.MusicPath(t.Id), true);
+        }
+        finally
+        {
+            foreach (var f in new[] { leadTmp, backTmp, musTmp }) { try { if (File.Exists(f)) File.Delete(f); } catch { } }
+        }
 
         t.SplitVersion = Version;
         t.NeedsFull = false;
@@ -89,7 +96,7 @@ public static class VocalSplit
     static (float[] l, float[] r) Read(string path)
     {
         var bytes = File.ReadAllBytes(path);
-        var s = MemoryMarshal.Cast<byte, short>(bytes);
+        var s = MemoryMarshal.Cast<byte, short>(bytes.AsSpan(0, bytes.Length & ~3));
         int n = s.Length / 2;
         var l = new float[n];
         var r = new float[n];

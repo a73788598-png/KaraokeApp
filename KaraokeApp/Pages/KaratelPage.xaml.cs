@@ -331,7 +331,7 @@ public partial class KaratelPage : ContentPage
         {
             WidthRequest = 56, HeightRequest = 56, StrokeThickness = 0, BackgroundColor = Color.FromArgb("#2A2046"),
             StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = new CornerRadius(12) },
-            Content = new Image { Source = c.CoverUrl, Aspect = Aspect.AspectFill }
+            Content = new Image { Source = (c.CoverUrl ?? "").StartsWith("https://", StringComparison.OrdinalIgnoreCase) ? c.CoverUrl : null, Aspect = Aspect.AspectFill }
         };
         var texts = new VerticalStackLayout { Spacing = 2, VerticalOptions = LayoutOptions.Center };
         texts.Add(new Label { Text = c.Title, TextColor = Colors.White, FontSize = 15, FontAttributes = FontAttributes.Bold, LineBreakMode = LineBreakMode.TailTruncation });
@@ -531,13 +531,14 @@ public partial class KaratelPage : ContentPage
             OrbFace.Level = lv;
         };
         levelTimer.Start();
-        int empties = 0;
+        int empties = 0, rounds = 0;
         string lastReply = null;
         string said = first;
         try
         {
             while (voiceActive && !Closing)
             {
+                if (++rounds > 60) { Dbg.Log("каратель", "голосовой режим: предел кругов, выхожу"); break; }
                 if (string.IsNullOrWhiteSpace(said))
                 {
                     OrbFace.Mood = "listen"; VoicePhase.Text = "Слушаю…";

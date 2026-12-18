@@ -14,7 +14,7 @@ public static class ExplicitCheck
     // мат (по началу слова, чтобы не цеплять обычные слова: «хулиган», «ребята», «учебный», «небо»)
     static readonly Regex Swear = new(
         @"^(бля|блядь|блять|бляд\w*|блят\w*|блеа\w*)$" +
-        @"|^(на|по|с|съ|до|от|вы|за|о|об|рас|раз|при|пере|под|в|не)?ху[йеёяию]\w*" +
+        @"|^(на|по|с|съ|до|от|вы|за|о|об|рас|раз|при|пере|под|в|не)?ху(?!же)[йеёяию]\w*" +
         @"|^\w{0,4}пизд\w*" +
         @"|^(за|вы|на|по|у|с|съ|от|раз|рас|до|об|пере|под|при|про|в|отъ|объ|не)?[её]б(ан|ат|ал|ну|ут|ет|ёт|ыр|ло|ля|ли|ись|ок|ёш|ёт|ё)\w*" +
         @"|^(я|ты|мы|они)?[её]бу(т|т\w*)?$" +
@@ -25,8 +25,8 @@ public static class ExplicitCheck
 
     // наркотики (однозначные слова)
     static readonly Regex Drugs = new(
-        @"^(героин\w*|кокаин\w*|кокс\w*|герыч\w*|герик\w*|мефедрон\w*|мефед\w*|амфетамин\w*|спайс\w*|наркот\w*|наркоман\w*|наркош\w*|нарик\w*|марихуан\w*|гашиш\w*|конопл\w*|экстази|лсд|мдма|метадон\w*|мэф|меф|амф|ширн\w*|закладк\w*|накур\w*|пыхн\w*|пыхт\w*|курн\w*)$" +
-        @"|^cocain\w*|^heroin\w*|^marijuana$|^weed$|^meth$|^methamph\w*|^ecstasy$|^molly$|^lsd$|^xanax$|^percocet$|^fentanyl$|^crack$",
+        @"^(героин\w*|кокаин\w*|кокс\w*|герыч\w*|герик\w*|мефедрон\w*|мефед\w*|амфетамин\w*|спайс\w*|наркот\w*|наркоман\w*|наркош\w*|нарик\w*|марихуан\w*|гашиш\w*|конопл\w*|экстази|лсд|мдма|метадон\w*|мэф|меф|амф|ширн\w*|закладк\w*|накур\w*|пыхн\w*|пыхт\w*|курнул\w*|курнем)$" +
+        @"|^cocain\w*|^heroin\w*|^marijuana$|^weed$|^meth$|^methamph\w*|^ecstasy$|^lsd$|^xanax$|^percocet$|^fentanyl$|^crack$",
         O);
 
     // «трава/травка» — наркотик только рядом со словами про курение/дым
@@ -39,6 +39,7 @@ public static class ExplicitCheck
     public static bool Check(string text)
     {
         if (string.IsNullOrWhiteSpace(text)) return false;
+        if (text.Length > 200_000) text = text.Substring(0, 200_000);
         text = Stamp.Replace(text, " ");
         foreach (var line in text.Split('\n'))
         {
@@ -49,7 +50,7 @@ public static class ExplicitCheck
             {
                 var w = w0;
                 if (Swear.IsMatch(w) || Drugs.IsMatch(w)) return true;
-                if (w.StartsWith("трав") && Grass.IsMatch(w)) grass = true;
+                if (w.StartsWith("трав", StringComparison.Ordinal) && Grass.IsMatch(w)) grass = true;
                 if (SmokeCtx.IsMatch(w)) smoke = true;
             }
             if (grass && smoke) return true;

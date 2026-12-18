@@ -99,9 +99,14 @@
                             <Label.GestureRecognizers><TapGestureRecognizer Tapped="OnSiteTapped" /></Label.GestureRecognizers>
                         </Label>
                         <Label x:Name="VersionLabel" FontSize="13" TextColor="{StaticResource MutedColor}" />
-                        <Label FontSize="12" TextColor="{StaticResource DimColor}" Text="© 2026–2027. Все права защищены." />
-                    </VerticalStackLayout>
+                                            </VerticalStackLayout>
                 </Border>
+                <VerticalStackLayout Spacing="4" Margin="0,14,0,0" HorizontalOptions="Center">
+                    <Label Text="© 2026–2027 KaraNova. Все права защищены." FontSize="12" TextColor="{StaticResource DimColor}" HorizontalTextAlignment="Center" />
+                    <Label Text="Нашли баг? Сообщите нам в Telegram" FontSize="13" FontAttributes="Bold" TextColor="{StaticResource AccentColor}" TextDecorations="Underline" HorizontalTextAlignment="Center" Padding="0,4">
+                        <Label.GestureRecognizers><TapGestureRecognizer Tapped="OnBugTapped" /></Label.GestureRecognizers>
+                    </Label>
+                </VerticalStackLayout>
             </VerticalStackLayout>
         </ScrollView>
         <c:MiniPlayerSpace Grid.Row="2" Margin="{OnPlatform iOS='0,0,0,97', Android='0'}" />

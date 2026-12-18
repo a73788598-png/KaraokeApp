@@ -41,5 +41,5 @@ public partial class StickersPage : ContentPage
 
     void OnToggled(object s, ToggledEventArgs e) { Haptic.Tap(); Stickers.On = e.Value; }
 
-    async void OnBack(object s, EventArgs e) { Haptic.Tap(); await Shell.Current.GoToAsync(".."); }
+    async void OnBack(object s, EventArgs e) { Haptic.Tap(); try { await Shell.Current.GoToAsync(".."); } catch (Exception ex) { KaraokeApp.Services.Dbg.Log("nav", ex.Message); } }
 }

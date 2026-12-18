@@ -40,7 +40,9 @@ public partial class LyricsPage : ContentPage
 
     List<string> ReadLines() => (TextEditor.Text ?? "")
         .Replace("\r", "").Split('\n')
-        .Select(l => l.Trim()).Where(l => l.Length > 0).ToList();
+        .Select(l => l.Trim()).Where(l => l.Length > 0)
+        .Select(l => l.Length > 500 ? l.Substring(0, 500) : l)   // защита от случайной вставки огромного текста
+        .Take(2000).ToList();
 
     // номера строк (без пустых), с которых в тексте начинается новый блок после пустой строки
     HashSet<int> SectionStarts()
@@ -69,90 +71,103 @@ public partial class LyricsPage : ContentPage
         track.RefineVersion = voiceAligned ? VocalTiming.RefineVersion : 0; // остальное плеер подстроит по голосу
         track.PlainLyrics = string.Join("\n", synced.Select(l => l.Text));
         Library.Save();
-        await Shell.Current.GoToAsync("..");
+        try { await Shell.Current.GoToAsync(".."); }
+        catch (Exception ex) { Dbg.Log("nav", ex.Message); }
     }
 
     async void OnAutoAlign(object sender, EventArgs e)
     {
-        lines = ReadLines();
-        if (lines.Count == 0) { await DisplayAlert("Нет текста", "Вставьте текст песни, по строке на каждую фразу.", "OK"); return; }
-        SetBusy(true);
         try
         {
-            // 1) ищем этот текст в интернете: если есть оригинал с таймингами — ставим его
-            string original = null;
-            try { original = await LyricsMatch.FindOriginalAsync(track, lines); } catch { }
-            if (original != null)
+            lines = ReadLines();
+            if (lines.Count == 0) { await DisplayAlert("Нет текста", "Вставьте текст песни, по строке на каждую фразу.", "OK"); return; }
+            SetBusy(true);
+            try
             {
-                source = "lrclib";
-                await SaveAndClose(LyricLine.ParseLrc(original));
-                SetBusy(false);
-                return;
-            }
+                // 1) ищем этот текст в интернете: если есть оригинал с таймингами — ставим его
+                string original = null;
+                try { original = await LyricsMatch.FindOriginalAsync(track, lines); } catch { }
+                if (original != null)
+                {
+                    source = "lrclib";
+                    await SaveAndClose(LyricLine.ParseLrc(original));
+                    SetBusy(false);
+                    return;
+                }
 
-            // 2) оригинала нет — подстраиваем ваш текст под голос
-            var id = track.Id;
-            var sections = SectionStarts();
-            var auto = await Task.Run(() => LyricsAligner.Align(id, lines, sections));
-            for (int i = 1; i < auto.Count; i++)
-                if (auto[i].Time <= auto[i - 1].Time) auto[i].Time = auto[i - 1].Time + 0.3;
-            source = "user";
-            await SaveAndClose(auto);
+                // 2) оригинала нет — подстраиваем ваш текст под голос
+                var id = track.Id;
+                var sections = SectionStarts();
+                var auto = await Task.Run(() => LyricsAligner.Align(id, lines, sections));
+                for (int i = 1; i < auto.Count; i++)
+                    if (auto[i].Time <= auto[i - 1].Time) auto[i].Time = auto[i - 1].Time + 0.3;
+                source = "user";
+                await SaveAndClose(auto);
+            }
+            catch (Exception ex)
+            {
+                await DisplayAlert("Не получилось подстроить", ex.Message, "OK");
+            }
+            SetBusy(false);
         }
-        catch (Exception ex)
-        {
-            await DisplayAlert("Не получилось подстроить", ex.Message, "OK");
-        }
-        SetBusy(false);
+        catch (Exception ex) { KaraokeApp.Services.Dbg.Log("ui", "OnAutoAlign: " + ex.Message); }
     }
 
     async void OnFindOnline(object sender, EventArgs e)
     {
-        SetBusy(true);
         try
         {
-            var found = await LrcLib.SearchAsync($"{track.Artist} {track.Title}".Trim());
-            var best = found.FirstOrDefault(r => r.HasSynced && Math.Abs(r.Duration - track.Duration) < 6)
-                       ?? found.FirstOrDefault(r => r.HasSynced);
-            if (best == null)
+            SetBusy(true);
+            try
             {
-                await DisplayAlert("Не нашли", "Готового синхронного текста нет. Вставьте текст сами и нажмите «Подстроить».", "OK");
+                var found = await LrcLib.SearchAsync($"{track.Artist} {track.Title}".Trim());
+                var best = found.FirstOrDefault(r => r.HasSynced && Math.Abs(r.Duration - track.Duration) < 6)
+                           ?? found.FirstOrDefault(r => r.HasSynced);
+                if (best == null)
+                {
+                    await DisplayAlert("Не нашли", "Готового синхронного текста нет. Вставьте текст сами и нажмите «Подстроить».", "OK");
+                }
+                else
+                {
+                    source = "lrclib";
+                    await SaveAndClose(LyricLine.ParseLrc(best.SyncedLyrics));
+                }
             }
-            else
+            catch (Exception ex)
             {
-                source = "lrclib";
-                await SaveAndClose(LyricLine.ParseLrc(best.SyncedLyrics));
+                await DisplayAlert("Ошибка поиска", ex.Message, "OK");
             }
+            SetBusy(false);
         }
-        catch (Exception ex)
-        {
-            await DisplayAlert("Ошибка поиска", ex.Message, "OK");
-        }
-        SetBusy(false);
+        catch (Exception ex) { KaraokeApp.Services.Dbg.Log("ui", "OnFindOnline: " + ex.Message); }
     }
 
     CancellationTokenSource trCts;
 
     async void OnTranscribe(object sender, EventArgs e)
     {
-        if (!GeminiBack.Enabled) { await DisplayAlert("Gemini недоступен", "Нет связи с сервером Gemini.", "OK"); return; }
-        if (!string.IsNullOrWhiteSpace(TextEditor.Text) &&
-            !await DisplayAlert("Заменить текст?", "ИИ послушает трек (около 2 минут) и заменит текст в окне своим. Продолжить?", "Да", "Отмена")) return;
-        trCts?.Cancel();
-        trCts = new CancellationTokenSource();
-        SetBusy(true);
         try
         {
-            var text = await GeminiBack.TranscribeAsync(track, trCts.Token);
-            TextEditor.Text = text;
-            await DisplayAlert("Готово", "Текст вставлен. Проверьте его и нажмите «Сохранить и синхронизировать».", "OK");
+            if (!GeminiBack.Enabled) { await DisplayAlert("Gemini недоступен", "Нет связи с сервером Gemini.", "OK"); return; }
+            if (!string.IsNullOrWhiteSpace(TextEditor.Text) &&
+                !await DisplayAlert("Заменить текст?", "ИИ послушает трек (около 2 минут) и заменит текст в окне своим. Продолжить?", "Да", "Отмена")) return;
+            trCts?.Cancel();
+            trCts = new CancellationTokenSource();
+            SetBusy(true);
+            try
+            {
+                var text = await GeminiBack.TranscribeAsync(track, trCts.Token);
+                TextEditor.Text = text;
+                await DisplayAlert("Готово", "Текст вставлен. Проверьте его и нажмите «Сохранить и синхронизировать».", "OK");
+            }
+            catch (OperationCanceledException) { }
+            catch (Exception ex)
+            {
+                await DisplayAlert("Не получилось", ex.Message, "OK");
+            }
+            SetBusy(false);
         }
-        catch (OperationCanceledException) { }
-        catch (Exception ex)
-        {
-            await DisplayAlert("Не получилось", ex.Message, "OK");
-        }
-        SetBusy(false);
+        catch (Exception ex) { KaraokeApp.Services.Dbg.Log("ui", "OnTranscribe: " + ex.Message); }
     }
 
     void SetBusy(bool on)
@@ -165,27 +180,31 @@ public partial class LyricsPage : ContentPage
 
     async void OnManualSync(object sender, EventArgs e)
     {
-        lines = ReadLines();
-        if (lines.Count == 0) { await DisplayAlert("Нет текста", "Сначала вставьте текст песни.", "OK"); return; }
-        marks.Clear();
-        Playback.Pause(); // общий плеер на паузу, чтобы не играли два трека
         try
         {
-            player = new StemPlayer(Library.LeadPath(track.Id), Library.BackPath(track.Id), Library.MusicPath(track.Id));
+            lines = ReadLines();
+            if (lines.Count == 0) { await DisplayAlert("Нет текста", "Сначала вставьте текст песни.", "OK"); return; }
+            marks.Clear();
+            Playback.Pause(); // общий плеер на паузу, чтобы не играли два трека
+            try
+            {
+                player = new StemPlayer(Library.LeadPath(track.Id), Library.BackPath(track.Id), Library.MusicPath(track.Id));
+            }
+            catch (Exception ex)
+            {
+                await DisplayAlert("Не удалось открыть трек", ex.Message, "OK");
+                return;
+            }
+            EditPanel.IsVisible = false;
+            SyncPanel.IsVisible = true;
+            UpdateSync();
+            player.Play();
+            timer = Dispatcher.CreateTimer();
+            timer.Interval = TimeSpan.FromMilliseconds(200);
+            timer.Tick += (_, _) => SyncTime.Text = CoverPalette.Time(player?.Position ?? 0);
+            timer.Start();
         }
-        catch (Exception ex)
-        {
-            await DisplayAlert("Не удалось открыть трек", ex.Message, "OK");
-            return;
-        }
-        EditPanel.IsVisible = false;
-        SyncPanel.IsVisible = true;
-        UpdateSync();
-        player.Play();
-        timer = Dispatcher.CreateTimer();
-        timer.Interval = TimeSpan.FromMilliseconds(200);
-        timer.Tick += (_, _) => SyncTime.Text = CoverPalette.Time(player?.Position ?? 0);
-        timer.Start();
+        catch (Exception ex) { KaraokeApp.Services.Dbg.Log("ui", "OnManualSync: " + ex.Message); }
     }
 
     void UpdateSync()
@@ -198,6 +217,12 @@ public partial class LyricsPage : ContentPage
     }
 
     async void OnTap(object sender, EventArgs e)
+    {
+        try { await OnTapCore(); }
+        catch (Exception ex) { Dbg.Log("синхронизация", "тап: " + ex.Message); }
+    }
+
+    async Task OnTapCore()
     {
         if (player == null || marks.Count >= lines.Count) return;
         marks.Add(Math.Max(0, player.Position - 0.25)); // поправка на время реакции
@@ -235,5 +260,5 @@ public partial class LyricsPage : ContentPage
         player = null;
     }
 
-    async void OnBack(object sender, EventArgs e) => await Shell.Current.GoToAsync("..");
+    async void OnBack(object sender, EventArgs e) { try { await Shell.Current.GoToAsync(".."); } catch (Exception ex) { KaraokeApp.Services.Dbg.Log("nav", ex.Message); } }
 }

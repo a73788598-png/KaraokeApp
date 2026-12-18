@@ -13,9 +13,13 @@ public partial class SearchPage : ContentPage
     /// <summary>Открыть вкладку «Поиск» и сразу искать этот запрос (меню по долгому нажатию).</summary>
     public static async void RunQuery(string q)
     {
-        pendingQuery = q;
-        try { await Shell.Current.GoToAsync("//search"); } catch { }
-        Instance?.ApplyPending();
+        try
+        {
+            pendingQuery = q;
+            try { await Shell.Current.GoToAsync("//search"); } catch { }
+            Instance?.ApplyPending();
+        }
+        catch (Exception ex) { KaraokeApp.Services.Dbg.Log("ui", "RunQuery: " + ex.Message); }
     }
     static SearchPage Instance;
     void ApplyPending()
@@ -127,6 +131,7 @@ public partial class SearchPage : ContentPage
         searchCts?.Cancel();
         var cts = searchCts = new CancellationTokenSource();
         var q = (text ?? "").Trim();
+        if (q.Length > 100) q = q.Substring(0, 100);   // разумный предел длины запроса
 
         if (q.Length < 2)
         {
@@ -174,14 +179,22 @@ public partial class SearchPage : ContentPage
 
     async void OnResultTapped(object sender, TappedEventArgs e)
     {
-        if ((sender as BindableObject)?.BindingContext is not ChartEntry c) return;
-        if (c.IsDownloaded)
+        try
         {
-            var t = Library.Items.FirstOrDefault(x => x.Id == c.TrackId);
-            if (t != null) { await Playback.StartQuietAsync(t, this); return; }
+            if ((sender as BindableObject)?.BindingContext is not ChartEntry c) return;
+            try
+            {
+                if (c.IsDownloaded)
+                {
+                    var t = Library.Items.FirstOrDefault(x => x.Id == c.TrackId);
+                    if (t != null) { await Playback.StartQuietAsync(t, this); return; }
+                }
+                AppState.ChartPick = c;
+                AppState.ChartPickSource = null;
+                await Shell.Current.GoToAsync("chart-track");
+            }
+            catch (Exception ex) { Dbg.Log("nav", ex.Message); }
         }
-        AppState.ChartPick = c;
-        AppState.ChartPickSource = null;
-        await Shell.Current.GoToAsync("chart-track");
+        catch (Exception ex) { KaraokeApp.Services.Dbg.Log("ui", "OnResultTapped: " + ex.Message); }
     }
 }

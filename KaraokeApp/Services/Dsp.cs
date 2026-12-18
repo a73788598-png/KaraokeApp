@@ -217,22 +217,35 @@ public static class Pcm
 
     public static void Write(string path, int frames, Func<int, (float l, float r)> sample)
     {
-        using var fs = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None, 1 << 16);
-        var buf = new byte[4096 * 4];
-        int pos = 0;
-        for (int i = 0; i < frames; i++)
+        bool ok = false;
+        try
         {
-            var (l, r) = sample(i);
-            short sl = ToShort(l), sr = ToShort(r);
-            buf[pos++] = (byte)sl; buf[pos++] = (byte)(sl >> 8);
-            buf[pos++] = (byte)sr; buf[pos++] = (byte)(sr >> 8);
-            if (pos == buf.Length) { fs.Write(buf, 0, pos); pos = 0; }
+            using (var fs = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None, 1 << 16))
+            {
+                var buf = new byte[4096 * 4];
+                int pos = 0;
+                for (int i = 0; i < frames; i++)
+                {
+                    var (l, r) = sample(i);
+                    short sl = ToShort(l), sr = ToShort(r);
+                    buf[pos++] = (byte)sl; buf[pos++] = (byte)(sl >> 8);
+                    buf[pos++] = (byte)sr; buf[pos++] = (byte)(sr >> 8);
+                    if (pos == buf.Length) { fs.Write(buf, 0, pos); pos = 0; }
+                }
+                if (pos > 0) fs.Write(buf, 0, pos);
+            }
+            ok = true;
         }
-        if (pos > 0) fs.Write(buf, 0, pos);
+        finally
+        {
+            // недописанный файл (нет места, отмена) не должен остаться как «готовая» дорожка
+            if (!ok) { try { File.Delete(path); } catch { } }
+        }
     }
 
     static short ToShort(float v)
     {
+        if (float.IsNaN(v)) return 0;
         if (v > 1f) v = 1f; else if (v < -1f) v = -1f;
         return (short)(v * 32767f);
     }
@@ -250,7 +263,7 @@ public static class CenterSplit
         Action<double> progress, CancellationToken ct, double lo = -1, double hi = -1)
     {
         const int N = 4096, Hop = 1024;
-        int len = left.Length;
+        int len = Math.Min(left.Length, right.Length);
         var center = new float[len];
         var win = Fft.Hann(N);
         var fft = new Fft(N);
@@ -366,6 +379,7 @@ public static class MdxSeparator
         Action<double> progress, CancellationToken ct, out bool outputIsVocals)
     {
         EtaSeconds = -1;
+        if (left == null || right == null || right.Length < left.Length) throw new ArgumentException("Каналы звука разной длины.");
         using var opts = new SessionOptions
         {
             GraphOptimizationLevel = GraphOptimizationLevel.ORT_ENABLE_ALL,
@@ -379,6 +393,9 @@ public static class MdxSeparator
         int dimF = dims.Length > 2 && dims[2] > 0 ? dims[2] : 3072;
         int dimT = dims.Length > 3 && dims[3] > 0 ? dims[3] : 256;
         int nFft = dimF switch { 3072 => 7680, 2048 => 6144, 2560 => 5120, _ => (int)(dimF * 2.5) };
+        // модель из сети — не доверяем размерам (иначе огромные массивы / деление на ноль / выход за границы)
+        if (dimF < 16 || dimF > 8192 || dimT < 8 || dimT > 2048)
+            throw new InvalidDataException("Нейросеть имеет неожиданную форму входа.");
         double compensate = 1.0;
         outputIsVocals = true;
         try
@@ -397,6 +414,8 @@ public static class MdxSeparator
         int trim = nFft / 2;
         int chunk = Hop * (dimT - 1);
         int gen = chunk - 2 * trim;
+        if (nFft < 64 || nFft > 65536 || dimF > nFft / 2 + 1 || gen <= 0)
+            throw new InvalidDataException("Нейросеть не подходит (размеры окна).");
         int n = left.Length;
         int pad = gen - n % gen;
         int total = n + pad;
@@ -436,7 +455,7 @@ public static class MdxSeparator
         for (int c = 0; c < chunks; c++)
         {
             ct.ThrowIfCancellationRequested();
-            if (c > 0) Thread.Sleep(CoolMs);
+            if (c > 0 && ct.WaitHandle.WaitOne(CoolMs)) ct.ThrowIfCancellationRequested();
             long offset = (long)c * gen;
 
             // STFT: левый канал — в действительную часть, правый — в мнимую
@@ -475,6 +494,7 @@ public static class MdxSeparator
             {
                 output = results.First().AsEnumerable<float>().ToArray();
             }
+            if (output.Length < 4 * plane) throw new InvalidDataException("Нейросеть вернула неожиданный размер данных.");
 
             // обратное STFT обоих каналов одним БПФ: S = XL + i·XR
             Parallel.For(0, dimT, par, t =>

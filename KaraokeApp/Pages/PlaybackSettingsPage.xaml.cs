@@ -74,6 +74,6 @@ public partial class PlaybackSettingsPage : ContentPage
     void OnVolMid(object sender, TappedEventArgs e) => SetVol(1);
     void OnVolHigh(object sender, TappedEventArgs e) => SetVol(2);
 
-    async void OnEqualizer(object sender, TappedEventArgs e) { Haptic.Tap(); await Shell.Current.GoToAsync("equalizer"); }
-    async void OnBack(object sender, EventArgs e) => await Shell.Current.GoToAsync("..");
+    async void OnEqualizer(object sender, TappedEventArgs e) { Haptic.Tap(); try { await Shell.Current.GoToAsync("equalizer"); } catch (Exception ex) { KaraokeApp.Services.Dbg.Log("nav", ex.Message); } }
+    async void OnBack(object sender, EventArgs e) { try { await Shell.Current.GoToAsync(".."); } catch (Exception ex) { KaraokeApp.Services.Dbg.Log("nav", ex.Message); } }
 }

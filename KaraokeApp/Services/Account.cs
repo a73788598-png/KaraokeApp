@@ -61,20 +61,26 @@ public static class Account
         bool secureOk = false;
         try
         {
-            if (string.IsNullOrEmpty(refreshToken)) SecureStorage.Default.Remove("fb_refresh");
-            else Task.Run(() => SecureStorage.Default.SetAsync("fb_refresh", refreshToken)).GetAwaiter().GetResult();
-            secureOk = true;
+            if (string.IsNullOrEmpty(refreshToken)) { SecureStorage.Default.Remove("fb_refresh"); secureOk = true; }
+            else
+            {
+                string rt = refreshToken;
+                Task.Run(() => SecureStorage.Default.SetAsync("fb_refresh", rt)).GetAwaiter().GetResult();
+                // проверяем, что запись реально легла в защищённое хранилище (на самоподписанном iOS Keychain бывает «немым»)
+                secureOk = Task.Run(() => SecureStorage.Default.GetAsync("fb_refresh")).GetAwaiter().GetResult() == rt;
+            }
         }
-        catch { }
-        if (string.IsNullOrEmpty(refreshToken) || secureOk && DeviceInfo.Platform != DevicePlatform.iOS) Preferences.Remove("fb_refresh_fb");
-        else if (!secureOk || DeviceInfo.Platform == DevicePlatform.iOS) Preferences.Set("fb_refresh_fb", refreshToken);
+        catch { secureOk = false; }
+        // Запасные копии токена (Preferences / файл) — только если защищённое хранилище не сработало,
+        // либо на iOS (там Keychain у самоподписанного приложения ненадёжен). Иначе токена в открытом виде нет.
+        bool keepFallback = !string.IsNullOrEmpty(refreshToken) && (!secureOk || DeviceInfo.Platform == DevicePlatform.iOS);
+        if (keepFallback) Preferences.Set("fb_refresh_fb", refreshToken); else Preferences.Remove("fb_refresh_fb");
         Preferences.Set("fb_email", email ?? "");
         Preferences.Set("fb_uid", uid ?? "");
-        // файл на диске пишется сразу и переживает закрытие приложения «смахиванием»
         try
         {
-            if (string.IsNullOrEmpty(refreshToken)) { if (File.Exists(SessionFile)) File.Delete(SessionFile); }
-            else File.WriteAllText(SessionFile, refreshToken);
+            if (keepFallback) File.WriteAllText(SessionFile, refreshToken);
+            else if (File.Exists(SessionFile)) File.Delete(SessionFile);
         }
         catch { }
 #if IOS
@@ -161,7 +167,8 @@ public static class Account
             res.Properties.TryGetValue("error", out var err);
             throw new Exception("Google не вернул код входа" + (err != null ? ": " + err : "."));
         }
-        if (res.Properties.TryGetValue("state", out var st) && st != state) throw new Exception("Ответ Google не прошёл проверку.");
+        // state обязателен: ответ без него (или с чужим) отклоняем — защита от подмены ответа
+        if (!res.Properties.TryGetValue("state", out var st) || st != state) throw new Exception("Ответ Google не прошёл проверку.");
 
         using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
         var tok = await http.PostAsync("https://oauth2.googleapis.com/token", new FormUrlEncodedContent(new Dictionary<string, string>
@@ -173,12 +180,12 @@ public static class Account
             ["grant_type"] = "authorization_code"
         }));
         var traw = await tok.Content.ReadAsStringAsync();
-        if (!tok.IsSuccessStatusCode) throw new Exception("Google отказал: " + traw);
+        if (!tok.IsSuccessStatusCode) throw new Exception("Google отказал (" + (int)tok.StatusCode + ").");
         string gid = JsonDocument.Parse(traw).RootElement.GetProperty("id_token").GetString();
 
         var resp = await http.PostAsJsonAsync($"{Base}signInWithIdp?key={ApiKey}", new
         {
-            postBody = "id_token=" + gid + "&providerId=google.com",
+            postBody = "id_token=" + Uri.EscapeDataString(gid) + "&providerId=google.com",
             requestUri = "http://localhost",
             returnIdpCredential = true,
             returnSecureToken = true

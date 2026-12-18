@@ -15,6 +15,7 @@ sealed class TabMenuAndroid
     readonly List<TextView> rows = new();
     readonly ViewGroup host;
     int hot = -1;
+    bool closed;
 
     public static TabMenuAndroid Show(Android.App.Activity act, Android.Views.View anchor, List<(string Title, Action Run)> items)
     {
@@ -27,6 +28,7 @@ sealed class TabMenuAndroid
         this.items = items;
         float d = act.Resources.DisplayMetrics.Density;
         host = act.FindViewById<ViewGroup>(Android.Resource.Id.Content);
+        if (host == null) { closed = true; return; }
         root = new FrameLayout(act);
         root.SetBackgroundColor(Android.Graphics.Color.Argb(110, 0, 0, 0));
         root.Click += (_, _) => Close(null);
@@ -82,6 +84,7 @@ sealed class TabMenuAndroid
     /// <summary>Палец ведут по пунктам (экранные координаты).</summary>
     public void Move(float rawX, float rawY)
     {
+        if (closed) return;
         int r = RowAt(rawX, rawY);
         if (r == hot) return;
         hot = r;
@@ -94,6 +97,9 @@ sealed class TabMenuAndroid
 
     void Close(int? idx)
     {
+        if (closed) return;
+        closed = true;
+        if (host == null) return;
         try { host.RemoveView(root); } catch { }
         if (idx.HasValue && idx.Value >= 0 && idx.Value < items.Count) { try { items[idx.Value].Run?.Invoke(); } catch { } }
     }

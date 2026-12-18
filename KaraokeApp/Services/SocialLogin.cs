@@ -65,11 +65,15 @@ public static class SocialLogin
             var status = root.ValueKind == JsonValueKind.Object && root.TryGetProperty("status", out var st) ? st.GetString() : null;
             if (status == null || status == "pending") continue;
             if (status == "error")
-                throw new Exception(root.TryGetProperty("message", out var m) ? m.GetString() : "Вход не удался.");
+            {
+                string msg = root.TryGetProperty("message", out var m) && m.ValueKind == JsonValueKind.String ? m.GetString() : null;
+                throw new Exception(string.IsNullOrEmpty(msg) ? "Вход не удался." : (msg.Length > 200 ? msg.Substring(0, 200) : msg));
+            }
             if (!root.TryGetProperty("token", out var tk) || string.IsNullOrEmpty(tk.GetString())) continue;
 
             string token = tk.GetString();
-            string name = root.TryGetProperty("name", out var n) ? n.GetString() : "";
+            string name = root.TryGetProperty("name", out var n) && n.ValueKind == JsonValueKind.String ? n.GetString() ?? "" : "";
+            if (name.Length > 60) name = name.Substring(0, 60);
             if (!link)
                 await Account.SignInWithCustomTokenAsync(token, Title(prov) + (string.IsNullOrEmpty(name) ? "" : ": " + name));
             Remember(prov);

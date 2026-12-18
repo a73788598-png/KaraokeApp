@@ -128,4 +128,9 @@ public partial class LibraryPage : ContentPage
     {
         try { await Browser.Default.OpenAsync("https://localexx.ru", BrowserLaunchMode.External); } catch { }
     }
+
+    async void OnBugTapped(object sender, TappedEventArgs e)
+    {
+        try { await Browser.Default.OpenAsync("https://t.me/lokkerrrr", BrowserLaunchMode.External); } catch { }
+    }
 }

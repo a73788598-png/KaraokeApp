@@ -38,7 +38,9 @@ public static class Profile
 
     public static void SetName(string name)
     {
-        Preferences.Set(KName, (name ?? "").Trim());
+        var nm = (name ?? "").Trim();
+        if (nm.Length > 60) nm = nm.Substring(0, 60);
+        Preferences.Set(KName, nm);
         Touch();
     }
 
@@ -128,15 +130,20 @@ public static class Profile
                 try
                 {
                     var list = await s.ListAsync(CancellationToken.None);
-                    if (!list.TryGetValue(RemoteJson, out var rj)) continue;
+                    if (!list.TryGetValue(RemoteJson, out var rj) || rj.Size <= 0 || rj.Size > 65536) continue;
                     string tmp = Path.Combine(FileSystem.CacheDirectory, "pf_" + Guid.NewGuid().ToString("N") + ".json");
                     await s.DownloadAsync(rj, tmp, null, CancellationToken.None);
-                    var card = JsonSerializer.Deserialize<Card>(await File.ReadAllTextAsync(tmp));
-                    try { File.Delete(tmp); } catch { }
-                    if (card == null || card.Stamp <= mine) continue;
-                    Preferences.Set(KName, card.Name ?? "");
+                    Card card;
+                    try { card = JsonSerializer.Deserialize<Card>(await File.ReadAllTextAsync(tmp)); }
+                    finally { try { File.Delete(tmp); } catch { } }
+                    // метка времени из облака недоверенная: «из будущего» блокировала бы все следующие обновления
+                    long maxStamp = DateTimeOffset.UtcNow.ToUnixTimeSeconds() + 86400;
+                    if (card == null || card.Stamp <= mine || card.Stamp > maxStamp) continue;
+                    string cname = (card.Name ?? "").Trim();
+                    if (cname.Length > 60) cname = cname.Substring(0, 60);
+                    Preferences.Set(KName, cname);
                     Preferences.Set(KStamp, card.Stamp);
-                    if (card.Avatar && list.TryGetValue(RemoteAvatar, out var ra))
+                    if (card.Avatar && list.TryGetValue(RemoteAvatar, out var ra) && ra.Size > 0 && ra.Size <= 8 * 1024 * 1024)
                         await s.DownloadAsync(ra, AvatarFile, null, CancellationToken.None);
                     else if (!card.Avatar) { try { if (File.Exists(AvatarFile)) File.Delete(AvatarFile); } catch { } }
                     MainThread.BeginInvokeOnMainThread(() => Changed?.Invoke());

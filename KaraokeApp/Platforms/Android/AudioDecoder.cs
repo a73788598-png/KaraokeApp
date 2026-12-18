@@ -13,8 +13,14 @@ public static class AudioDecoder
         public float[] Data = new float[1 << 20];
         public int Count;
 
+        const int MaxSamples = 60_000_000; // ~22 мин стерео-канала: защита от нехватки памяти на огромных/битых файлах
+
         public void Add(float v)
         {
+            if (Count == Data.Length)
+            {
+                if (Count >= MaxSamples) throw new Exception("Файл слишком длинный для обработки.");
+            }
             if (Count == Data.Length) Array.Resize(ref Data, Data.Length * 2);
             Data[Count++] = v;
         }
@@ -66,6 +72,7 @@ public static class AudioDecoder
             int channels = format.GetInteger(MediaFormat.KeyChannelCount);
             long durationUs = format.ContainsKey(MediaFormat.KeyDuration) ? format.GetLong(MediaFormat.KeyDuration) : 0;
             int pcmEncoding = 2; // ENCODING_PCM_16BIT
+            if (channels < 1 || sampleRate < 1) throw new Exception("Некорректные параметры аудио в файле.");
 
             codec = MediaCodec.CreateDecoderByType(mimeType);
             codec.Configure(format, null, null, MediaCodecConfigFlags.None);
@@ -87,7 +94,7 @@ public static class AudioDecoder
                     if (inIndex >= 0)
                     {
                         var inBuf = codec.GetInputBuffer(inIndex);
-                        int size = extractor.ReadSampleData(inBuf, 0);
+                        int size = inBuf == null ? -1 : extractor.ReadSampleData(inBuf, 0);
                         if (size < 0)
                         {
                             codec.QueueInputBuffer(inIndex, 0, 0, 0, MediaCodecBufferFlags.EndOfStream);
@@ -142,6 +149,7 @@ public static class AudioDecoder
                     var of = codec.OutputFormat;
                     sampleRate = of.GetInteger(MediaFormat.KeySampleRate);
                     channels = of.GetInteger(MediaFormat.KeyChannelCount);
+                    if (channels < 1 || sampleRate < 1) throw new Exception("Некорректные параметры аудио в файле.");
                     if (of.ContainsKey("pcm-encoding")) pcmEncoding = of.GetInteger("pcm-encoding");
                 }
             }
@@ -170,6 +178,7 @@ public static class AudioDecoder
 
     static float[] Resample(float[] x, int from)
     {
+        if (x.Length == 0 || from < 1) return new float[0];
         long outLen = (long)x.Length * TargetRate / from;
         var y = new float[outLen];
         double step = from / (double)TargetRate;

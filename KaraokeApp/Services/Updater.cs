@@ -256,7 +256,26 @@ public static class Updater
     /// <summary>Репозиторий с релизами: владелец/название.</summary>
     public const string Repo = "a73788598-png/KaraokeApp";
 
-    public sealed record Release(string Version, string Notes, string ApkUrl);
+    public sealed record Release(string Version, string Notes, string ApkUrl, long Size = 0);
+
+    // Безопасность: качаем только по https с github.com нашего репозитория (и CDN GitHub после редиректов).
+    const long MaxApkBytes = 600L * 1024 * 1024;
+
+    static bool IsAllowedHost(Uri u)
+    {
+        if (u == null || u.Scheme != Uri.UriSchemeHttps || !u.IsDefaultPort) return false;
+        var h = u.IdnHost.ToLowerInvariant();
+        return h == "github.com" || h == "objects.githubusercontent.com" || h == "release-assets.githubusercontent.com";
+    }
+
+    /// <summary>Исходная ссылка из релиза обязана вести на github.com/&lt;наш репозиторий&gt;/releases/download/…</summary>
+    static bool IsOurAssetUrl(string url)
+    {
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var u)) return false;
+        if (u.Scheme != Uri.UriSchemeHttps || !u.IsDefaultPort || u.IdnHost.ToLowerInvariant() != "github.com") return false;
+        if (!string.IsNullOrEmpty(u.UserInfo)) return false;
+        return u.AbsolutePath.StartsWith("/" + Repo + "/releases/download/", StringComparison.OrdinalIgnoreCase);
+    }
 
     /// <summary>Что показать на полноэкранном окне: доступное обновление или «что нового» после обновления.</summary>
     public static Release Pending;
@@ -285,19 +304,26 @@ public static class Updater
             if (!Version.TryParse(tag, out var latest) || !Version.TryParse(CurrentVersion, out var current)) return null;
             if (latest <= current) return null;
 
-            string apk = null;
+            if (root.TryGetProperty("draft", out var dr) && dr.ValueKind == JsonValueKind.True) return null;
+            if (root.TryGetProperty("prerelease", out var pr) && pr.ValueKind == JsonValueKind.True) return null;
+            string apk = null; long size = 0;
             foreach (var a in root.GetProperty("assets").EnumerateArray())
             {
                 var name = a.GetProperty("name").GetString() ?? "";
-                if (name.EndsWith(".apk", StringComparison.OrdinalIgnoreCase))
+                if (name.EndsWith(".apk", StringComparison.OrdinalIgnoreCase)
+                    && name.IndexOfAny(new[] { '/', '\\' }) < 0 && !name.Contains(".."))
                 {
-                    apk = a.GetProperty("browser_download_url").GetString();
+                    var url = a.GetProperty("browser_download_url").GetString();
+                    if (!IsOurAssetUrl(url)) continue;   // чужой домен/репозиторий — игнорируем
+                    apk = url;
+                    size = a.TryGetProperty("size", out var sz) && sz.TryGetInt64(out var sv) ? sv : 0;
                     break;
                 }
             }
+            if (size > MaxApkBytes) return null;
             if (apk == null) return null;
             string notes = root.TryGetProperty("body", out var b) ? b.GetString() ?? "" : "";
-            return new Release(tag, notes.Trim(), apk);
+            return new Release(tag, notes.Trim(), apk, size);
         }
         catch { return null; }
     }
@@ -319,25 +345,64 @@ public static class Updater
 
     static async Task DownloadAndInstallCoreAsync(Release r, IProgress<double> progress)
     {
-        var path = Path.Combine(FileSystem.CacheDirectory, "update.apk");
-        if (File.Exists(path)) File.Delete(path);
-        using var http = new HttpClient { Timeout = TimeSpan.FromMinutes(20) };
+        if (r == null || !IsOurAssetUrl(r.ApkUrl)) throw new InvalidOperationException("Недопустимая ссылка на обновление");
+        // временный файл — только во внутреннем кэше приложения (подкаталог, открытый FileProvider)
+        var dir = Path.Combine(FileSystem.CacheDirectory, "updates");
+        Directory.CreateDirectory(dir);
+        foreach (var old in Directory.GetFiles(dir)) { try { File.Delete(old); } catch { } }
+        var tmp = Path.Combine(dir, "update.apk.part");
+        var path = Path.Combine(dir, "update.apk");
+
+        // редиректы ведём вручную: каждый шаг проверяем по домену (только https и GitHub)
+        using var handler = new HttpClientHandler { AllowAutoRedirect = false };
+        using var http = new HttpClient(handler) { Timeout = TimeSpan.FromMinutes(20) };
         http.DefaultRequestHeaders.UserAgent.ParseAdd("KaraokeApp");
-        using var resp = await Task.Run(() => http.GetAsync(r.ApkUrl, HttpCompletionOption.ResponseHeadersRead));
-        resp.EnsureSuccessStatusCode();
-        long total = resp.Content.Headers.ContentLength ?? 0;
-        await using (var src = await resp.Content.ReadAsStreamAsync())
-        await using (var dst = File.Create(path))
+        var uri = new Uri(r.ApkUrl);
+        HttpResponseMessage resp = null;
+        try
         {
-            var buf = new byte[1 << 16];
-            long done = 0; int n;
-            while ((n = await src.ReadAsync(buf)) > 0)
+            for (int hop = 0; hop < 6; hop++)
             {
-                await dst.WriteAsync(buf.AsMemory(0, n));
-                done += n;
-                if (total > 0) progress?.Report(done / (double)total);
+                if (!IsAllowedHost(uri)) throw new InvalidOperationException("Недопустимый адрес загрузки");
+                resp?.Dispose();
+                var u = uri;
+                resp = await Task.Run(() => http.GetAsync(u, HttpCompletionOption.ResponseHeadersRead));
+                int code = (int)resp.StatusCode;
+                if (code >= 300 && code < 400 && resp.Headers.Location != null)
+                {
+                    uri = resp.Headers.Location.IsAbsoluteUri ? resp.Headers.Location : new Uri(uri, resp.Headers.Location);
+                    continue;
+                }
+                break;
             }
+            if (resp == null || !resp.IsSuccessStatusCode || !IsAllowedHost(resp.RequestMessage?.RequestUri ?? uri))
+                throw new InvalidOperationException("Не удалось скачать обновление");
+
+            long total = resp.Content.Headers.ContentLength ?? 0;
+            if (total > MaxApkBytes || (r.Size > 0 && total > 0 && total != r.Size))
+                throw new InvalidOperationException("Размер файла не совпадает с релизом");
+
+            long done = 0;
+            await using (var src = await resp.Content.ReadAsStreamAsync())
+            await using (var dst = File.Create(tmp))
+            {
+                var buf = new byte[1 << 16];
+                int n;
+                while ((n = await src.ReadAsync(buf)) > 0)
+                {
+                    done += n;
+                    if (done > MaxApkBytes) throw new InvalidOperationException("Файл слишком большой");
+                    await dst.WriteAsync(buf.AsMemory(0, n));
+                    if (total > 0) progress?.Report(done / (double)total);
+                }
+            }
+            if (done < 1024 * 1024 || (r.Size > 0 && done != r.Size) || (total > 0 && done != total))
+                throw new InvalidOperationException("Файл скачан не полностью");
+            File.Move(tmp, path, true);
         }
+        catch { try { if (File.Exists(tmp)) File.Delete(tmp); } catch { } throw; }
+        finally { resp?.Dispose(); }
+
         ApkInstaller.Install(path);
     }
 

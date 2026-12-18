@@ -39,10 +39,14 @@ public partial class ChartsPage : ContentPage
 
     async void OnChartRefresh(object s, EventArgs e)
     {
-        Haptic.Tap();
-        try { await Load(HomeFeed.Filter, true); }
-        catch { }
-        finally { ChartRefresh.IsRefreshing = false; }
+        try
+        {
+            Haptic.Tap();
+            try { await Load(HomeFeed.Filter, true); }
+            catch { }
+            finally { ChartRefresh.IsRefreshing = false; }
+        }
+        catch (Exception ex) { KaraokeApp.Services.Dbg.Log("ui", "OnChartRefresh: " + ex.Message); }
     }
 
     async Task Load(string f, bool force)
@@ -113,11 +117,15 @@ public partial class ChartsPage : ContentPage
 
     async void OnChartTapped(object sender, TappedEventArgs e)
     {
-        if ((sender as BindableObject)?.BindingContext is not ChartEntry c) return;
-        Haptic.Tap();
-        AppState.ChartPick = c;
-        // позицию и название чарта показываем только для одиночного чарта, не для общего
-        AppState.ChartPickSource = HomeFeed.Filter == HomeFeed.All ? null : HomeFeed.Filter;
-        await Shell.Current.GoToAsync("chart-track");
+        try
+        {
+            if ((sender as BindableObject)?.BindingContext is not ChartEntry c) return;
+            Haptic.Tap();
+            AppState.ChartPick = c;
+            // позицию и название чарта показываем только для одиночного чарта, не для общего
+            AppState.ChartPickSource = HomeFeed.Filter == HomeFeed.All ? null : HomeFeed.Filter;
+            await Shell.Current.GoToAsync("chart-track");
+        }
+        catch (Exception ex) { KaraokeApp.Services.Dbg.Log("ui", "OnChartTapped: " + ex.Message); }
     }
 }

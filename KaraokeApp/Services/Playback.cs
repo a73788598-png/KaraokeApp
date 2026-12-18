@@ -58,6 +58,7 @@ public static class Playback
 
     public static void Open(TrackItem t)
     {
+        if (Stats.HardBanned || t == null) return;   // полный бан: ничего не играем
         Stop(notify: false);
         EnsureTimer();
         Attach(new StemPlayer(Library.LeadPath(t.Id), Library.BackPath(t.Id), Library.MusicPath(t.Id)), t);
@@ -78,6 +79,7 @@ public static class Playback
     {
         try
         {
+            if (Stats.HardBanned) return;
             AppState.Current = t;
             if (Track?.Id == t.Id && Player != null) { if (!Player.IsPlaying) Toggle(); return; }
             await OpenAsync(t);
@@ -131,6 +133,8 @@ public static class Playback
 
     static void Attach(StemPlayer p, TrackItem t)
     {
+        if (Stats.HardBanned) { _ = Task.Run(() => { try { p.Dispose(); } catch { } }); return; }
+        if (Player != null && Player != p) Stop(notify: false);   // параллельный OpenAsync: прежний плеер не должен остаться играть/утечь
         Player = p;
         Track = t;
         p.Ended += () => { if (Player == p) OnEnded(); };
@@ -205,7 +209,7 @@ public static class Playback
         var ids = Library.Items.Select(t => t.Id).ToHashSet();
         shuffled.RemoveAll(i => !ids.Contains(i));
         foreach (var t in Library.Items) if (!shuffled.Contains(t.Id)) shuffled.Add(t.Id);
-        return shuffled.Select(i => Library.Items.First(t => t.Id == i)).ToList();
+        return shuffled.Select(i => Library.Items.FirstOrDefault(t => t.Id == i)).Where(t => t != null).ToList();
     }
 
     static void OnEnded()
@@ -244,6 +248,7 @@ public static class Playback
     /// <summary>Следующий трек. auto — сам закончился: после последнего стоп, если повтор плейлиста выключен.</summary>
     public static bool Next(bool auto)
     {
+        if (Stats.HardBanned) return false;
         var order = Order();
         if (order.Count == 0) return false;
         int idx = order.FindIndex(t => t.Id == Track?.Id);
@@ -271,6 +276,7 @@ public static class Playback
     /// <summary>Назад: если трек играет больше 3 секунд — с начала, иначе предыдущий.</summary>
     public static void Previous()
     {
+        if (Stats.HardBanned) return;
         if (Player != null && Player.Position > 3) { Player.Seek(0); return; }
         var order = Order();
         if (order.Count == 0) return;
@@ -372,6 +378,7 @@ public static class Playback
     {
         var p = Player;
         if (p == null) return;
+        if (Stats.HardBanned) { try { Stop(notify: true); } catch { } return; }   // бан пришёл во время игры
         Stats.ListenTick(Track, p.IsPlaying, p);
         // позицию пишем раз в ~2 с, чтобы после убийства приложения (смахнули, вылет, переустановка) продолжить с той же секунды
         if (p.IsPlaying && Environment.TickCount64 - lastSaveTick > 2000)

@@ -28,6 +28,10 @@ static class TouchHub
         var win = t.Window;
         if (win == null) return;
         var pt = t.LocationInView(win);
-        Touch?.Invoke(pt, t.Phase);
+        var h = Touch;
+        if (h == null) return;
+        var ph = t.Phase;
+        // каждый подписчик отдельно: исключение одного не ломает остальных (глазки, меню вкладок, PageRevive)
+        foreach (Action<CGPoint, UITouchPhase> d in h.GetInvocationList()) { try { d(pt, ph); } catch { } }
     }
 }

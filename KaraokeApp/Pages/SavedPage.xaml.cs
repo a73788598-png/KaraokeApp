@@ -22,24 +22,28 @@ public partial class SavedPage : ContentPage
 
     async void OnTapped(object sender, TappedEventArgs e)
     {
-        if (((BindableObject)sender).BindingContext is not SavedItem s) return;
-        Haptic.Tap();
-        var entry = Hearts.ToEntry(s);
-        bool have = Library.Items.Any(t => Stats.Key(t.Title, t.Artist) == Stats.Key(s.Title, s.Artist));
-        var make = have ? "Открыть караоке" : "Сделать караоке";
-        var pick = await DisplayActionSheet($"{s.Title} — {s.Artist}", "Отмена", null, make, "Скачать", "Открыть карточку", "Убрать из сохранённых");
-        if (pick == null || pick == "Отмена") return;
-        if (pick == "Скачать")
+        try
         {
-            try { await Launcher.OpenAsync(new Uri("https://www.google.com/search?q=" + Uri.EscapeDataString($"{s.Title} {s.Artist} скачать"))); } catch { }
+            if (((BindableObject)sender).BindingContext is not SavedItem s) return;
+            Haptic.Tap();
+            var entry = Hearts.ToEntry(s);
+            bool have = Library.Items.Any(t => Stats.Key(t.Title, t.Artist) == Stats.Key(s.Title, s.Artist));
+            var make = have ? "Открыть караоке" : "Сделать караоке";
+            var pick = await DisplayActionSheet($"{s.Title} — {s.Artist}", "Отмена", null, make, "Скачать", "Открыть карточку", "Убрать из сохранённых");
+            if (pick == null || pick == "Отмена") return;
+            if (pick == "Скачать")
+            {
+                try { await Launcher.OpenAsync(new Uri("https://www.google.com/search?q=" + Uri.EscapeDataString($"{s.Title} {s.Artist} скачать"))); } catch { }
+            }
+            else if (pick == "Убрать из сохранённых") Hearts.Toggle(s);
+            else
+            {
+                AppState.ChartPick = entry; AppState.ChartPickSource = null;
+                await Shell.Current.GoToAsync("chart-track");
+            }
         }
-        else if (pick == "Убрать из сохранённых") Hearts.Toggle(s);
-        else
-        {
-            AppState.ChartPick = entry; AppState.ChartPickSource = null;
-            await Shell.Current.GoToAsync("chart-track");
-        }
+        catch (Exception ex) { KaraokeApp.Services.Dbg.Log("ui", "OnTapped: " + ex.Message); }
     }
 
-    async void OnBack(object sender, EventArgs e) => await Shell.Current.GoToAsync("..");
+    async void OnBack(object sender, EventArgs e) { try { await Shell.Current.GoToAsync(".."); } catch (Exception ex) { KaraokeApp.Services.Dbg.Log("nav", ex.Message); } }
 }

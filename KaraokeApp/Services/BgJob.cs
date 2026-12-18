@@ -141,7 +141,7 @@ public static class BgJob
             t.Progress.CompletedUnitCount = Math.Max((long)(Math.Clamp(f, 0, 1) * 1000), lastShown);
             if (title != null) t.UpdateTitle(title, sub ?? "");
             if (t.Progress.CompletedUnitCount > lastShown) lastShown = t.Progress.CompletedUnitCount;
-            beat ??= new System.Threading.Timer(_ => Heartbeat(), null, 4000, 4000);
+            lock (Gate) beat ??= new System.Threading.Timer(_ => Heartbeat(), null, 4000, 4000);
         }
         catch { }
     }
@@ -155,7 +155,12 @@ public static class BgJob
         {
             // запасной вариант для любой iOS: система даёт примерно полминуты после сворачивания
             if (bgId == UIApplication.BackgroundTaskInvalid)
-                bgId = UIApplication.SharedApplication.BeginBackgroundTask("karanova-job", () => { bgId = UIApplication.BackgroundTaskInvalid; });
+                bgId = UIApplication.SharedApplication.BeginBackgroundTask("karanova-job", () =>
+                {
+                    // по истечении времени задачу обязательно нужно завершить, иначе система убивает приложение
+                    var id = bgId; bgId = UIApplication.BackgroundTaskInvalid;
+                    try { if (id != UIApplication.BackgroundTaskInvalid) UIApplication.SharedApplication.EndBackgroundTask(id); } catch { }
+                });
             if (!UIDevice.CurrentDevice.CheckSystemVersion(26, 0)) return;
             lock (Gate) { pendF = 0; pendTitle = title; pendSub = subtitle; cancelCb = onCancel; }
             Preferences.Set("bg_active", true); curKey = key; Snap("старт");
@@ -201,7 +206,7 @@ public static class BgJob
             BGContinuedProcessingTask t;
             lock (Gate) { t = cur; cur = null; cancelCb = null; }
             Preferences.Set("bg_active", false);
-            try { beat?.Dispose(); beat = null; lastShown = 0; } catch { }
+            try { lock (Gate) { beat?.Dispose(); beat = null; } lastShown = 0; } catch { }
             if (t != null) t.SetTaskCompleted(ok);
             else BGTaskScheduler.Shared.Cancel(Prefix + key);
         }

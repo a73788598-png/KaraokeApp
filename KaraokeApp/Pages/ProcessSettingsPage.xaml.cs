@@ -52,34 +52,38 @@ public partial class ProcessSettingsPage : ContentPage
         DownloadButton.IsVisible = !ready && !downloading;
     }
 
-    async void OnBack(object sender, EventArgs e) => await Shell.Current.GoToAsync("..");
+    async void OnBack(object sender, EventArgs e) { try { await Shell.Current.GoToAsync(".."); } catch (Exception ex) { KaraokeApp.Services.Dbg.Log("nav", ex.Message); } }
 
     async void OnDownload(object sender, EventArgs e)
     {
-        if (downloading) return;
-        downloading = true;
-        DownloadButton.IsVisible = false;
-        ModelProgress.IsVisible = true;
-        ModelProgress.Progress = 0;
-        bool bgOk = false;
-        BgJob.Start("net", "Скачиваем нейросети", "KaraNova");
         try
         {
-            await ModelManager.DownloadAsync(new Progress<double>(p =>
+            if (downloading) return;
+            downloading = true;
+            DownloadButton.IsVisible = false;
+            ModelProgress.IsVisible = true;
+            ModelProgress.Progress = 0;
+            bool bgOk = false;
+            BgJob.Start("net", "Скачиваем нейросети", "KaraNova");
+            try
             {
-                ModelProgress.Progress = p;
-                ModelStatus.Text = $"Скачиваем… {(int)(p * 100)}%";
-                BgJob.Update(p, null, $"{(int)(p * 100)}%");
-            }), CancellationToken.None);
-            bgOk = true;
+                await ModelManager.DownloadAsync(new Progress<double>(p =>
+                {
+                    ModelProgress.Progress = p;
+                    ModelStatus.Text = $"Скачиваем… {(int)(p * 100)}%";
+                    BgJob.Update(p, null, $"{(int)(p * 100)}%");
+                }), CancellationToken.None);
+                bgOk = true;
+            }
+            catch (Exception ex)
+            {
+                await DisplayAlert("Не удалось скачать", ex.Message, "OK");
+            }
+            BgJob.End("net", bgOk);
+            downloading = false;
+            ModelProgress.IsVisible = false;
+            Refresh();
         }
-        catch (Exception ex)
-        {
-            await DisplayAlert("Не удалось скачать", ex.Message, "OK");
-        }
-        BgJob.End("net", bgOk);
-        downloading = false;
-        ModelProgress.IsVisible = false;
-        Refresh();
+        catch (Exception ex) { KaraokeApp.Services.Dbg.Log("ui", "OnDownload: " + ex.Message); }
     }
 }

@@ -65,7 +65,7 @@ public partial class BackEditPage : ContentPage
         Playback.SetBackSegments(track.Id, Array.Empty<(double, double)>());
 
         lines = LyricLine.ParseLrc(track.SyncedLyrics);
-        PosSlider.Maximum = Math.Max(1, Playback.Player.Duration);
+        PosSlider.Maximum = Math.Max(1, Playback.Player?.Duration ?? 1);
         segs = await LoadSegsAsync(false);
         BuildLines();
         RefreshAll();
@@ -265,82 +265,90 @@ public partial class BackEditPage : ContentPage
     /// </summary>
     async void OnFitLocal(object s, EventArgs e)
     {
-        if (fitting || FitBar.IsVisible || lines.Count < 3) return;
-        if (!await DisplayAlert("Подогнать текст?", "Время строк пересчитается по основному голосу, подпевки в расчёт не пойдут. Прежний вариант можно вернуть кнопкой «Вернуть как было».", "Подогнать", "Отмена")) return;
-        PendingLabel.Text = "Подгоняю…";
-        var snapshot = lines.ToList();
-        var back = Enumerable.Range(0, snapshot.Count).Select(LineInSeg).ToArray();
-        string id = track.Id;
-        List<LyricLine> fitted;
         try
         {
-            fitted = await Task.Run(() =>
+            if (fitting || FitBar.IsVisible || lines.Count < 3) return;
+            if (!await DisplayAlert("Подогнать текст?", "Время строк пересчитается по основному голосу, подпевки в расчёт не пойдут. Прежний вариант можно вернуть кнопкой «Вернуть как было».", "Подогнать", "Отмена")) return;
+            PendingLabel.Text = "Подгоняю…";
+            var snapshot = lines.ToList();
+            var back = Enumerable.Range(0, snapshot.Count).Select(LineInSeg).ToArray();
+            string id = track.Id;
+            List<LyricLine> fitted;
+            try
             {
-                var mainIdx = Enumerable.Range(0, snapshot.Count).Where(i => !back[i]).ToList();
-                if (mainIdx.Count < 3) return null;
-                var texts = mainIdx.Select(i => snapshot[i].Text ?? "").ToList();
-                var al = LyricsAligner.Align(id, texts, null, default, true);
-                if (al.Count != mainIdx.Count) return null;
-                var nt = snapshot.Select(l => l.Time).ToArray();
-                var newMain = new Dictionary<int, double>();
-                for (int k = 0; k < mainIdx.Count; k++) newMain[mainIdx[k]] = al[k].Time;
-                int prevMain = -1;
-                for (int i = 0; i < snapshot.Count; i++)
+                fitted = await Task.Run(() =>
                 {
-                    if (!back[i]) { nt[i] = newMain[i]; prevMain = i; continue; }
-                    if (prevMain >= 0) nt[i] = newMain[prevMain] + (snapshot[i].Time - snapshot[prevMain].Time);
-                    else { int nm = Enumerable.Range(i, snapshot.Count - i).FirstOrDefault(j => !back[j], -1); nt[i] = nm >= 0 ? Math.Max(0, newMain[nm] - (snapshot[nm].Time - snapshot[i].Time)) : snapshot[i].Time; }
-                }
-                for (int i = 1; i < nt.Length; i++) if (nt[i] < nt[i - 1] + 0.05) nt[i] = nt[i - 1] + 0.05;
-                return snapshot.Select((l, i) => new LyricLine { Time = nt[i], Text = l.Text }).ToList();
-            });
+                    var mainIdx = Enumerable.Range(0, snapshot.Count).Where(i => !back[i]).ToList();
+                    if (mainIdx.Count < 3) return null;
+                    var texts = mainIdx.Select(i => snapshot[i].Text ?? "").ToList();
+                    var al = LyricsAligner.Align(id, texts, null, default, true);
+                    if (al.Count != mainIdx.Count) return null;
+                    var nt = snapshot.Select(l => l.Time).ToArray();
+                    var newMain = new Dictionary<int, double>();
+                    for (int k = 0; k < mainIdx.Count; k++) newMain[mainIdx[k]] = al[k].Time;
+                    int prevMain = -1;
+                    for (int i = 0; i < snapshot.Count; i++)
+                    {
+                        if (!back[i]) { nt[i] = newMain[i]; prevMain = i; continue; }
+                        if (prevMain >= 0) nt[i] = newMain[prevMain] + (snapshot[i].Time - snapshot[prevMain].Time);
+                        else { int nm = Enumerable.Range(i, snapshot.Count - i).FirstOrDefault(j => !back[j], -1); nt[i] = nm >= 0 ? Math.Max(0, newMain[nm] - (snapshot[nm].Time - snapshot[i].Time)) : snapshot[i].Time; }
+                    }
+                    for (int i = 1; i < nt.Length; i++) if (nt[i] < nt[i - 1] + 0.05) nt[i] = nt[i - 1] + 0.05;
+                    return snapshot.Select((l, i) => new LyricLine { Time = nt[i], Text = l.Text }).ToList();
+                });
+            }
+            catch (Exception ex) { await DisplayAlert("Не получилось", ex.Message, "OK"); PendingLabel.Text = ""; return; }
+            if (fitted == null) { PendingLabel.Text = "Не хватает строк основного голоса для подгонки."; return; }
+            lines = fitted;
+            linesChanged = dirty = true;
+            UndoFitBtn.IsEnabled = true;
+            Haptic.Press();
+            BuildLines();
+            RefreshAll();
+            PendingLabel.Text = "Текст подогнан. Послушайте; если стало хуже — «Вернуть как было». Сохранится по «Готово».";
         }
-        catch (Exception ex) { await DisplayAlert("Не получилось", ex.Message, "OK"); PendingLabel.Text = ""; return; }
-        if (fitted == null) { PendingLabel.Text = "Не хватает строк основного голоса для подгонки."; return; }
-        lines = fitted;
-        linesChanged = dirty = true;
-        UndoFitBtn.IsEnabled = true;
-        Haptic.Press();
-        BuildLines();
-        RefreshAll();
-        PendingLabel.Text = "Текст подогнан. Послушайте; если стало хуже — «Вернуть как было». Сохранится по «Готово».";
+        catch (Exception ex) { KaraokeApp.Services.Dbg.Log("ui", "OnFitLocal: " + ex.Message); }
     }
 
     /// <summary>Gemini слушает трек и называет время каждой строки; результат сначала показывается, сохранить — по кнопке.</summary>
     async void OnFit(object s, EventArgs e)
     {
-        if (fitting || FitBar.IsVisible || lines.Count < 3) return;
-        if (!GeminiBack.Enabled) { await DisplayAlert("Нужен Gemini", "Включите Gemini в «Настройках» (или вставьте свой ключ).", "OK"); return; }
-        if (!await DisplayAlert("Подогнать по голосу?", "Gemini послушает трек и расставит время строк. Это займёт около 2 минут — оставайтесь на этом экране. Потом можно будет сохранить результат или отменить.", "Начать", "Отмена")) return;
-        fitting = true; fitStart = DateTime.Now; FitBtn.IsEnabled = false;
-        fitCts = new CancellationTokenSource();
-        var snapshot = lines.ToList();
-        Services.Dbg.Log("подгонка", "Gemini: старт, строк " + snapshot.Count);
-        PendingLabel.Text = "Готовлю голос для Gemini…";
-        var tick = Dispatcher.CreateTimer();
-        tick.Interval = TimeSpan.FromSeconds(1);
-        tick.Tick += (_, _) => { if (fitting) PendingLabel.Text = $"Gemini слушает трек… {(int)(DateTime.Now - fitStart).TotalSeconds} с (до ~2 мин)"; };
-        tick.Start();
         try
         {
-            var res = await GeminiBack.AlignAsync(track, snapshot, fitCts.Token);
-            Services.Dbg.Log("подгонка", "Gemini: готово");
-            fitOld = snapshot;
-            lines = res;
-            BuildLines();
-            RefreshAll();
-            FitBar.IsVisible = true;
-            PendingLabel.Text = "Готово. Послушайте начало и пару мест в середине и в конце.";
-            Haptic.Press();
+            if (fitting || FitBar.IsVisible || lines.Count < 3) return;
+            if (!GeminiBack.Enabled) { await DisplayAlert("Нужен Gemini", "Включите Gemini в «Настройках» (или вставьте свой ключ).", "OK"); return; }
+            if (!await DisplayAlert("Подогнать по голосу?", "Gemini послушает трек и расставит время строк. Это займёт около 2 минут — оставайтесь на этом экране. Потом можно будет сохранить результат или отменить.", "Начать", "Отмена")) return;
+            fitting = true; fitStart = DateTime.Now; FitBtn.IsEnabled = false;
+            fitCts = new CancellationTokenSource();
+            var snapshot = lines.ToList();
+            Services.Dbg.Log("подгонка", "Gemini: старт, строк " + snapshot.Count);
+            PendingLabel.Text = "Готовлю голос для Gemini…";
+            var tick = Dispatcher.CreateTimer();
+            tick.Interval = TimeSpan.FromSeconds(1);
+            tick.Tick += (_, _) => { if (fitting) PendingLabel.Text = $"Gemini слушает трек… {(int)(DateTime.Now - fitStart).TotalSeconds} с (до ~2 мин)"; };
+            tick.Start();
+            try
+            {
+                var res = await GeminiBack.AlignAsync(track, snapshot, fitCts.Token);
+                Services.Dbg.Log("подгонка", "Gemini: готово");
+                fitOld = snapshot;
+                lines = res;
+                BuildLines();
+                RefreshAll();
+                FitBar.IsVisible = true;
+                PendingLabel.Text = "Готово. Послушайте начало и пару мест в середине и в конце.";
+                Haptic.Press();
+            }
+            catch (OperationCanceledException) { PendingLabel.Text = "Отменено."; }
+            catch (Exception ex)
+            {
+                Services.Dbg.Log("подгонка", "Gemini: ошибка " + ex);
+                PendingLabel.Text = "Не получилось: " + ex.Message;
+                await DisplayAlert("Gemini не справился", ex.Message + "\n\nМожно нажать «Быстро, без Gemini».", "OK");
+            }
+            fitting = false; FitBtn.IsEnabled = true; tick.Stop();
         }
-        catch (OperationCanceledException) { PendingLabel.Text = "Отменено."; }
-        catch (Exception ex)
-        {
-            Services.Dbg.Log("подгонка", "Gemini: ошибка " + ex);
-            PendingLabel.Text = "Не получилось: " + ex.Message;
-            await DisplayAlert("Gemini не справился", ex.Message + "\n\nМожно нажать «Быстро, без Gemini».", "OK");
-        }
-        fitting = false; FitBtn.IsEnabled = true; tick.Stop();
+        catch (Exception ex) { KaraokeApp.Services.Dbg.Log("ui", "OnFit: " + ex.Message); }
     }
 
     void OnSaveFit(object s, EventArgs e)
@@ -416,25 +424,34 @@ public partial class BackEditPage : ContentPage
 
     async void OnMarkEnd(object s, EventArgs e)
     {
-        var p = Playback.Player; if (p == null) return;
-        if (pending == null) { await DisplayAlert("Сначала начало", "Нажмите «Подпевка начинается здесь» в нужном месте.", "OK"); return; }
-        double end = p.Position;
-        if (end <= pending.Value + 0.05) { await DisplayAlert("Конец раньше начала", "Конец должен быть позже начала.", "OK"); return; }
-        segs.Add((pending.Value, end));
-        PendingLabel.Text = $"Добавлено: {VocalTiming.FormatTime(pending.Value)} — {VocalTiming.FormatTime(end)}";
-        pending = null;
-        Haptic.Press();
-        SaveAll();
+        try
+        {
+            var p = Playback.Player; if (p == null) return;
+            if (pending == null) { await DisplayAlert("Сначала начало", "Нажмите «Подпевка начинается здесь» в нужном месте.", "OK"); return; }
+            double end = p.Position;
+            if (end <= pending.Value + 0.05) { await DisplayAlert("Конец раньше начала", "Конец должен быть позже начала.", "OK"); return; }
+            segs.Add((pending.Value, end));
+            PendingLabel.Text = $"Добавлено: {VocalTiming.FormatTime(pending.Value)} — {VocalTiming.FormatTime(end)}";
+            pending = null;
+            Haptic.Press();
+            SaveAll();
+        }
+        catch (Exception ex) { KaraokeApp.Services.Dbg.Log("ui", "OnMarkEnd: " + ex.Message); }
     }
 
     async void OnReset(object s, EventArgs e)
     {
-        if (!await DisplayAlert("Сбросить подпевки?", "Список вернётся к тому, что нашла нейросеть. Ваши правки пропадут.", "Сбросить", "Отмена")) return;
-        resetFlag = true; segsEdited = false; dirty = true;
-        segs = await LoadSegsAsync(true);
-        pending = null;
-        PendingLabel.Text = "Сброшено до значений по умолчанию. Сохранится по «Готово».";
-        RefreshAll();
+        try
+        {
+            if (!await DisplayAlert("Сбросить подпевки?", "Список вернётся к тому, что нашла нейросеть. Ваши правки пропадут.", "Сбросить", "Отмена")) return;
+            resetFlag = true; segsEdited = false; dirty = true;
+            try { segs = await LoadSegsAsync(true); }
+            catch (Exception ex) { KaraokeApp.Services.Dbg.Log("подпевки", "сброс: " + ex.Message); PendingLabel.Text = "Не получилось сбросить: " + ex.Message; return; }
+            pending = null;
+            PendingLabel.Text = "Сброшено до значений по умолчанию. Сохранится по «Готово».";
+            RefreshAll();
+        }
+        catch (Exception ex) { KaraokeApp.Services.Dbg.Log("ui", "OnReset: " + ex.Message); }
     }
 
     /// <summary>Записывает все правки в трек.</summary>
@@ -457,7 +474,8 @@ public partial class BackEditPage : ContentPage
     async Task Leave()
     {
         allowExit = true;
-        await Shell.Current.GoToAsync("..");
+        try { await Shell.Current.GoToAsync(".."); }
+        catch (Exception ex) { KaraokeApp.Services.Dbg.Log("nav", ex.Message); }
     }
 
     /// <summary>Выход любым способом: если есть несохранённые правки — спрашиваем.</summary>
@@ -490,10 +508,15 @@ public partial class BackEditPage : ContentPage
 
     async void OnDone(object s, EventArgs e)
     {
-        KaraokeApp.Services.Dbg.Log("подпевки", "нажато «Готово»" + (dirty ? " (есть правки)" : " (правок нет)"));
-        if (dirty) ApplySave();
-        await Leave();
+        try
+        {
+            KaraokeApp.Services.Dbg.Log("подпевки", "нажато «Готово»" + (dirty ? " (есть правки)" : " (правок нет)"));
+            try { if (dirty) ApplySave(); }
+            catch (Exception ex) { KaraokeApp.Services.Dbg.Log("подпевки", "сохранение: " + ex.Message); await DisplayAlert("Не удалось сохранить", ex.Message, "OK"); return; }
+            await Leave();
+        }
+        catch (Exception ex) { KaraokeApp.Services.Dbg.Log("ui", "OnDone: " + ex.Message); }
     }
 
-    async void OnBack(object s, EventArgs e) => await TryExit();
+    async void OnBack(object s, EventArgs e) { try { await TryExit(); } catch (Exception ex) { KaraokeApp.Services.Dbg.Log("nav", ex.Message); } }
 }

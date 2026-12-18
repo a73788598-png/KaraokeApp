@@ -19,14 +19,18 @@ public partial class TracksPage : ContentPage
         Tracks.ItemsSource = (Favorites ? Library.Items.Where(t => t.Favorite) : Library.Items).ToList();
     }
 
-    async void OnBack(object sender, EventArgs e) { Haptic.Tap(); await Shell.Current.GoToAsync(".."); }
+    async void OnBack(object sender, EventArgs e) { Haptic.Tap(); try { await Shell.Current.GoToAsync(".."); } catch (Exception ex) { KaraokeApp.Services.Dbg.Log("nav", ex.Message); } }
 
     async void OnTrackTapped(object sender, TappedEventArgs e)
     {
-        if ((sender as BindableObject)?.BindingContext is not TrackItem t || opening) return;
-        opening = true;
-        Haptic.Tap();
-        try { await Playback.StartQuietAsync(t, this); }
-        finally { opening = false; }
+        try
+        {
+            if ((sender as BindableObject)?.BindingContext is not TrackItem t || opening) return;
+            opening = true;
+            Haptic.Tap();
+            try { await Playback.StartQuietAsync(t, this); }
+            finally { opening = false; }
+        }
+        catch (Exception ex) { KaraokeApp.Services.Dbg.Log("ui", "OnTrackTapped: " + ex.Message); }
     }
 }
