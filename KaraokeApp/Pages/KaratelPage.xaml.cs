@@ -300,21 +300,19 @@ public partial class KaratelPage : ContentPage
     void AddBubble(string text, bool mine)
     {
         var lbl = new Label { Text = text, TextColor = Colors.White, FontSize = 15 };
-        int li = mine ? -1 : text.IndexOf("LocalEX", StringComparison.Ordinal);
-        if (li >= 0)
+        View content = lbl;
+        if (!mine && text.IndexOf("LocalEX", StringComparison.Ordinal) >= 0)
         {
-            // название мессенджера — нажимаемая ссылка (в озвучку ссылка не попадает)
-            var fs = new FormattedString();
-            fs.Spans.Add(new Span { Text = text.Substring(0, li) });
-            var link = new Span { Text = "LocalEX", TextColor = Color.FromArgb("#FF3EA5"), TextDecorations = TextDecorations.Underline };
+            // название мессенджера — отдельная нажимаемая строка под текстом (составной текст со ссылкой внутри слова на iOS вешал раскладку)
+            var link = new Label { Text = "LocalEX · localexx.ru ›", TextColor = Color.FromArgb("#FF3EA5"), FontSize = 14, FontAttributes = FontAttributes.Bold, Margin = new Thickness(0, 6, 0, 0) };
             link.GestureRecognizers.Add(new TapGestureRecognizer { Command = new Command(() => { _ = Launcher.OpenAsync("https://localexx.ru"); }) });
-            fs.Spans.Add(link);
-            fs.Spans.Add(new Span { Text = text.Substring(li + 7) });
-            lbl.Text = null; lbl.FormattedText = fs;
+            var st = new VerticalStackLayout { Spacing = 0 };
+            st.Add(lbl); st.Add(link);
+            content = st;
         }
         var b = new Border
         {
-            Content = lbl,
+            Content = content,
             Padding = new Thickness(14, 10),
             StrokeThickness = 0,
             BackgroundColor = mine ? Color.FromArgb("#B0338A") : Color.FromArgb("#1F1838"),

@@ -51,12 +51,20 @@ static class IosTabs
             }
             Walk(tc.TabBar, 0);
             // самая большая «подложка»-капсула внутри панели
+            // берём самую большую подложку БЕЗ вложенных видов (чистое стекло): слой затемнения под кнопками и «таблеткой» выбранной вкладки,
+            // а не внутри контейнера с кнопками (там он лежал поверх таблетки и резал её края)
             UIView platter = null; double best = 0;
             foreach (var c in tc.TabBar.Subviews)
             {
                 double area = c.Bounds.Width * c.Bounds.Height;
-                if (area > best && c.Tag != DimTag) { best = area; platter = c; }
+                if (area > best && c.Tag != DimTag && c.Subviews.Length == 0) { best = area; platter = c; }
             }
+            if (platter == null)
+                foreach (var c in tc.TabBar.Subviews)
+                {
+                    double area = c.Bounds.Width * c.Bounds.Height;
+                    if (area > best && c.Tag != DimTag) { best = area; platter = c; }
+                }
             platter ??= tc.TabBar;
             foreach (var v in new[] { platter, tc.TabBar })
                 foreach (var c in v.Subviews.ToArray()) if (c.Tag == DimTag) c.RemoveFromSuperview();
