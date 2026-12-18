@@ -298,42 +298,71 @@ static class IosTabs
         return items;
     }
 
-    /// <summary>Своё меню по долгому нажатию на панель; вкладка определяется по месту касания.</summary>
-    static UITabBar menuBar; static UILongPressGestureRecognizer menuLp;
+    /// <summary>Своё меню по долгому нажатию на панель; вкладка определяется по месту касания.
+    /// Касания берём из TouchHub (уровень приложения): жесты на самой панели перехватываются системой/скроллом.</summary>
+    static UITabBarController hubTc; static bool hubMenu, lpDown, menuHeld; static CGPoint lpStart, lpLast; static int lpGen;
 
     static void AttachMenus(UITabBarController tc)
     {
         try
         {
-            // привязываем жест к КОНКРЕТНОЙ панели; если панель пересоздалась (смена стиля/страницы) — привязываем заново
-            if (menuDone && menuBar == tc.TabBar && menuLp != null && (tc.TabBar.GestureRecognizers?.Contains(menuLp) ?? false)) return;
-            if (menuLp != null) { try { menuBar?.RemoveGestureRecognizer(menuLp); } catch { } }
-            menuDone = true;
-            menuBar = tc.TabBar;
-            KaraokeApp.Services.Dbg.Log("меню", "жест долгого нажатия привязан к панели");
-            var lp = new UILongPressGestureRecognizer(r =>
-            {
-                try
-                {
-                    var win = tc.View.Window;
-                    if (win == null) return;
-                    if (r.State == UIGestureRecognizerState.Began)
-                    {
-                        activeMenu?.Cancel();
-                        int idx = TabIndexAt(tc.TabBar, r.LocationInView(tc.TabBar));
-                        KaraokeApp.Services.Dbg.Log("меню", "долгое нажатие, вкладка " + idx);
-                        activeMenu = TabMenu.Show(win, TabMenuDel.ButtonAt(tc.TabBar, idx), MenuItems(idx));
-                    }
-                    else if (r.State == UIGestureRecognizerState.Changed) activeMenu?.Move(win, r.LocationInView(win));
-                    else if (r.State == UIGestureRecognizerState.Ended) { activeMenu?.Move(win, r.LocationInView(win)); activeMenu?.Release(); }
-                    else if (r.State == UIGestureRecognizerState.Cancelled || r.State == UIGestureRecognizerState.Failed) activeMenu?.Cancel();
-                }
-                catch (Exception ex) { KaraokeApp.Services.Dbg.Log("меню", "ошибка меню: " + ex.Message); }
-            }) { MinimumPressDuration = 0.35, AllowableMovement = 10000, CancelsTouchesInView = true };
-            menuLp = lp;
-            tc.TabBar.AddGestureRecognizer(lp);
+            hubTc = tc;
+            if (hubMenu) return;
+            hubMenu = true;
+            TouchHub.Touch += OnHubTouch;
+            KaraokeApp.Services.Dbg.Log("меню", "долгое нажатие: перехват касаний включён");
         }
         catch { }
+    }
+
+    static void OnHubTouch(CGPoint pt, UITouchPhase ph)
+    {
+        try
+        {
+            var tc = hubTc; var win = tc?.View?.Window;
+            if (tc == null || win == null) return;
+            var bar = tc.TabBar;
+            if (ph == UITouchPhase.Began)
+            {
+                lpDown = true; lpStart = pt; lpLast = pt; int gen = ++lpGen;
+                if (bar.Hidden || bar.Alpha < 0.1f || bar.Window == null) return;
+                var r = win.ConvertRectFromView(bar.Bounds, bar);
+                if (!r.Contains(pt)) return;
+                Foundation.NSTimer.CreateScheduledTimer(0.38, _ =>
+                {
+                    try
+                    {
+                        if (gen != lpGen || !lpDown || menuHeld) return;
+                        double dx = (double)(lpLast.X - lpStart.X), dy = (double)(lpLast.Y - lpStart.Y);
+                        if (Math.Sqrt(dx * dx + dy * dy) > 16) return;
+                        activeMenu?.Cancel();
+                        int idx = TabIndexAt(bar, win.ConvertPointToView(lpStart, bar));
+                        KaraokeApp.Services.Dbg.Log("меню", "долгое нажатие, вкладка " + idx);
+                        activeMenu = TabMenu.Show(win, TabMenuDel.ButtonAt(bar, idx), MenuItems(idx));
+                        menuHeld = true;
+                        bar.UserInteractionEnabled = false; // системное нажатие по вкладке отменяется, вкладка не переключается
+                    }
+                    catch (Exception ex) { KaraokeApp.Services.Dbg.Log("меню", "ошибка меню: " + ex.Message); }
+                });
+            }
+            else if (ph == UITouchPhase.Moved)
+            {
+                lpLast = pt;
+                if (menuHeld) activeMenu?.Move(win, pt);
+            }
+            else if (ph == UITouchPhase.Ended || ph == UITouchPhase.Cancelled)
+            {
+                lpDown = false; lpGen++;
+                if (menuHeld)
+                {
+                    menuHeld = false;
+                    if (ph == UITouchPhase.Ended) { activeMenu?.Move(win, pt); activeMenu?.Release(); }
+                    else activeMenu?.Cancel();
+                    Foundation.NSTimer.CreateScheduledTimer(0.35, _ => { try { bar.UserInteractionEnabled = true; } catch { } });
+                }
+            }
+        }
+        catch (Exception ex) { KaraokeApp.Services.Dbg.Log("меню", "ошибка касания: " + ex.Message); }
     }
 
     public static void Apply()

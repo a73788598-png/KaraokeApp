@@ -27,7 +27,7 @@ sealed class TouchSpy : UIGestureRecognizer
 
 static class GlobalKaratel
 {
-    static UIView wrap;
+    static UIView wrap; static bool spyHooked;
     const double Size = 54;
     static CGPoint? saved;
     static KaraEyesView eyes;
@@ -137,10 +137,21 @@ static class GlobalKaratel
             wrap.AddGestureRecognizer(pan);
             host.AddSubview(wrap);
             // глазки смотрят туда, куда нажимает/ведёт палец по любому месту экрана (нижняя панель, списки…)
-            host.AddGestureRecognizer(new TouchSpy { OnPoint = pt =>
+            if (!spyHooked)
             {
-                try { if (wrap != null && !wrap.Hidden) LookAt(wrap.Superview == host ? pt : host.ConvertPointToView(pt, wrap.Superview)); } catch { }
-            } });
+                spyHooked = true;
+                TouchHub.Touch += (winPt, phase) =>
+                {
+                    try
+                    {
+                        if (wrap == null || wrap.Hidden || wrap.Superview == null || wrap.Window == null) return;
+                        var p = wrap.Superview.ConvertPointFromView(winPt, wrap.Window);
+                        LookAt(p);
+                    }
+                    catch { }
+                };
+                Dbg.Log("каратель", "глазки: перехват касаний включён");
+            }
             StartIdle();
             if (Shell.Current != null)
             {
