@@ -31,7 +31,7 @@
                     HeightRequest="60" FontSize="15" CornerRadius="16" Padding="10,0" />
             <Button Text="Настройки Карателя (голос, «Кара»)" Clicked="OnKaratelSettings"
                     HeightRequest="60" FontSize="15" CornerRadius="16" Padding="10,0" />
-            <Button Text="Debug settings" Clicked="OnDebug" StyleId="{OnPlatform iOS=glassbtndark, Android=}"
+            <Button Text="Debug settings" Clicked="OnDebug" StyleId="{OnPlatform iOS=glassbtndark, Android=plain}"
                     HeightRequest="48" FontSize="13" CornerRadius="16" Padding="10,0" />
 
             <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
