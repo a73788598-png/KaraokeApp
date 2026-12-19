@@ -99,20 +99,20 @@ sealed class TabMenu
         double x = Math.Clamp(sourceRect.GetMidX() - width / 2, 12, Math.Max(12, win.Bounds.Width - width - 12));
         double y = Math.Max(12, barTop - height - 8);
 
-        panel.Bounds = new CGRect(0, 0, width, height);
+        panel.Bounds = new CGRect(0, 0, (nfloat)width, (nfloat)height);
         panel.Layer.CornerRadius = 28;
         panel.Layer.CornerCurve = CoreAnimation.CACornerCurve.Continuous;
         panel.Layer.MasksToBounds = false;
-        panel.Layer.AnchorPoint = new CGPoint(Math.Clamp((sourceRect.GetMidX() - x) / width, 0, 1), 1);
-        panel.Layer.Position = new CGPoint(x + width * panel.Layer.AnchorPoint.X, y + height);
+        panel.Layer.AnchorPoint = new CGPoint((nfloat)Math.Clamp((sourceRect.GetMidX() - x) / width, 0, 1), 1);
+        panel.Layer.Position = new CGPoint((nfloat)(x + width * panel.Layer.AnchorPoint.X), (nfloat)(y + height));
         NativeGlass.Attach(panel, 28, 0.04f, false, UIColor.FromRGBA(0.27f, 0.27f, 0.30f, 0.78f));
         panel.OverrideUserInterfaceStyle = UIUserInterfaceStyle.Dark;
         root.AddSubview(panel);
 
         for (int i = 0; i < items.Count; i++)
         {
-            var row = new UIView(new CGRect(Padding, Padding + i * RowHeight, width - Padding * 2, RowHeight));
-            row.Layer.CornerRadius = RowHeight / 2;
+            var row = new UIView(new CGRect((nfloat)Padding, (nfloat)(Padding + i * RowHeight), (nfloat)(width - Padding * 2), (nfloat)RowHeight));
+            row.Layer.CornerRadius = (nfloat)(RowHeight / 2);
             row.Layer.CornerCurve = CoreAnimation.CACornerCurve.Continuous;
             row.ClipsToBounds = true;
 
@@ -120,9 +120,9 @@ sealed class TabMenu
             {
                 TintColor = UIColor.FromWhiteAlpha(1, items[i].Run == null ? 0.38f : 0.86f),
                 ContentMode = UIViewContentMode.ScaleAspectFit,
-                Frame = new CGRect(18, (RowHeight - 22) / 2, 22, 22)
+                Frame = new CGRect(18, (nfloat)((RowHeight - 22) / 2), 22, 22)
             };
-            var label = new UILabel(new CGRect(18 + 24 + 14, 0, row.Bounds.Width - 18 - 24 - 14 - 12, RowHeight))
+            var label = new UILabel(new CGRect(18 + 24 + 14, 0, row.Bounds.Width - 18 - 24 - 14 - 12, (nfloat)RowHeight))
             {
                 Text = items[i].Title,
                 TextColor = UIColor.FromWhiteAlpha(1, items[i].Run == null ? 0.42f : 0.94f),
