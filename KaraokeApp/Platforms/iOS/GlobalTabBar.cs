@@ -49,7 +49,7 @@ static class GlobalTabBar
                         int idx = (int)Math.Clamp(pt.X / Math.Max(1.0, (double)wrap.Bounds.Width) * 4, 0, 3);
                         UIView anchor = bar.Cell(idx).Handler?.PlatformView as UIView;
                         new UIKit.UIImpactFeedbackGenerator(UIKit.UIImpactFeedbackStyle.Medium).ImpactOccurred();
-                        activeMenu = TabMenu.Show(win, anchor, IosTabs.MenuItems(idx));
+                        activeMenu = TabMenu.Show(win, anchor, IosTabs.MenuItems(idx), wrap);
                     }
                     else if (r.State == UIGestureRecognizerState.Changed) activeMenu?.Move(win, r.LocationInView(win));
                     else if (r.State == UIGestureRecognizerState.Ended) { activeMenu?.Move(win, r.LocationInView(win)); activeMenu?.Release(); }

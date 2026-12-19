@@ -346,7 +346,7 @@ static class IosTabs
                         activeMenu?.Cancel();
                         int idx = TabIndexAt(bar, win.ConvertPointToView(lpStart, bar));
                         KaraokeApp.Services.Dbg.Log("меню", "долгое нажатие, вкладка " + idx);
-                        activeMenu = TabMenu.Show(win, TabMenuDel.ButtonAt(bar, idx), MenuItems(idx));
+                        activeMenu = TabMenu.Show(win, TabMenuDel.ButtonAt(bar, idx), MenuItems(idx), bar);
                         menuHeld = true;
                         bar.UserInteractionEnabled = false; // системное нажатие по вкладке отменяется, вкладка не переключается
                     }
@@ -364,9 +364,24 @@ static class IosTabs
                 if (menuHeld)
                 {
                     menuHeld = false;
-                    if (ph == UITouchPhase.Ended) { activeMenu?.Move(win, pt); activeMenu?.Release(); }
-                    else activeMenu?.Cancel();
-                    Foundation.NSTimer.CreateScheduledTimer(0.35, _ => { try { bar.UserInteractionEnabled = true; } catch { } });
+                    var menu = activeMenu;
+                    if (ph == UITouchPhase.Ended)
+                    {
+                        menu?.Move(win, pt);
+                        menu?.Release();
+                    }
+                    else
+                    {
+                        menu?.Cancel();
+                    }
+                    // Меню после отпускания может остаться открытым для обычного тапа,
+                    // но исходная вкладка снова доступна. Сама выбранная капсула не меняется.
+                    activeMenu = null;
+                    Foundation.NSTimer.CreateScheduledTimer(0.35, _ =>
+                    {
+                        try { if (hubTc == tc) bar.UserInteractionEnabled = true; }
+                        catch { }
+                    });
                 }
             }
         }

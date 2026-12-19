@@ -4,34 +4,43 @@ using UIKit;
 
 namespace KaraokeApp;
 
-/// <summary>Своё приложение UIApplication: видит ВСЕ касания экрана (как DispatchTouchEvent на Android), ничего не перехватывая.
-/// Нужно для глазок Карателя (следят за пальцем везде, даже при прокрутке) и для долгого нажатия на вкладки.</summary>
+/// <summary>Централизованная доставка касаний окна для распознавания удержания и ведения пальца по меню.</summary>
 [Register("KaraApp")]
 public class KaraApp : UIApplication
 {
     public override void SendEvent(UIEvent uievent)
     {
         base.SendEvent(uievent);
-        try { if (uievent.Type == UIEventType.Touches) TouchHub.Feed(uievent); } catch { }
+        try
+        {
+            if (uievent.Type == UIEventType.Touches)
+                TouchHub.Feed(uievent);
+        }
+        catch { }
     }
 }
 
 static class TouchHub
 {
-    /// <summary>Точка в координатах окна и фаза касания (первого пальца).</summary>
     public static event Action<CGPoint, UITouchPhase> Touch;
 
     public static void Feed(UIEvent evt)
     {
-        var t = evt.AllTouches?.AnyObject as UITouch;
-        if (t == null) return;
-        var win = t.Window;
-        if (win == null) return;
-        var pt = t.LocationInView(win);
-        var h = Touch;
-        if (h == null) return;
-        var ph = t.Phase;
-        // каждый подписчик отдельно: исключение одного не ломает остальных (глазки, меню вкладок, PageRevive)
-        foreach (Action<CGPoint, UITouchPhase> d in h.GetInvocationList()) { try { d(pt, ph); } catch { } }
+        var touches = evt.AllTouches?.ToArray<UITouch>();
+        if (touches == null || touches.Length == 0) return;
+        // Для меню используем одно активное касание. Дополнительные пальцы не должны
+        // случайно переключать пункт или завершать жест первого пальца.
+        var touch = touches.FirstOrDefault(t => t.Phase is UITouchPhase.Began or UITouchPhase.Moved or UITouchPhase.Ended or UITouchPhase.Cancelled);
+        if (touch == null) return;
+        var window = touch.Window;
+        if (window == null) return;
+        var point = touch.LocationInView(window);
+        var handlers = Touch;
+        if (handlers == null) return;
+        foreach (Action<CGPoint, UITouchPhase> handler in handlers.GetInvocationList())
+        {
+            try { handler(point, touch.Phase); }
+            catch { }
+        }
     }
 }

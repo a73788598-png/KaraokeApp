@@ -4,159 +4,237 @@ using UIKit;
 namespace KaraokeApp;
 
 /// <summary>
-/// Своё стеклянное меню долгого нажатия на вкладку (написано с нуля, без кода сторонних проектов).
-/// Поведение: затемнение под панелью вкладок (панель остаётся яркой), панель меню выезжает пружиной над вкладкой,
-/// палец можно вести по пунктам не отпуская — отпустил на пункте = выбор; отпустил мимо — меню остаётся, тап вне закрывает.
+/// Собственное контекстное меню вкладок KaraNova.
+/// Меню появляется над исходной вкладкой; нижняя панель и выбранная в ней капсула
+/// не перемещаются. Пока палец удерживается, Move подсвечивает пункт под пальцем;
+/// Release выполняет выбранное действие.
 /// </summary>
 sealed class TabMenu
 {
-    public sealed class Item { public string Title; public string Icon; public Action Run; }
-
-    const double RowH = 40, Pad = 6;
-
-    readonly UIView root = new UIView();                         // прозрачный слой в окне: ловит тап вне меню + панель
-    readonly UIView dim = new UIView { BackgroundColor = UIColor.FromWhiteAlpha(0f, 0.46f), Alpha = 0 };   // затемнение ПОД панелью вкладок (панель остаётся яркой, как у Telegram)
-    readonly UIView panel = new UIView();
-    readonly List<UIView> rows = new();
-    readonly List<Item> items;
-    int hot = -1;
-    bool closing;
-
-    TabMenu(List<Item> items) { this.items = items; }
-
-    /// <summary>Показывает меню. tabButton — кнопка вкладки в панели, finger — точка касания в окне.</summary>
-    public static TabMenu Show(UIWindow win, UIView tabButton, List<Item> items)
+    public sealed class Item
     {
-        var m = new TabMenu(items);
-        m.Build(win, tabButton);
-        return m;
+        public string Title;
+        public string Icon;
+        public Action Run;
     }
 
-    void Build(UIWindow win, UIView tabButton)
+    const double RowHeight = 40;
+    const double Padding = 6;
+
+    readonly UIView root = new();
+    readonly UIView dim = new() { BackgroundColor = UIColor.FromWhiteAlpha(0, 0.46f), Alpha = 0 };
+    readonly UIView panel = new();
+    readonly List<UIView> rows = new();
+    readonly List<Item> items;
+    UIWindow window;
+    UIView tabBar;
+    int highlighted = -1;
+    bool closing;
+
+    TabMenu(List<Item> items) => this.items = items ?? new List<Item>();
+
+    public static TabMenu Show(UIWindow window, UIView tabButton, List<Item> items, UIView keepBrightBar = null)
     {
+        if (window == null || items == null || items.Count == 0) return null;
+        var menu = new TabMenu(items);
+        menu.Build(window, tabButton, keepBrightBar);
+        return menu;
+    }
+
+    void Build(UIWindow win, UIView tabButton, UIView keepBrightBar)
+    {
+        window = win;
         root.Frame = win.Bounds;
         root.AutoresizingMask = UIViewAutoresizing.FlexibleWidth | UIViewAutoresizing.FlexibleHeight;
-        root.AddGestureRecognizer(new UITapGestureRecognizer(() => Close(null)));
+        root.BackgroundColor = UIColor.Clear;
 
-        // затемнение кладём под панель вкладок (если нашли её), чтобы панель осталась яркой
-        UIView bar = null;
-        for (var v = tabButton; v != null; v = v.Superview) { if (v is UITabBar) { bar = v; break; } }
-        var host = bar?.Superview;
-        if (host != null)
+        // Системная UITabBar (iOS 26+) или собственная MatteTabBar (iOS < 26).
+        // В обоих случаях затемняем контент ПОД панелью, сама панель остаётся яркой.
+        tabBar = keepBrightBar;
+        if (tabBar == null)
         {
-            dim.Frame = host.Bounds;
+            for (var v = tabButton; v != null; v = v.Superview)
+                if (v is UITabBar) { tabBar = v; break; }
+        }
+
+        var dimHost = tabBar?.Superview;
+        if (dimHost != null)
+        {
+            dim.Frame = dimHost.Bounds;
             dim.AutoresizingMask = UIViewAutoresizing.FlexibleWidth | UIViewAutoresizing.FlexibleHeight;
-            host.InsertSubviewBelow(dim, bar);
-            dim.AddGestureRecognizer(new UITapGestureRecognizer(() => Close(null)));
+            dimHost.InsertSubviewBelow(dim, tabBar);
         }
         else
         {
             dim.Frame = win.Bounds;
             dim.AutoresizingMask = UIViewAutoresizing.FlexibleWidth | UIViewAutoresizing.FlexibleHeight;
-            root.InsertSubview(dim, 0);
+            root.AddSubview(dim);
         }
 
-        var src = tabButton != null ? win.ConvertRectFromView(tabButton.Bounds, tabButton) : new CGRect(win.Bounds.Width / 2 - 40, win.Bounds.Height - 90, 80, 60);
-        var barTop = bar != null ? win.ConvertRectFromView(bar.Bounds, bar).Top : src.Top;
+        // Закрытие по касанию вне панели меню. Касания внутри panel этот recognizer не получает.
+        var outsideTap = new UITapGestureRecognizer(() => Close(null))
+        {
+            CancelsTouchesInView = false,
+            Delegate = new OutsideTapDelegate(panel)
+        };
+        root.AddGestureRecognizer(outsideTap);
+        var dimTap = new UITapGestureRecognizer(() => Close(null)) { CancelsTouchesInView = false };
+        dim.AddGestureRecognizer(dimTap);
 
-        // ширина по самому длинному пункту
-        var font = UIFont.SystemFontOfSize(17);
-        double textW = 0;
-        foreach (var it in items) textW = Math.Max(textW, new Foundation.NSString(it.Title ?? "").GetSizeUsingAttributes(new UIStringAttributes { Font = font }).Width);
-        double w = Math.Clamp(Pad * 2 + 18 + 24 + 14 + textW + 22, 190, 280);
-        double h = items.Count * RowH + Pad * 2;
-        double x = Math.Clamp(src.GetMidX() - w / 2, 16, win.Bounds.Width - w - 16);
-        double y = barTop - h - 8;
-        panel.Frame = new CGRect(x, y, w, h);
+        CGRect sourceRect = tabButton != null
+            ? win.ConvertRectFromView(tabButton.Bounds, tabButton)
+            : new CGRect(win.Bounds.GetMidX() - 40, win.Bounds.Height - 90, 80, 60);
+        double barTop = tabBar != null ? win.ConvertRectFromView(tabBar.Bounds, tabBar).Top : sourceRect.Top;
+
+        var font = UIFont.SystemFontOfSize(17, UIFontWeight.Regular);
+        double textWidth = 0;
+        foreach (var item in items)
+        {
+            var text = new Foundation.NSString(item.Title ?? string.Empty);
+            textWidth = Math.Max(textWidth, text.GetSizeUsingAttributes(new UIStringAttributes { Font = font }).Width);
+        }
+
+        double width = Math.Clamp(Padding * 2 + 18 + 24 + 14 + textWidth + 22, 190, 280);
+        double height = items.Count * RowHeight + Padding * 2;
+        double x = Math.Clamp(sourceRect.GetMidX() - width / 2, 12, Math.Max(12, win.Bounds.Width - width - 12));
+        double y = Math.Max(12, barTop - height - 8);
+
+        panel.Bounds = new CGRect(0, 0, width, height);
         panel.Layer.CornerRadius = 28;
         panel.Layer.CornerCurve = CoreAnimation.CACornerCurve.Continuous;
         panel.Layer.MasksToBounds = false;
+        panel.Layer.AnchorPoint = new CGPoint(Math.Clamp((sourceRect.GetMidX() - x) / width, 0, 1), 1);
+        panel.Layer.Position = new CGPoint(x + width * panel.Layer.AnchorPoint.X, y + height);
         NativeGlass.Attach(panel, 28, 0.04f, false, UIColor.FromRGBA(0.27f, 0.27f, 0.30f, 0.78f));
         panel.OverrideUserInterfaceStyle = UIUserInterfaceStyle.Dark;
         root.AddSubview(panel);
 
         for (int i = 0; i < items.Count; i++)
         {
-            var row = new UIView(new CGRect(Pad, Pad + i * RowH, w - Pad * 2, RowH));
-            row.Layer.CornerRadius = RowH / 2;
+            var row = new UIView(new CGRect(Padding, Padding + i * RowHeight, width - Padding * 2, RowHeight));
+            row.Layer.CornerRadius = RowHeight / 2;
             row.Layer.CornerCurve = CoreAnimation.CACornerCurve.Continuous;
             row.ClipsToBounds = true;
-            var ic = new UIImageView(UIImage.GetSystemImage(items[i].Icon ?? "circle")) { TintColor = UIColor.FromWhiteAlpha(1f, 0.85f), ContentMode = UIViewContentMode.ScaleAspectFit, Frame = new CGRect(18, (RowH - 24) / 2, 24, 24) };
-            var lb = new UILabel(new CGRect(18 + 24 + 14, 0, row.Bounds.Width - 18 - 24 - 14 - 12, RowH)) { Text = items[i].Title, TextColor = UIColor.FromWhiteAlpha(1f, 0.92f), Font = font, Lines = 1, LineBreakMode = UILineBreakMode.TailTruncation };
-            row.AddSubview(ic); row.AddSubview(lb);
+
+            var icon = new UIImageView(UIImage.GetSystemImage(items[i].Icon ?? "circle"))
+            {
+                TintColor = UIColor.FromWhiteAlpha(1, items[i].Run == null ? 0.38f : 0.86f),
+                ContentMode = UIViewContentMode.ScaleAspectFit,
+                Frame = new CGRect(18, (RowHeight - 22) / 2, 22, 22)
+            };
+            var label = new UILabel(new CGRect(18 + 24 + 14, 0, row.Bounds.Width - 18 - 24 - 14 - 12, RowHeight))
+            {
+                Text = items[i].Title,
+                TextColor = UIColor.FromWhiteAlpha(1, items[i].Run == null ? 0.42f : 0.94f),
+                Font = font,
+                Lines = 1,
+                LineBreakMode = UILineBreakMode.TailTruncation
+            };
+            row.AddSubview(icon);
+            row.AddSubview(label);
             row.Alpha = 0;
             panel.AddSubview(row);
             rows.Add(row);
         }
 
         win.AddSubview(root);
-
-        // выезд из вкладки: панель растёт от точки над вкладкой
-        var anchor = new CGPoint(Math.Clamp((src.GetMidX() - x) / w, 0, 1), 1.0);
-        panel.Layer.AnchorPoint = anchor;
-        panel.Frame = new CGRect(x, y, w, h);   // после смены AnchorPoint вернуть кадр
-        panel.Transform = CGAffineTransform.MakeScale(0.25f, 0.15f);
+        panel.Transform = CGAffineTransform.MakeScale(0.22f, 0.16f);
         panel.Alpha = 0;
-        UIView.AnimateNotify(0.42, 0, (System.Runtime.InteropServices.NFloat)0.8, (System.Runtime.InteropServices.NFloat)0.5, UIViewAnimationOptions.AllowUserInteraction, () =>
-        {
-            panel.Transform = CGAffineTransform.MakeIdentity();
-            panel.Alpha = 1;
-        }, null);
-        UIView.Animate(0.25, () => dim.Alpha = 1);
+        UIView.AnimateNotify(0.38, 0, 0.78, 0.48,
+            UIViewAnimationOptions.AllowUserInteraction | UIViewAnimationOptions.BeginFromCurrentState,
+            () => { panel.Transform = CGAffineTransform.MakeIdentity(); panel.Alpha = 1; }, null);
+        UIView.Animate(0.22, () => dim.Alpha = 1);
+
         for (int i = 0; i < rows.Count; i++)
         {
-            var r = rows[i];
-            UIView.Animate(0.2, 0.05 + 0.035 * (rows.Count - 1 - i), UIViewAnimationOptions.AllowUserInteraction, () => r.Alpha = 1, null);
+            var row = rows[i];
+            UIView.Animate(0.16, 0.035 * i, UIViewAnimationOptions.AllowUserInteraction,
+                () => row.Alpha = 1, null);
         }
+
         try { new UIImpactFeedbackGenerator(UIImpactFeedbackStyle.Light).ImpactOccurred(); } catch { }
     }
 
-    int RowAt(UIView inView, CGPoint pt)
+    int RowAt(UIView coordinateView, CGPoint point)
     {
-        var p = inView.ConvertPointToView(pt, panel);
-        if (!panel.Bounds.Contains(p)) return -1;
-        for (int i = 0; i < rows.Count; i++) if (rows[i].Frame.Contains(p)) return i;
+        if (coordinateView == null || !panel.IsDescendantOfView(window)) return -1;
+        var local = coordinateView.ConvertPointToView(point, panel);
+        if (!panel.Bounds.Contains(local)) return -1;
+        for (int i = 0; i < rows.Count; i++)
+            if (rows[i].Frame.Contains(local) && items[i].Run != null) return i;
         return -1;
     }
 
-    /// <summary>Палец ведут по меню: подсвечивает пункт под ним.</summary>
-    public void Move(UIView inView, CGPoint pt)
+    /// <summary>Обновляет подсветку во время непрерывного удержания пальца.</summary>
+    public void Move(UIView coordinateView, CGPoint point)
     {
-        int r = RowAt(inView, pt);
-        if (r == hot) return;
-        if (hot >= 0) rows[hot].BackgroundColor = UIColor.Clear;
-        hot = r;
-        if (hot >= 0)
+        if (closing) return;
+        int next = RowAt(coordinateView, point);
+        if (next == highlighted) return;
+        if (highlighted >= 0) rows[highlighted].BackgroundColor = UIColor.Clear;
+        highlighted = next;
+        if (highlighted >= 0)
         {
-            rows[hot].BackgroundColor = UIColor.FromWhiteAlpha(1f, 0.14f);
+            rows[highlighted].BackgroundColor = UIColor.FromWhiteAlpha(1, 0.15f);
             try { new UISelectionFeedbackGenerator().SelectionChanged(); } catch { }
         }
     }
 
-    /// <summary>Палец отпустили: на пункте — выбираем, мимо — меню остаётся открытым (закроется тапом вне/по пункту).</summary>
+    /// <summary>Отпускание на пункте выполняет его. Отпускание вне пунктов оставляет меню для обычного тапа.</summary>
     public void Release()
     {
-        if (hot >= 0) { var it = items[hot]; Close(it); return; }
-        // меню осталось: теперь пункты нажимаются тапом
+        if (closing) return;
+        if (highlighted >= 0)
+        {
+            var selected = items[highlighted];
+            Close(selected);
+            return;
+        }
+
         for (int i = 0; i < rows.Count; i++)
         {
-            int k = i;
-            rows[i].AddGestureRecognizer(new UITapGestureRecognizer(() => Close(items[k])));
+            if (items[i].Run == null) continue;
+            int index = i;
+            rows[i].AddGestureRecognizer(new UITapGestureRecognizer(() => Close(items[index]))
+            {
+                CancelsTouchesInView = true
+            });
         }
     }
 
     public void Cancel() => Close(null);
 
-    void Close(Item run)
+    void Close(Item selected)
     {
         if (closing) return;
         closing = true;
-        UIView.AnimateNotify(0.22, 0, 1, 0, UIViewAnimationOptions.CurveEaseIn, () =>
+        UIView.AnimateNotify(0.18, 0, 1, 0,
+            UIViewAnimationOptions.CurveEaseIn | UIViewAnimationOptions.BeginFromCurrentState,
+            () =>
+            {
+                panel.Transform = CGAffineTransform.MakeScale(0.28f, 0.18f);
+                panel.Alpha = 0;
+                dim.Alpha = 0;
+            }, _ =>
+            {
+                root.RemoveFromSuperview();
+                dim.RemoveFromSuperview();
+            });
+
+        if (selected?.Run != null)
+            MainThread.BeginInvokeOnMainThread(() => { try { selected.Run(); } catch { } });
+    }
+
+    sealed class OutsideTapDelegate : UIGestureRecognizerDelegate
+    {
+        readonly UIView menuPanel;
+        public OutsideTapDelegate(UIView panel) => menuPanel = panel;
+        public override bool ShouldReceiveTouch(UIGestureRecognizer recognizer, UITouch touch)
         {
-            panel.Transform = CGAffineTransform.MakeScale(0.3f, 0.2f);
-            panel.Alpha = 0;
-            dim.Alpha = 0;
-        }, _ => { root.RemoveFromSuperview(); dim.RemoveFromSuperview(); });
-        if (run?.Run != null) MainThread.BeginInvokeOnMainThread(() => { try { run.Run(); } catch { } });
+            var view = touch.View;
+            if (view == null) return true;
+            var point = touch.LocationInView(menuPanel);
+            return !menuPanel.Bounds.Contains(point);
+        }
     }
 }
