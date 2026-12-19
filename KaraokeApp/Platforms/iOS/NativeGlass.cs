@@ -135,7 +135,7 @@ static class NativeGlass
     /// Настоящая системная стеклянная кнопка iOS 26 (UIButtonConfiguration.glass): растягивается и пружинит под пальцем, как в Telegram,
     /// и сама нормально принимает нажатия, потому что содержимое лежит ВНУТРИ стекла. false — не получилось (старая iOS), нужен запасной вариант.
     /// </summary>
-    public static bool TryGlassButton(UIButton btn, string iconName, double iconSide = 20)
+    public static bool TryGlassButton(UIButton btn, string iconName, double iconSide = 20, UIColor tint = null)
     {
         try
         {
@@ -148,6 +148,7 @@ static class NativeGlass
             if (img == null) return false;
             MsgSendPtr(cfg, Selector.GetHandle("setImage:"), img.Handle);
             MsgSendPtr(cfg, Selector.GetHandle("setBaseForegroundColor:"), UIColor.White.Handle);
+            if (tint != null) MsgSendPtr(cfg, Selector.GetHandle("setBaseBackgroundColor:"), tint.Handle);   // тинт стекла (чуть темнее)
             btn.SetImage(null, UIControlState.Normal);
             MsgSendPtr(btn.Handle, Selector.GetHandle("setConfiguration:"), cfg);
             btn.BackgroundColor = UIColor.Clear;
