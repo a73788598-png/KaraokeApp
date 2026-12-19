@@ -6,11 +6,8 @@
              xmlns:c="clr-namespace:KaraokeApp.Controls"
              x:Class="KaraokeApp.Pages.HomePage"
              Title="Главная">
-  <Grid RowDefinitions="*,Auto" SafeAreaEdges="{OnPlatform iOS='Container,Container,Container,None', Android=Container}">
-    <ScrollView Grid.RowSpan="2">
-      <VerticalStackLayout Padding="{OnPlatform iOS='20,24,20,200', Android='20,24,20,140'}" Spacing="18">
-
-        <Grid ColumnDefinitions="*,Auto">
+  <Grid RowDefinitions="Auto,*,Auto" SafeAreaEdges="{OnPlatform iOS='Container,Container,Container,None', Android=Container}">
+        <Grid ColumnDefinitions="*,Auto" Padding="20,24,20,10">
           <Label FontSize="30" FontAttributes="Bold" VerticalOptions="Center">
             <Label.FormattedText>
               <FormattedString>
@@ -21,6 +18,10 @@
           </Label>
           <c:AvatarButton Grid.Column="1" Size="42" />
         </Grid>
+    <ScrollView Grid.Row="1" Grid.RowSpan="2">
+      <VerticalStackLayout Padding="{OnPlatform iOS='20,4,20,200', Android='20,4,20,140'}" Spacing="18">
+
+
 
         <!-- Топ-50 -->
         <Border Background="{StaticResource NeonBrush}" StrokeThickness="0" HeightRequest="150" Padding="20">
@@ -154,6 +155,6 @@
         </CollectionView>
       </VerticalStackLayout>
     </ScrollView>
-    <c:MiniPlayerSpace Grid.Row="1" Margin="{OnPlatform iOS='20,0,20,97', Android='20,0'}" />
+    <c:MiniPlayerSpace Grid.Row="2" Margin="{OnPlatform iOS='20,0,20,97', Android='20,0'}" />
   </Grid>
 </ContentPage>

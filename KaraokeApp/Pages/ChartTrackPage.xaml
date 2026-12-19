@@ -68,6 +68,7 @@
                 </Border>
             </VerticalStackLayout>
         </ScrollView>
+    <BoxView Grid.RowSpan="3" VerticalOptions="Start" HeightRequest="60" Color="#0A0A0F" Margin="-20,-8,-20,0" />
     <Grid VerticalOptions="Start" ColumnDefinitions="44,*,44">
             <ImageButton Source="i_chevron.png" WidthRequest="44" HeightRequest="44" Padding="10"
                          BackgroundColor="Transparent" Clicked="OnBack" SemanticProperties.Description="Назад" />

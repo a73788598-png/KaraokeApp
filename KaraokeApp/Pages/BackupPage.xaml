@@ -53,6 +53,7 @@
         <Label x:Name="Status" FontSize="17" FontAttributes="Bold" TextColor="{StaticResource TextColor}" LineHeight="1.25" />
       </VerticalStackLayout>
     </ScrollView>
+    <BoxView Grid.RowSpan="3" VerticalOptions="Start" HeightRequest="54" Color="#0A0A0F" />
     <Grid VerticalOptions="Start" Padding="8,8,8,0" ColumnDefinitions="Auto,*">
       <ImageButton Source="i_chevron.png" WidthRequest="44" HeightRequest="44" Padding="10"
                    BackgroundColor="Transparent" Clicked="OnBack" />

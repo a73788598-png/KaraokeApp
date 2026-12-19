@@ -41,6 +41,7 @@
         </DataTemplate>
       </CollectionView.ItemTemplate>
     </CollectionView>
+    <BoxView Grid.RowSpan="3" VerticalOptions="Start" HeightRequest="94" Color="#0A0A0F" Margin="-20,-24,-20,0" />
     <Grid VerticalOptions="Start" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
       <ImageButton Source="i_chevron.png" WidthRequest="40" HeightRequest="40" Padding="8" BackgroundColor="Transparent" Clicked="OnBack" />
       <Label x:Name="TitleLabel" Grid.Column="1" Style="{StaticResource H1}" VerticalOptions="Center" />
