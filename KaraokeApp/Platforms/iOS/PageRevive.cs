@@ -1,4 +1,5 @@
 using UIKit;
+using KaraokeApp.Pages;
 
 namespace KaraokeApp;
 
@@ -40,6 +41,9 @@ static class PageRevive
             lastRun = DateTime.Now;
             var page = Shell.Current?.CurrentPage;
             if (page?.Handler?.PlatformView is not UIView v) return;
+            // Только страницы, где бывает «пустота». Плеер/текст/редакторы/шторки двигаются и гаснут сами (свайп вниз, выезд) —
+            // там сброс сдвига/прозрачности ломает жест и даёт ложные «пустые страницы».
+            if (page is not (HomePage or ChartsPage or SearchPage or LibraryPage or RecsPage or TracksPage or SettingsPage)) return;
             var notes = new List<string>();
             int depth = 0;
             for (UIView x = v; x != null && depth < 12; x = x.Superview, depth++)
