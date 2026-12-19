@@ -5,22 +5,20 @@ namespace KaraokeApp;
 
 /// <summary>
 /// Своё стеклянное меню долгого нажатия на вкладку (написано с нуля, без кода сторонних проектов).
-/// Поведение: вкладка «поднимается» над затемнением, панель меню выезжает из неё пружиной,
+/// Поведение: затемнение под панелью вкладок (панель остаётся яркой), панель меню выезжает пружиной над вкладкой,
 /// палец можно вести по пунктам не отпуская — отпустил на пункте = выбор; отпустил мимо — меню остаётся, тап вне закрывает.
 /// </summary>
 sealed class TabMenu
 {
     public sealed class Item { public string Title; public string Icon; public Action Run; }
 
-    const double RowH = 54, PanelW = 262, Pad = 8;
+    const double RowH = 40, Pad = 6;
 
-    readonly UIView root = new UIView();
-    readonly UIView dim = new UIVisualEffectView(UIBlurEffect.FromStyle(UIBlurEffectStyle.SystemUltraThinMaterialDark)) { Alpha = 0 };
-    readonly UIView dimTint = new UIView { BackgroundColor = UIColor.FromWhiteAlpha(0f, 0.30f), Alpha = 0 };
+    readonly UIView root = new UIView();                         // прозрачный слой в окне: ловит тап вне меню + панель
+    readonly UIView dim = new UIView { BackgroundColor = UIColor.FromWhiteAlpha(0f, 0.46f), Alpha = 0 };   // затемнение ПОД панелью вкладок (панель остаётся яркой, как у Telegram)
     readonly UIView panel = new UIView();
     readonly List<UIView> rows = new();
     readonly List<Item> items;
-    UIView lifted;
     int hot = -1;
     bool closing;
 
@@ -38,64 +36,54 @@ sealed class TabMenu
     {
         root.Frame = win.Bounds;
         root.AutoresizingMask = UIViewAutoresizing.FlexibleWidth | UIViewAutoresizing.FlexibleHeight;
-        dim.Frame = root.Bounds;
-        dim.AutoresizingMask = UIViewAutoresizing.FlexibleWidth | UIViewAutoresizing.FlexibleHeight;
-        root.AddSubview(dim);
-        dimTint.Frame = root.Bounds;
-        dimTint.AutoresizingMask = UIViewAutoresizing.FlexibleWidth | UIViewAutoresizing.FlexibleHeight;
-        root.AddSubview(dimTint);
-        dimTint.AddGestureRecognizer(new UITapGestureRecognizer(() => Close(null)));
+        root.AddGestureRecognizer(new UITapGestureRecognizer(() => Close(null)));
+
+        // затемнение кладём под панель вкладок (если нашли её), чтобы панель осталась яркой
+        UIView bar = null;
+        for (var v = tabButton; v != null; v = v.Superview) { if (v is UITabBar) { bar = v; break; } }
+        var host = bar?.Superview;
+        if (host != null)
+        {
+            dim.Frame = host.Bounds;
+            dim.AutoresizingMask = UIViewAutoresizing.FlexibleWidth | UIViewAutoresizing.FlexibleHeight;
+            host.InsertSubviewBelow(dim, bar);
+            dim.AddGestureRecognizer(new UITapGestureRecognizer(() => Close(null)));
+        }
+        else
+        {
+            dim.Frame = win.Bounds;
+            dim.AutoresizingMask = UIViewAutoresizing.FlexibleWidth | UIViewAutoresizing.FlexibleHeight;
+            root.InsertSubview(dim, 0);
+        }
 
         var src = tabButton != null ? win.ConvertRectFromView(tabButton.Bounds, tabButton) : new CGRect(win.Bounds.Width / 2 - 40, win.Bounds.Height - 90, 80, 60);
+        var barTop = bar != null ? win.ConvertRectFromView(bar.Bounds, bar).Top : src.Top;
 
-        // поднятая вкладка: чистая капсула с иконкой и подписью (снимок кнопки давал «пятно» от выбранной таблетки)
-        try
-        {
-            var capsule = new CGRect(src.X - 4, src.Y + 2, src.Width + 8, src.Height - 4);
-            var cap = new UIView(capsule) { UserInteractionEnabled = false };
-            cap.Layer.CornerRadius = (nfloat)(capsule.Height / 2);
-            cap.Layer.CornerCurve = CoreAnimation.CACornerCurve.Continuous;
-            NativeGlass.Attach(cap, capsule.Height / 2, 0.06f, false, UIColor.FromRGBA(0.55f, 0.18f, 0.55f, 0.55f));
-            UIImageView srcIcon = null; UILabel srcLabel = null;
-            if (tabButton != null) FindParts(tabButton, ref srcIcon, ref srcLabel);
-            if (srcIcon?.Image != null)
-            {
-                var iv = new UIImageView(srcIcon.Image.ImageWithRenderingMode(UIImageRenderingMode.AlwaysTemplate)) { TintColor = UIColor.White, ContentMode = UIViewContentMode.ScaleAspectFit };
-                var isz = Math.Min(srcIcon.Bounds.Width, 30);
-                iv.Frame = new CGRect((capsule.Width - isz) / 2, 8, isz, isz);
-                cap.AddSubview(iv);
-            }
-            if (srcLabel != null)
-            {
-                var lb = new UILabel(new CGRect(0, capsule.Height - 22, capsule.Width, 16)) { Text = srcLabel.Text, TextColor = UIColor.White, Font = UIFont.SystemFontOfSize(11, UIFontWeight.Semibold), TextAlignment = UITextAlignment.Center, Lines = 1, AdjustsFontSizeToFitWidth = true, MinimumScaleFactor = 0.7f };
-                cap.AddSubview(lb);
-            }
-            lifted = cap;
-        }
-        catch { }
-
+        // ширина по самому длинному пункту
+        var font = UIFont.SystemFontOfSize(17);
+        double textW = 0;
+        foreach (var it in items) textW = Math.Max(textW, new Foundation.NSString(it.Title ?? "").GetSizeUsingAttributes(new UIStringAttributes { Font = font }).Width);
+        double w = Math.Clamp(Pad * 2 + 18 + 24 + 14 + textW + 22, 190, 280);
         double h = items.Count * RowH + Pad * 2;
-        double x = Math.Clamp(src.GetMidX() - PanelW / 2, 14, win.Bounds.Width - PanelW - 14);
-        double y = src.Top - h - 14;
-        panel.Frame = new CGRect(x, y, PanelW, h);
-        panel.Layer.CornerRadius = 30;
+        double x = Math.Clamp(src.GetMidX() - w / 2, 16, win.Bounds.Width - w - 16);
+        double y = barTop - h - 8;
+        panel.Frame = new CGRect(x, y, w, h);
+        panel.Layer.CornerRadius = 28;
+        panel.Layer.CornerCurve = CoreAnimation.CACornerCurve.Continuous;
         panel.Layer.MasksToBounds = false;
-        NativeGlass.Attach(panel, 30, 0.04f, false, UIColor.FromRGBA(0.10f, 0.08f, 0.16f, 0.62f));
+        NativeGlass.Attach(panel, 28, 0.04f, false, UIColor.FromRGBA(0.27f, 0.27f, 0.30f, 0.78f));
         panel.OverrideUserInterfaceStyle = UIUserInterfaceStyle.Dark;
         root.AddSubview(panel);
-        if (lifted != null) root.AddSubview(lifted);
 
         for (int i = 0; i < items.Count; i++)
         {
-            var row = new UIView(new CGRect(Pad, Pad + i * RowH, PanelW - Pad * 2, RowH));
-            row.Layer.CornerRadius = 22;
+            var row = new UIView(new CGRect(Pad, Pad + i * RowH, w - Pad * 2, RowH));
+            row.Layer.CornerRadius = RowH / 2;
             row.Layer.CornerCurve = CoreAnimation.CACornerCurve.Continuous;
             row.ClipsToBounds = true;
-            var lb = new UILabel(new CGRect(16, 0, row.Bounds.Width - 66, RowH)) { Text = items[i].Title, TextColor = UIColor.White, Font = UIFont.SystemFontOfSize(17, UIFontWeight.Medium), Lines = 1, LineBreakMode = UILineBreakMode.TailTruncation };
-            var ic = new UIImageView(UIImage.GetSystemImage(items[i].Icon ?? "circle")) { TintColor = UIColor.White, ContentMode = UIViewContentMode.ScaleAspectFit, Frame = new CGRect(row.Bounds.Width - 46, (RowH - 24) / 2, 30, 24) };
-            row.AddSubview(lb); row.AddSubview(ic);
-            if (i < items.Count - 1)
-                row.AddSubview(new UIView(new CGRect(16, RowH - 0.5, row.Bounds.Width - 32, 0.5)) { BackgroundColor = UIColor.FromWhiteAlpha(1f, 0.14f), UserInteractionEnabled = false });
+            var ic = new UIImageView(UIImage.GetSystemImage(items[i].Icon ?? "circle")) { TintColor = UIColor.FromWhiteAlpha(1f, 0.85f), ContentMode = UIViewContentMode.ScaleAspectFit, Frame = new CGRect(18, (RowH - 24) / 2, 24, 24) };
+            var lb = new UILabel(new CGRect(18 + 24 + 14, 0, row.Bounds.Width - 18 - 24 - 14 - 12, RowH)) { Text = items[i].Title, TextColor = UIColor.FromWhiteAlpha(1f, 0.92f), Font = font, Lines = 1, LineBreakMode = UILineBreakMode.TailTruncation };
+            row.AddSubview(ic); row.AddSubview(lb);
             row.Alpha = 0;
             panel.AddSubview(row);
             rows.Add(row);
@@ -103,40 +91,24 @@ sealed class TabMenu
 
         win.AddSubview(root);
 
-        // выезд из вкладки: панель растёт от нижней середины, привязанной к вкладке
-        var anchor = new CGPoint((src.GetMidX() - x) / PanelW, 1.0);
+        // выезд из вкладки: панель растёт от точки над вкладкой
+        var anchor = new CGPoint(Math.Clamp((src.GetMidX() - x) / w, 0, 1), 1.0);
         panel.Layer.AnchorPoint = anchor;
-        panel.Frame = new CGRect(x, y, PanelW, h);   // после смены AnchorPoint вернуть кадр
-        panel.Transform = CGAffineTransform.MakeScale(0.2f, 0.12f);
+        panel.Frame = new CGRect(x, y, w, h);   // после смены AnchorPoint вернуть кадр
+        panel.Transform = CGAffineTransform.MakeScale(0.25f, 0.15f);
         panel.Alpha = 0;
-        UIView.AnimateNotify(0.42, 0, (System.Runtime.InteropServices.NFloat)0.78, (System.Runtime.InteropServices.NFloat)0.6, UIViewAnimationOptions.AllowUserInteraction, () =>
+        UIView.AnimateNotify(0.42, 0, (System.Runtime.InteropServices.NFloat)0.8, (System.Runtime.InteropServices.NFloat)0.5, UIViewAnimationOptions.AllowUserInteraction, () =>
         {
             panel.Transform = CGAffineTransform.MakeIdentity();
             panel.Alpha = 1;
-            dim.Alpha = 1;
-            dimTint.Alpha = 1;
         }, null);
-        if (lifted != null)
-        {
-            lifted.Transform = CGAffineTransform.MakeIdentity();
-            UIView.AnimateNotify(0.30, 0, (System.Runtime.InteropServices.NFloat)0.6, (System.Runtime.InteropServices.NFloat)0.8, UIViewAnimationOptions.AllowUserInteraction, () => lifted.Transform = CGAffineTransform.MakeScale(1.08f, 1.08f), null);
-        }
+        UIView.Animate(0.25, () => dim.Alpha = 1);
         for (int i = 0; i < rows.Count; i++)
         {
             var r = rows[i];
-            UIView.Animate(0.22, 0.06 + 0.04 * (rows.Count - 1 - i), UIViewAnimationOptions.AllowUserInteraction, () => r.Alpha = 1, null);
+            UIView.Animate(0.2, 0.05 + 0.035 * (rows.Count - 1 - i), UIViewAnimationOptions.AllowUserInteraction, () => r.Alpha = 1, null);
         }
         try { new UIImpactFeedbackGenerator(UIImpactFeedbackStyle.Light).ImpactOccurred(); } catch { }
-    }
-
-    static void FindParts(UIView v, ref UIImageView icon, ref UILabel label)
-    {
-        foreach (var sv in v.Subviews)
-        {
-            if (icon == null && sv is UIImageView iv && iv.Image != null && iv.Bounds.Width > 12) icon = iv;
-            if (label == null && sv is UILabel l && !string.IsNullOrEmpty(l.Text)) label = l;
-            FindParts(sv, ref icon, ref label);
-        }
     }
 
     int RowAt(UIView inView, CGPoint pt)
@@ -156,7 +128,7 @@ sealed class TabMenu
         hot = r;
         if (hot >= 0)
         {
-            rows[hot].BackgroundColor = UIColor.FromWhiteAlpha(1f, 0.16f);
+            rows[hot].BackgroundColor = UIColor.FromWhiteAlpha(1f, 0.14f);
             try { new UISelectionFeedbackGenerator().SelectionChanged(); } catch { }
         }
     }
@@ -184,9 +156,7 @@ sealed class TabMenu
             panel.Transform = CGAffineTransform.MakeScale(0.3f, 0.2f);
             panel.Alpha = 0;
             dim.Alpha = 0;
-            dimTint.Alpha = 0;
-            if (lifted != null) lifted.Alpha = 0;
-        }, _ => { root.RemoveFromSuperview(); });
+        }, _ => { root.RemoveFromSuperview(); dim.RemoveFromSuperview(); });
         if (run?.Run != null) MainThread.BeginInvokeOnMainThread(() => { try { run.Run(); } catch { } });
     }
 }
