@@ -15,6 +15,7 @@ static class PageRevive
     static DateTime lastRun = DateTime.MinValue;
     static int touchGen;
     static int dumps;
+    static int earlyLogs;
 
     /// <summary>Пустая страница возникает без перехода (Navigated не приходит) — поэтому проверяем и после касаний (с задержкой, не чаще раза в 1,5 с).</summary>
     static void Hook()
@@ -40,7 +41,13 @@ static class PageRevive
             Hook();
             lastRun = DateTime.Now;
             var page = Shell.Current?.CurrentPage;
-            if (page?.Handler?.PlatformView is not UIView v) return;
+            if (page == null) { if (earlyLogs++ < 8) KaraokeApp.Services.Dbg.Log("страница", "ПРОПУСК: CurrentPage = null"); return; }
+            if (page?.Handler?.PlatformView is not UIView v)
+            {
+                // ДИАГНОСТИКА: страница есть, а нативного вида нет — именно так выглядит «пустая» вкладка (в журнале 20:31 после быстрых тапов по вкладкам проверка вообще не дошла до записи)
+                if (earlyLogs++ < 8) KaraokeApp.Services.Dbg.Log("страница", $"ПРОПУСК: {page.GetType().Name} без нативного вида (Handler={(page.Handler == null ? "null" : page.Handler.GetType().Name)}, PlatformView={(page.Handler?.PlatformView?.GetType().Name ?? "null")})");
+                return;
+            }
             // Только страницы, где бывает «пустота». Плеер/текст/редакторы/шторки двигаются и гаснут сами (свайп вниз, выезд) —
             // там сброс сдвига/прозрачности ломает жест и даёт ложные «пустые страницы».
             if (page is not (HomePage or ChartsPage or SearchPage or LibraryPage or RecsPage or TracksPage or SettingsPage)) return;
@@ -55,6 +62,7 @@ static class PageRevive
                 if (x.Frame.Width < 1 || x.Frame.Height < 1) { notes.Add($"{n}:zero"); x.SetNeedsLayout(); x.Superview?.SetNeedsLayout(); }
             }
             if (v.Superview == null) notes.Add("page:nosuper");
+            if (v.Window == null) { notes.Add("page:nowindow"); if (earlyLogs++ < 8) KaraokeApp.Services.Dbg.Log("страница", $"{page.GetType().Name}: вид отсоединён от окна (Window=null), Superview={(v.Superview?.GetType().Name ?? "null")}"); }
             // страница, у которой все вложенные виды скрыты/нулевые (пустая раскладка)
             if (page is ContentPage cp && cp.Content != null)
             {
