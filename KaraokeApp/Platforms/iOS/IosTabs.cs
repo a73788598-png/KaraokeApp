@@ -323,6 +323,27 @@ static class IosTabs
         catch { }
     }
 
+    /// <summary>Системная панель iOS 26 ведёт «таблетку» за пальцем и переключает вкладку при отпускании. Когда открылось наше меню, обрываем
+    /// эти системные касания: жесты и кнопки панели «выключаем-включаем» (это отмена текущего касания), и таблетка возвращается на своё место.</summary>
+    static void CancelBarTouches(UIView bar)
+    {
+        try
+        {
+            int n = 0;
+            void W(UIView v, int d)
+            {
+                if (d > 6) return;
+                var grs = v.GestureRecognizers;
+                if (grs != null) foreach (var g in grs) { if (g.Enabled) { g.Enabled = false; g.Enabled = true; n++; } }
+                if (v is UIControl c && c.Enabled) { c.Enabled = false; c.Enabled = true; n++; }
+                foreach (var sv in v.Subviews) W(sv, d + 1);
+            }
+            W(bar, 0);
+            KaraokeApp.Services.Dbg.Log("меню", "касания панели оборваны: " + n);
+        }
+        catch (Exception ex) { KaraokeApp.Services.Dbg.Log("меню", "обрыв касаний: " + ex.Message); }
+    }
+
     static void OnHubTouch(CGPoint pt, UITouchPhase ph)
     {
         try
@@ -349,6 +370,7 @@ static class IosTabs
                         activeMenu = TabMenu.Show(win, TabMenuDel.ButtonAt(bar, idx), MenuItems(idx), bar);
                         menuHeld = true;
                         bar.UserInteractionEnabled = false; // системное нажатие по вкладке отменяется, вкладка не переключается
+                        CancelBarTouches(bar);               // «таблетка» выбранной вкладки возвращается на место и не ездит за пальцем
                     }
                     catch (Exception ex) { KaraokeApp.Services.Dbg.Log("меню", "ошибка меню: " + ex.Message); }
                 });

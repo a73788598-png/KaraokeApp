@@ -34,7 +34,7 @@ static class PageRevive
         };
     }
 
-    public static void Run(bool quiet = false)
+    public static void Run(bool quiet = false, bool recheck = false)
     {
         try
         {
@@ -103,6 +103,14 @@ static class PageRevive
             }
             WalkBlank(v, 0);
             if (page is ContentPage cp2 && cp2.Content != null && v.Frame.Height > 200 && (cp2.Content.Height < 1 || cp2.Content.Width < 1)) blank = true;
+            if (blank && !recheck)
+            {
+                // Сразу после перехода (меню вкладок, Push) вид ещё не разложен: «нулевой размер» бывает у здоровой страницы (скрин 20:42, Рекомендации).
+                // Чиним только если пустота держится и через секунду.
+                blank = false;
+                string nm = page.GetType().Name;
+                Task.Delay(1000).ContinueWith(_ => MainThread.BeginInvokeOnMainThread(() => { if (Shell.Current?.CurrentPage?.GetType().Name == nm) Run(true, true); }));
+            }
             if (blank)
             {
                 notes.Add("пустая раскладка");
@@ -131,8 +139,9 @@ static class PageRevive
             if (notes.Count > 0)
             {
                 LastFix = DateTime.Now.ToString("HH:mm:ss") + " " + page.GetType().Name + ": " + string.Join(", ", notes);
-                // временная диагностика: показываем, что именно было не так (пришли текст автору)
-                MainThread.BeginInvokeOnMainThread(async () => { try { await page.DisplayAlert("Страница была пустой (диагностика)", LastFix, "OK"); } catch { } });
+                // алерт убран (ложные срабатывания на здоровых страницах) — всё пишется в Debug
+                
+                
             }
         }
         catch { }
