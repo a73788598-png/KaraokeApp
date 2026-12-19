@@ -6,7 +6,7 @@
              Shell.TabBarIsVisible="False"
              BackgroundColor="#0B0618">
   <Grid RowDefinitions="Auto,Auto,*" Padding="16,8,16,12" RowSpacing="10" SafeAreaEdges="All">
-    <Border Grid.RowSpan="2" StyleId="{OnPlatform iOS=glass, Android=plain}" BackgroundColor="Transparent" Stroke="Transparent" StrokeShape="RoundRectangle 22" Padding="10,8">
+    <Border Grid.RowSpan="2" StyleId="{OnPlatform iOS=glass, Android=plain}" BackgroundColor="#80000000" Stroke="#26FFFFFF" StrokeShape="RoundRectangle 22" Padding="10,8">
       <VerticalStackLayout Spacing="10">
         <Grid ColumnDefinitions="44,*">
           <ImageButton Source="i_chevron.png" WidthRequest="44" HeightRequest="44" Padding="10" BackgroundColor="Transparent" Clicked="OnBack" SemanticProperties.Description="Назад" />
