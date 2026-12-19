@@ -359,7 +359,7 @@ static class IosTabs
                 if (bar.Hidden || bar.Alpha < 0.1f || bar.Window == null) return;
                 var r = win.ConvertRectFromView(bar.Bounds, bar);
                 if (!r.Contains(pt)) return;
-                Foundation.NSTimer.CreateScheduledTimer(0.38, _ =>
+                Foundation.NSTimer.CreateScheduledTimer(0.26, _ =>
                 {
                     try
                     {
@@ -372,7 +372,6 @@ static class IosTabs
                         activeMenu = TabMenu.Show(win, TabMenuDel.ButtonAt(bar, idx), MenuItems(idx), bar, lpStart);
                         menuHeld = true;
                         bar.UserInteractionEnabled = false; // системное нажатие по вкладке отменяется, вкладка не переключается
-                        CancelBarTouches(bar);               // «таблетка» выбранной вкладки возвращается на место и не ездит за пальцем
                     }
                     catch (Exception ex) { KaraokeApp.Services.Dbg.Log("меню", "ошибка меню: " + ex.Message); }
                 });
@@ -385,6 +384,8 @@ static class IosTabs
             else if (ph == UITouchPhase.Ended || ph == UITouchPhase.Cancelled)
             {
                 lpDown = false; lpGen++;
+                if (!bar.UserInteractionEnabled)
+                    Foundation.NSTimer.CreateScheduledTimer(0.35, _ => { try { if (hubTc == tc) bar.UserInteractionEnabled = true; } catch { } });
                 if (menuHeld)
                 {
                     menuHeld = false;
