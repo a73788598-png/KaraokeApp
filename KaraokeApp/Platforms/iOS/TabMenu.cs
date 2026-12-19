@@ -140,7 +140,7 @@ sealed class TabMenu
         win.AddSubview(root);
         panel.Transform = CGAffineTransform.MakeScale(0.22f, 0.16f);
         panel.Alpha = 0;
-        UIView.AnimateNotify(0.38, 0, 0.78, 0.48,
+        UIView.AnimateNotify(0.38, 0, (nfloat)0.78, (nfloat)0.48,
             UIViewAnimationOptions.AllowUserInteraction | UIViewAnimationOptions.BeginFromCurrentState,
             () => { panel.Transform = CGAffineTransform.MakeIdentity(); panel.Alpha = 1; }, null);
         UIView.Animate(0.22, () => dim.Alpha = 1);
