@@ -354,6 +354,8 @@ static class IosTabs
             if (ph == UITouchPhase.Began)
             {
                 lpDown = true; lpStart = pt; lpLast = pt; int gen = ++lpGen;
+                // меню осталось открытым после отпускания: палец снова на меню — снова можно вести по пунктам, как в Telegram
+                if (activeMenu != null && !activeMenu.IsClosed && activeMenu.Contains(pt)) { menuHeld = true; activeMenu.Move(win, pt); return; }
                 if (bar.Hidden || bar.Alpha < 0.1f || bar.Window == null) return;
                 var r = win.ConvertRectFromView(bar.Bounds, bar);
                 if (!r.Contains(pt)) return;
@@ -367,7 +369,7 @@ static class IosTabs
                         activeMenu?.Cancel();
                         int idx = TabIndexAt(bar, win.ConvertPointToView(lpStart, bar));
                         KaraokeApp.Services.Dbg.Log("меню", "долгое нажатие, вкладка " + idx);
-                        activeMenu = TabMenu.Show(win, TabMenuDel.ButtonAt(bar, idx), MenuItems(idx), bar);
+                        activeMenu = TabMenu.Show(win, TabMenuDel.ButtonAt(bar, idx), MenuItems(idx), bar, lpStart);
                         menuHeld = true;
                         bar.UserInteractionEnabled = false; // системное нажатие по вкладке отменяется, вкладка не переключается
                         CancelBarTouches(bar);               // «таблетка» выбранной вкладки возвращается на место и не ездит за пальцем
@@ -396,9 +398,8 @@ static class IosTabs
                     {
                         menu?.Cancel();
                     }
-                    // Меню после отпускания может остаться открытым для обычного тапа,
-                    // но исходная вкладка снова доступна. Сама выбранная капсула не меняется.
-                    activeMenu = null;
+                    // Меню после отпускания может остаться открытым (для тапа и повторного ведения пальцем)
+                    if (menu == null || menu.IsClosed) activeMenu = null;
                     Foundation.NSTimer.CreateScheduledTimer(0.35, _ =>
                     {
                         try { if (hubTc == tc) bar.UserInteractionEnabled = true; }

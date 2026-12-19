@@ -22,7 +22,7 @@ sealed class TabMenu
     const double Padding = 6;
 
     readonly UIView root = new();
-    readonly UIView dim = new() { BackgroundColor = UIColor.FromWhiteAlpha(0, 0.46f), Alpha = 0 };
+    readonly UIView dim = new() { BackgroundColor = UIColor.FromWhiteAlpha(0, 0.30f), Alpha = 0 };
     readonly UIView panel = new();
     readonly List<UIView> rows = new();
     readonly List<Item> items;
@@ -33,15 +33,15 @@ sealed class TabMenu
 
     TabMenu(List<Item> items) => this.items = items ?? new List<Item>();
 
-    public static TabMenu Show(UIWindow window, UIView tabButton, List<Item> items, UIView keepBrightBar = null)
+    public static TabMenu Show(UIWindow window, UIView tabButton, List<Item> items, UIView keepBrightBar = null, CGPoint? touch = null)
     {
         if (window == null || items == null || items.Count == 0) return null;
         var menu = new TabMenu(items);
-        menu.Build(window, tabButton, keepBrightBar);
+        menu.Build(window, tabButton, keepBrightBar, touch);
         return menu;
     }
 
-    void Build(UIWindow win, UIView tabButton, UIView keepBrightBar)
+    void Build(UIWindow win, UIView tabButton, UIView keepBrightBar, CGPoint? touch)
     {
         window = win;
         root.Frame = win.Bounds;
@@ -84,6 +84,10 @@ sealed class TabMenu
         CGRect sourceRect = tabButton != null
             ? win.ConvertRectFromView(tabButton.Bounds, tabButton)
             : new CGRect(win.Bounds.GetMidX() - 40, win.Bounds.Height - 90, 80, 60);
+        // Меню должно вырастать ИЗ нажатой вкладки. Кнопку вкладки на iOS 26 находим не всегда (тогда раньше меню уезжало в центр экрана),
+        // поэтому якорь берём от пальца, а если кнопка найдена и лежит рядом с пальцем — от её центра.
+        double anchorX = touch.HasValue ? (double)touch.Value.X : sourceRect.GetMidX();
+        if (touch.HasValue && tabButton != null && Math.Abs(sourceRect.GetMidX() - (double)touch.Value.X) < 110 && sourceRect.Width > 20 && sourceRect.Width < 200) anchorX = sourceRect.GetMidX();
         double barTop = tabBar != null ? win.ConvertRectFromView(tabBar.Bounds, tabBar).Top : sourceRect.Top;
 
         var font = UIFont.SystemFontOfSize(17, UIFontWeight.Regular);
@@ -96,16 +100,16 @@ sealed class TabMenu
 
         double width = Math.Clamp(Padding * 2 + 18 + 24 + 14 + textWidth + 22, 190, 280);
         double height = items.Count * RowHeight + Padding * 2;
-        double x = Math.Clamp(sourceRect.GetMidX() - width / 2, 12, Math.Max(12, win.Bounds.Width - width - 12));
+        double x = Math.Clamp(anchorX - width / 2, 12, Math.Max(12, win.Bounds.Width - width - 12));
         double y = Math.Max(12, barTop - height - 8);
 
         panel.Bounds = new CGRect(0, 0, (nfloat)width, (nfloat)height);
         panel.Layer.CornerRadius = 28;
         panel.Layer.CornerCurve = CoreAnimation.CACornerCurve.Continuous;
         panel.Layer.MasksToBounds = false;
-        panel.Layer.AnchorPoint = new CGPoint((nfloat)Math.Clamp((sourceRect.GetMidX() - x) / width, 0, 1), 1);
+        panel.Layer.AnchorPoint = new CGPoint((nfloat)Math.Clamp((anchorX - x) / width, 0, 1), 1);
         panel.Layer.Position = new CGPoint((nfloat)(x + width * panel.Layer.AnchorPoint.X), (nfloat)(y + height));
-        NativeGlass.Attach(panel, 28, 0.04f, false, UIColor.FromRGBA(0.27f, 0.27f, 0.30f, 0.78f));
+        NativeGlass.Attach(panel, 28, 0.04f, false, UIColor.FromRGBA(0.36f, 0.36f, 0.40f, 0.52f));
         panel.OverrideUserInterfaceStyle = UIUserInterfaceStyle.Dark;
         root.AddSubview(panel);
 
@@ -191,6 +195,8 @@ sealed class TabMenu
             return;
         }
 
+        if (tapsAdded) return;
+        tapsAdded = true;
         for (int i = 0; i < rows.Count; i++)
         {
             if (items[i].Run == null) continue;
@@ -201,6 +207,14 @@ sealed class TabMenu
             });
         }
     }
+
+    public bool IsClosed => closing;
+    public bool Contains(CGPoint windowPoint)
+    {
+        if (closing || window == null) return false;
+        return panel.Bounds.Contains(window.ConvertPointToView(windowPoint, panel));
+    }
+    bool tapsAdded;
 
     public void Cancel() => Close(null);
 
