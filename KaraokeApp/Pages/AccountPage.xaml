@@ -70,7 +70,7 @@
 
         <VerticalStackLayout x:Name="InPanel" Spacing="14" IsVisible="False">
           <Grid HorizontalOptions="Center" Margin="0,6,0,4" WidthRequest="110" HeightRequest="110">
-            <c:AvatarButton Size="104" IsTappable="False" HorizontalOptions="Start" VerticalOptions="Start" />
+            <c:AvatarButton Glass="False" Size="104" IsTappable="False" HorizontalOptions="Start" VerticalOptions="Start" />
             <Border WidthRequest="38" HeightRequest="38" HorizontalOptions="End" VerticalOptions="End" StrokeThickness="2" Stroke="{StaticResource BgColor}"
                     Background="{StaticResource NeonBrush}">
               <Border.StrokeShape><RoundRectangle CornerRadius="19" /></Border.StrokeShape>

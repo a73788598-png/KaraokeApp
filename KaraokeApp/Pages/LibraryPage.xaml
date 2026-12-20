@@ -81,7 +81,7 @@
         <VerticalStackLayout x:Name="HeaderBox" Grid.Row="0" Spacing="4" SizeChanged="OnHeaderSized">
             <Grid ColumnDefinitions="*,Auto">
                 <Label Text="Медиатека" Style="{StaticResource H1}" VerticalOptions="Center" />
-                <c:AvatarButton Glass="False" Grid.Column="1" Size="42" />
+                <c:AvatarButton Grid.Column="1" Size="42" />
             </Grid>
             <Label x:Name="CountLabel" Style="{StaticResource Sub}" />
             <Border x:Name="LoginBanner" StyleId="glass" IsVisible="False" Margin="0,10,0,0" Padding="14"
