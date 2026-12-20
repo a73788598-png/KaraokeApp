@@ -378,6 +378,7 @@ static class IosTabs
                         activeMenu = TabMenu.Show(win, TabMenuDel.ButtonAt(bar, idx), MenuItems(idx), bar, lpStart);
                         menuHeld = true;
                         bar.UserInteractionEnabled = false; // системное нажатие по вкладке отменяется, вкладка не переключается
+                        CancelBarTouches(bar);               // «таблетка» возвращается на место и не ездит за пальцем (панель потом включается снова — см. Ended)
                     }
                     catch (Exception ex) { KaraokeApp.Services.Dbg.Log("меню", "ошибка меню: " + ex.Message); }
                 });
