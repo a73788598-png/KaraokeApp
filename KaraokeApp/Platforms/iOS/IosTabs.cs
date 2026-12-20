@@ -79,7 +79,7 @@ static class IosTabs
                 {
                     Tag = DimTag,
                     UserInteractionEnabled = false,
-                    BackgroundColor = UIColor.FromWhiteAlpha(0f, 0.42f),
+                    BackgroundColor = UIColor.FromWhiteAlpha(0f, 0.2f),
                     AutoresizingMask = UIViewAutoresizing.FlexibleWidth | UIViewAutoresizing.FlexibleHeight,
                 };
                 var pr = platter.Layer.CornerRadius;
