@@ -47,7 +47,7 @@ static class IosTabs
             void Walk(UIView v, int d)
             {
                 if (d > 3) return;
-                foreach (var c in v.Subviews) { try { c.OverrideUserInterfaceStyle = style; } catch { } Walk(c, d + 1); }
+                foreach (var c in v.Subviews) { try { if (c.OverrideUserInterfaceStyle != style) c.OverrideUserInterfaceStyle = style; } catch { } Walk(c, d + 1); }
             }
             Walk(tc.TabBar, 0);
             // самая большая «подложка»-капсула внутри панели
@@ -66,6 +66,11 @@ static class IosTabs
                     if (area > best && c.Tag != DimTag) { best = area; platter = c; }
                 }
             platter ??= tc.TabBar;
+            // слой уже стоит на этой подложке и стиль не менялся — ничего не трогаем (каждая перестройка дёргала «таблетку»)
+            bool has = false;
+            foreach (var c in platter.Subviews) if (c.Tag == DimTag) { has = true; break; }
+            if (!changed && ((tint && has) || (!tint && !has) ) )
+                return;
             foreach (var v in new[] { platter, tc.TabBar })
                 foreach (var c in v.Subviews.ToArray()) if (c.Tag == DimTag) c.RemoveFromSuperview();
             if (tint)
