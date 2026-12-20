@@ -39,11 +39,11 @@ public partial class DebugPage : ContentPage
             Haptic.Tap();
             // чат обрезает длинную вставку с конца — поэтому копируем шапку + ПОСЛЕДНИЕ строки (самое свежее), не больше ~4500 знаков
             var t = Dbg.Redact(Body.Text ?? "");   // секреты в буфер не попадают
-            if (t.Length > 4800)
+            if (t.Length > 32000)
             {
                 int cut = t.IndexOf("=====================", StringComparison.Ordinal);
                 string head = cut > 0 ? t.Substring(0, Math.Min(cut, 900)) : "";
-                string tail = t.Substring(t.Length - 4200);
+                string tail = t.Substring(t.Length - 30000);
                 int nl = tail.IndexOf('\n'); if (nl >= 0) tail = tail.Substring(nl + 1);
                 t = head + "\n…(старые строки опущены)…\n" + tail;
             }

@@ -31,6 +31,7 @@ static class IosTabs
     }
 
     const nint DimTag = 7731;
+    static int dumpCount;
 
     /// <summary>Тонированная (тёмная) или стандартная панель — выбор в настройках. Тёмная: тёмная схема + затемняющий слой под значками.</summary>
     public static void ApplyBarStyle()
@@ -96,7 +97,7 @@ static class IosTabs
                     Dump(c, d + 1);
                 }
             }
-            if (changed) Dump(tc.TabBar, 0);
+            if (changed && dumpCount++ < 2) Dump(tc.TabBar, 0);   // дерево панели — только первые 2 раза, чтобы не забивать журнал
             KaraokeApp.Services.Dbg.Log("панель", "стиль: " + (tint ? "тёмная" : "обычная") + ", подложка " + platter.GetType().Name + " " + (int)platter.Bounds.Width + "x" + (int)platter.Bounds.Height);
         }
         catch { }
