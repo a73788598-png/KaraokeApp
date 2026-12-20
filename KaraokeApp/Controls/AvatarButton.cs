@@ -28,6 +28,10 @@ public class AvatarButton : ContentView
 
     public double Size { get => size; set { size = value; Build(); } }
 
+    bool glass = true;
+    /// <summary>iPhone: стеклянный ободок вокруг аватарки. Выключен в Медиатеке и Настройках (там обычная аватарка).</summary>
+    public bool Glass { get => glass; set { glass = value; Build(); } }
+
     public bool IsTappable
     {
         get => tappable;
@@ -131,14 +135,14 @@ public class AvatarButton : ContentView
             inner.Children.Add(person);
         }
 
-        if (DeviceInfo.Platform == DevicePlatform.iOS)
+        if (DeviceInfo.Platform == DevicePlatform.iOS && glass)
         {
             // iPhone: аватарка лежит на стеклянной подложке, вокруг — светлый ободок
-            double pad = Math.Max(3, size * 0.09), d = size - pad * 2;
+            double pad = Math.Max(2, size * 0.05), d = size - pad * 2;
             var disc = new Border
             {
                 WidthRequest = d, HeightRequest = d,
-                StrokeThickness = Math.Max(1.5, size * 0.045),
+                StrokeThickness = Math.Max(1, size * 0.03),
                 Stroke = new SolidColorBrush(Color.FromArgb("#F2FFFFFF")),
                 StrokeShape = new RoundRectangle { CornerRadius = (float)(d / 2) },
                 Background = new LinearGradientBrush(

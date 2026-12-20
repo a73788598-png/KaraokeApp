@@ -17,7 +17,7 @@
                     <Border.StrokeShape><RoundRectangle CornerRadius="22" /></Border.StrokeShape>
                     <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14">
                         <Grid.GestureRecognizers><TapGestureRecognizer Tapped="OnAccount" /></Grid.GestureRecognizers>
-                        <c:AvatarButton Size="58" IsTappable="False" VerticalOptions="Center" HorizontalOptions="Start" />
+                        <c:AvatarButton Glass="False" Size="58" IsTappable="False" VerticalOptions="Center" HorizontalOptions="Start" />
                         <VerticalStackLayout Grid.Column="1" VerticalOptions="Center" Spacing="3">
                             <Label x:Name="ProfileName" FontSize="18" FontAttributes="Bold" LineBreakMode="TailTruncation" />
                             <Label x:Name="ProfileSub" FontSize="13" TextColor="{StaticResource MutedColor}" LineBreakMode="TailTruncation" />
