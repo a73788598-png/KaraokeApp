@@ -607,9 +607,9 @@ public partial class PlayerPage : ContentPage
     void UpdateBackLabel()
     {
         bool hasBack = track?.Mode == "neural" || HasTextBacking;
-        BackSlider.IsEnabled = hasBack;
+        BackSlider.IsEnabled = true;   // ползунок всегда обычный, даже если подпевок нет
         BackLabel.Text = "●  Подпевки";
-        BackLabel.Opacity = BackSlider.Opacity = BackValue.Opacity = hasBack ? 1 : 0.4;
+        BackLabel.Opacity = BackSlider.Opacity = BackValue.Opacity = 1;
     }
 
     void OnBackOff(object sender, TappedEventArgs e)
