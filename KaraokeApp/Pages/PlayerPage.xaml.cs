@@ -608,7 +608,7 @@ public partial class PlayerPage : ContentPage
     {
         bool hasBack = track?.Mode == "neural" || HasTextBacking;
         BackSlider.IsEnabled = hasBack;
-        BackLabel.Text = hasBack ? "●  Подпевки" : "●  Подпевки —";
+        BackLabel.Text = "●  Подпевки";
         BackLabel.Opacity = BackSlider.Opacity = BackValue.Opacity = hasBack ? 1 : 0.4;
     }
 
