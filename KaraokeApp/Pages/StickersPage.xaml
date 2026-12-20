@@ -21,7 +21,6 @@
             <VerticalStackLayout x:Name="List" Spacing="6" />
         </VerticalStackLayout>
     </ScrollView>
-  <BoxView Grid.RowSpan="3" VerticalOptions="Start" HeightRequest="72" Color="#0A0A0F" />
     <Grid VerticalOptions="Start" Margin="20,24,20,0" ColumnDefinitions="Auto,*" ColumnSpacing="10">
                 <ImageButton Source="i_chevron.png" WidthRequest="40" HeightRequest="40" Padding="8" BackgroundColor="Transparent" Clicked="OnBack" />
                 <Label Grid.Column="1" Text="Стикерсы" Style="{StaticResource H1}" VerticalOptions="Center" />

@@ -110,7 +110,6 @@
         <ActivityIndicator x:Name="Busy" IsVisible="False" IsRunning="False" />
       </VerticalStackLayout>
     </ScrollView>
-    <BoxView Grid.RowSpan="3" VerticalOptions="Start" HeightRequest="56" Color="#0A0A0F" />
     <Grid VerticalOptions="Start" Padding="8,8,8,0" ColumnDefinitions="Auto,*">
       <ImageButton Source="i_chevron.png" WidthRequest="44" HeightRequest="44" Padding="10"
                    BackgroundColor="Transparent" Clicked="OnBack" />
