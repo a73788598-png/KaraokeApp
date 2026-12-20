@@ -34,6 +34,38 @@ static class PageRevive
         };
     }
 
+    static bool recovering;
+    static DateTime lastRecover = DateTime.MinValue;
+
+    /// <summary>Быстрые тапы по вкладкам: Shell отсоединил вид страницы (Handler=null) и не пересоздал — вкладка пустая.
+    /// Лечение: если через 0,5 с вида всё ещё нет — уходим на соседнюю вкладку и возвращаемся (Shell создаёт вид заново).</summary>
+    static void RecoverNoHandler(Page page)
+    {
+        if (recovering || (DateTime.Now - lastRecover).TotalSeconds < 4) return;
+        string route = page switch { HomePage => "home", ChartsPage => "charts", SearchPage => "search", LibraryPage => "library", _ => null };
+        if (route == null) return;
+        recovering = true;
+        Task.Delay(500).ContinueWith(_ => MainThread.BeginInvokeOnMainThread(async () =>
+        {
+            try
+            {
+                var cur = Shell.Current?.CurrentPage;
+                if (cur == null || cur.GetType() != page.GetType() || cur.Handler?.PlatformView != null) return; // уже пришло в норму
+                lastRecover = DateTime.Now;
+                KaraokeApp.Services.Dbg.Log("страница", $"ЛЕЧЕНИЕ: {route} без вида — перезаход через соседнюю вкладку");
+                string other = route == "home" ? "charts" : "home";
+                await Shell.Current.GoToAsync("//" + other);
+                await Task.Delay(350);
+                await Shell.Current.GoToAsync("//" + route);
+                await Task.Delay(500);
+                var after = Shell.Current?.CurrentPage;
+                KaraokeApp.Services.Dbg.Log("страница", $"ЛЕЧЕНИЕ: итог — вид {(after?.Handler?.PlatformView != null ? "есть" : "НЕТ")}");
+            }
+            catch (Exception ex) { KaraokeApp.Services.Dbg.Log("страница", "ЛЕЧЕНИЕ: ошибка " + ex.Message); }
+            finally { recovering = false; }
+        }));
+    }
+
     public static void Run(bool quiet = false, bool recheck = false)
     {
         try
@@ -46,6 +78,7 @@ static class PageRevive
             {
                 // ДИАГНОСТИКА: страница есть, а нативного вида нет — именно так выглядит «пустая» вкладка (в журнале 20:31 после быстрых тапов по вкладкам проверка вообще не дошла до записи)
                 if (earlyLogs++ < 8) KaraokeApp.Services.Dbg.Log("страница", $"ПРОПУСК: {page.GetType().Name} без нативного вида (Handler={(page.Handler == null ? "null" : page.Handler.GetType().Name)}, PlatformView={(page.Handler?.PlatformView?.GetType().Name ?? "null")})");
+                RecoverNoHandler(page);
                 return;
             }
             // Только страницы, где бывает «пустота». Плеер/текст/редакторы/шторки двигаются и гаснут сами (свайп вниз, выезд) —
