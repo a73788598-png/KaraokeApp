@@ -292,6 +292,24 @@ public sealed class LyricsCanvas : GraphicsView, IDrawable
             canvas.Scale(s, s);
             canvas.Translate(0, -it.H / 2);
 
+            if (IsDots(lines[i].Text))
+            {
+                // «• • •» (вступление, конец, пустая строка в тексте): те же три «заполняющихся» точки, что и в паузе внутри песни
+                double ds = lines[i].Time;
+                double de = i + 1 < lines.Count ? lines[i + 1].Time : ds + 6;
+                double dp = i == idx && de > ds ? Math.Clamp((pos - ds) / (de - ds), 0, 1) : 0;
+                for (int d = 0; d < 3; d++)
+                {
+                    float da = (float)Math.Clamp(dp * 3 - d, 0, 1);
+                    canvas.FillColor = Lerp(Dim, Accent, da).WithAlpha((i == idx ? 0.45f : 0.3f) + 0.55f * da);
+                    float r = 5f + (da > 0 && da < 1 ? 1.5f : 0);
+                    canvas.FillCircle(12 + d * 22, Pad + LineH / 2, r);
+                }
+                if (i == idx) anyAnim = true;
+                canvas.RestoreState();
+                continue;
+            }
+
             double frac = -1;
             if (i == idx && words != null && i < words.Count)
                 frac = Math.Clamp(words[i].CharsSungF(pos), 0, (lines[i].Text ?? "").Length);
