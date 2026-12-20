@@ -131,6 +131,35 @@ public class AvatarButton : ContentView
             inner.Children.Add(person);
         }
 
+        if (DeviceInfo.Platform == DevicePlatform.iOS)
+        {
+            // iPhone: аватарка лежит на стеклянной подложке, вокруг — светлый ободок
+            double pad = Math.Max(3, size * 0.09), d = size - pad * 2;
+            var disc = new Border
+            {
+                WidthRequest = d, HeightRequest = d,
+                StrokeThickness = Math.Max(1.5, size * 0.045),
+                Stroke = new SolidColorBrush(Color.FromArgb("#F2FFFFFF")),
+                StrokeShape = new RoundRectangle { CornerRadius = (float)(d / 2) },
+                Background = new LinearGradientBrush(
+                    new GradientStopCollection { new GradientStop(Color.FromArgb(a), 0f), new GradientStop(Color.FromArgb(b), 1f) },
+                    new Point(0, 0), new Point(1, 1)),
+                Content = inner,
+            };
+            Content = new Border
+            {
+                StyleId = "glass",
+                WidthRequest = size, HeightRequest = size,
+                Padding = new Thickness(pad),
+                StrokeThickness = 0,
+                StrokeShape = new RoundRectangle { CornerRadius = (float)(size / 2) },
+                BackgroundColor = Color.FromArgb("#14FFFFFF"),
+                Content = disc,
+            };
+            SemanticProperties.SetDescription(this, inn ? "Аккаунт" : "Войти в аккаунт");
+            return;
+        }
+
         Content = new Border
         {
             WidthRequest = size,
