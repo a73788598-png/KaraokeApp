@@ -7,19 +7,9 @@
              x:Class="KaraokeApp.Pages.HomePage"
              Title="Главная">
   <Grid RowDefinitions="Auto,*,Auto" SafeAreaEdges="{OnPlatform iOS='Container,Container,Container,None', Android=Container}">
-        <Grid ColumnDefinitions="*,Auto" Padding="20,24,20,10">
-          <Label FontSize="30" FontAttributes="Bold" VerticalOptions="Center">
-            <Label.FormattedText>
-              <FormattedString>
-                <Span Text="Kara" />
-                <Span Text="Nova" TextColor="{StaticResource AccentColor}" />
-              </FormattedString>
-            </Label.FormattedText>
-          </Label>
-          <c:AvatarButton Grid.Column="1" Size="42" />
-        </Grid>
-    <ScrollView Grid.Row="1" Grid.RowSpan="2">
+    <ScrollView Grid.Row="0" Grid.RowSpan="3">
       <VerticalStackLayout Padding="{OnPlatform iOS='20,4,20,200', Android='20,4,20,140'}" Spacing="18">
+        <BoxView x:Name="TopSpacer" HeightRequest="76" Color="Transparent" Margin="0,0,0,-18" />
 
 
 
@@ -155,6 +145,17 @@
         </CollectionView>
       </VerticalStackLayout>
     </ScrollView>
+        <Grid x:Name="HeaderBox" Grid.Row="0" VerticalOptions="Start" ColumnDefinitions="*,Auto" Padding="20,24,20,10" SizeChanged="OnHeaderSized">
+          <Label FontSize="30" FontAttributes="Bold" VerticalOptions="Center">
+            <Label.FormattedText>
+              <FormattedString>
+                <Span Text="Kara" />
+                <Span Text="Nova" TextColor="{StaticResource AccentColor}" />
+              </FormattedString>
+            </Label.FormattedText>
+          </Label>
+          <c:AvatarButton Grid.Column="1" Size="42" />
+        </Grid>
     <c:MiniPlayerSpace Grid.Row="2" Margin="{OnPlatform iOS='20,0,20,97', Android='20,0'}" />
   </Grid>
 </ContentPage>
