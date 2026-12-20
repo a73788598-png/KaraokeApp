@@ -6,6 +6,9 @@
              Shell.TabBarIsVisible="False"
              BackgroundColor="#0B0618">
   <Grid RowDefinitions="Auto,Auto,*" Padding="16,8,16,12" RowSpacing="10" SafeAreaEdges="All">
+    <ScrollView Grid.Row="0" Grid.RowSpan="3" x:Name="Scroll" Margin="0,0,0,0">
+      <Label x:Name="Body" Margin="0,128,0,0" FontFamily="Courier" FontSize="11" TextColor="#D8D2F0" LineBreakMode="WordWrap" />
+    </ScrollView>
     <Border Grid.RowSpan="2" StyleId="{OnPlatform iOS=glass, Android=plain}" BackgroundColor="Transparent" Stroke="Transparent" StrokeShape="RoundRectangle 22" Padding="10,8">
       <VerticalStackLayout Spacing="10">
         <Grid ColumnDefinitions="44,*">
@@ -13,14 +16,11 @@
           <Label Grid.Column="1" Text="Debug settings" FontSize="20" FontAttributes="Bold" TextColor="White" VerticalOptions="Center" Margin="12,0,0,0" />
         </Grid>
         <HorizontalStackLayout Spacing="8">
-          <Button Text="Скопировать всё" Clicked="OnCopy" StyleId="{OnPlatform iOS=glassbtn, Android=plain}" BackgroundColor="{OnPlatform iOS=Transparent, Android=#FF3EA5}" TextColor="White" CornerRadius="14" HeightRequest="40" Padding="14,0" FontSize="14" />
-          <Button Text="Обновить" Clicked="OnRefresh" StyleId="{OnPlatform iOS=glassbtn, Android=plain}" BackgroundColor="{OnPlatform iOS=Transparent, Android=#241B3D}" TextColor="White" CornerRadius="14" HeightRequest="40" Padding="14,0" FontSize="14" />
-          <Button Text="Стереть логи" Clicked="OnClear" StyleId="{OnPlatform iOS=glassbtn, Android=plain}" BackgroundColor="{OnPlatform iOS=Transparent, Android=#7A1F4A}" TextColor="White" CornerRadius="14" HeightRequest="40" Padding="14,0" FontSize="14" />
+          <Button Text="Скопировать всё" Clicked="OnCopy" BackgroundColor="#FF3EA5" TextColor="White" CornerRadius="14" HeightRequest="40" Padding="14,0" FontSize="14" />
+          <Button Text="Обновить" Clicked="OnRefresh" BackgroundColor="#241B3D" TextColor="White" CornerRadius="14" HeightRequest="40" Padding="14,0" FontSize="14" />
+          <Button Text="Стереть логи" Clicked="OnClear" BackgroundColor="#7A1F4A" TextColor="White" CornerRadius="14" HeightRequest="40" Padding="14,0" FontSize="14" />
         </HorizontalStackLayout>
       </VerticalStackLayout>
     </Border>
-    <ScrollView Grid.Row="2" x:Name="Scroll" Margin="0,0,0,0">
-      <Label x:Name="Body" FontFamily="Courier" FontSize="11" TextColor="#D8D2F0" LineBreakMode="WordWrap" />
-    </ScrollView>
   </Grid>
 </ContentPage>
