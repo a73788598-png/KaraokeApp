@@ -11,6 +11,11 @@ public partial class LibraryPage : ContentPage
     }
 
 
+    void OnHeaderSized(object sender, EventArgs e)
+    {
+        try { if (HeaderBox.Height > 0) TopSpacer.HeightRequest = HeaderBox.Height + 20; } catch { }
+    }
+
     protected override void OnAppearing()
     {
         base.OnAppearing();
