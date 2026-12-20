@@ -159,6 +159,60 @@ static class NativeGlass
         catch { return false; }
     }
 
+    static UIImage ColorIcon(string name, double side)
+    {
+        try
+        {
+            var src = UIImage.FromBundle(name);
+            if (src == null || src.Size.Width <= 0) return null;
+            double k = Math.Min(side / src.Size.Width, side / src.Size.Height);
+            var size = new CoreGraphics.CGSize(Math.Round(src.Size.Width * k), Math.Round(src.Size.Height * k));
+            var r = new UIGraphicsImageRenderer(size, new UIGraphicsImageRendererFormat { Opaque = false, Scale = 3 });
+            var img = r.CreateImage(ctx => src.Draw(new CoreGraphics.CGRect(0, 0, size.Width, size.Height)));
+            return img.ImageWithRenderingMode(UIImageRenderingMode.AlwaysOriginal);
+        }
+        catch { return null; }
+    }
+
+    /// <summary>Сердечко на обложке: системное стекло iOS 26 с цветным значком (красный/контур). Меняется через SetHeartIcon.</summary>
+    public static bool TryGlassIconButton(UIButton btn, string iconName, double side)
+    {
+        try
+        {
+            if (btn == null || !UIDevice.CurrentDevice.CheckSystemVersion(26, 0)) return false;
+            var cls = Class.GetHandle("UIButtonConfiguration");
+            if (cls == IntPtr.Zero || !Responds(cls, "glassButtonConfiguration")) return false;
+            var cfg = MsgSend0(cls, Selector.GetHandle("glassButtonConfiguration"));
+            if (cfg == IntPtr.Zero) return false;
+            var img = ColorIcon(iconName, side);
+            if (img == null) return false;
+            MsgSendPtr(cfg, Selector.GetHandle("setImage:"), img.Handle);
+            btn.SetImage(null, UIControlState.Normal);
+            MsgSendPtr(btn.Handle, Selector.GetHandle("setConfiguration:"), cfg);
+            btn.BackgroundColor = UIColor.Clear;
+            btn.AddTarget((a, b) => LightHaptic(), UIControlEvent.TouchDown);
+            UnclipLater(btn);
+            return true;
+        }
+        catch { return false; }
+    }
+
+    /// <summary>Сменить значок у такой кнопки (контур ↔ красное сердечко).</summary>
+    public static void SetGlassIcon(UIButton btn, string iconName, double side)
+    {
+        try
+        {
+            if (btn == null) return;
+            var cfg = MsgSend0(btn.Handle, Selector.GetHandle("configuration"));
+            if (cfg == IntPtr.Zero) return;
+            var img = ColorIcon(iconName, side);
+            if (img == null) return;
+            MsgSendPtr(cfg, Selector.GetHandle("setImage:"), img.Handle);
+            MsgSendPtr(btn.Handle, Selector.GetHandle("setConfiguration:"), cfg);
+        }
+        catch { }
+    }
+
     /// <summary>
     /// То же системное стекло iOS 26 для ТЕКСТОВОЙ кнопки («Скачать», «Сделать караоке»): родное растягивание под пальцем, как у «назад».
     /// false — не получилось (старая iOS), нужен запасной вариант.

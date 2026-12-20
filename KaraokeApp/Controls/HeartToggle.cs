@@ -7,6 +7,8 @@ public class HeartToggle : ImageButton
 {
     public bool Plain { get; set; }          // без тёмной подложки (в строках списков)
     public double Box { get; set; } = 34;
+    public bool GlassOn { get; set; }        // iOS 26: стеклянная кнопка, значок меняется через конфигурацию
+    public string CurrentIcon => Hearts.Is(BindingContext) ? "i_heart_red.png" : "i_heart_line.png";
 
     public HeartToggle()
     {
@@ -27,10 +29,19 @@ public class HeartToggle : ImageButton
         {
             if (!MainThread.IsMainThread) { MainThread.BeginInvokeOnMainThread(Refresh); return; }
             WidthRequest = HeightRequest = Box;
+#if IOS
+            if (!Plain)
+            {
+                // на iPhone сердечки на обложках — стекло (см. MauiProgram); подложку не рисуем
+                if (GlassOn) { if (Handler?.PlatformView is UIKit.UIButton ub) NativeGlass.SetGlassIcon(ub, CurrentIcon, Box * 0.5); }
+                else Source = CurrentIcon;
+                return;
+            }
+#endif
             Padding = Box * 0.22;
             CornerRadius = (int)(Box / 2);
             BackgroundColor = Plain ? Colors.Transparent : Color.FromArgb("#66000000");
-            Source = Hearts.Is(BindingContext) ? "i_heart_red.png" : "i_heart_line.png";
+            Source = CurrentIcon;
         }
         catch { }
     }

@@ -62,6 +62,18 @@ public static class MauiProgram
         {
             try
             {
+                // сердечки на обложках — стекло iOS 26 (растягивается), значок меняется из HeartToggle
+                if (view is Controls.HeartToggle ht && !ht.Plain)
+                {
+                    ht.BackgroundColor = Colors.Transparent;
+                    ht.CornerRadius = 0;
+                    ht.Padding = 0;
+                    if (NativeGlass.TryGlassIconButton(handler.PlatformView, ht.CurrentIcon, ht.Box * 0.5))
+                        ht.GlassOn = true;
+                    else
+                        NativeGlass.Attach(handler.PlatformView, ht.Box / 2, 0.06f);
+                    return;
+                }
                 // кнопки шапки: «назад», «текст», «изменить», «очередь», «удалить» — стекло
                 if (view is ImageButton ib && ib.Source is FileImageSource fs &&
                     (fs.File == "i_chevron.png" || fs.File == "i_text.png" || fs.File == "i_pencil.png" || fs.File == "i_queue.png" || fs.File == "i_trash.png"))
