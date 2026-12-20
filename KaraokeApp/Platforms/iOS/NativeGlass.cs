@@ -159,6 +159,32 @@ static class NativeGlass
         catch { return false; }
     }
 
+    /// <summary>
+    /// То же системное стекло iOS 26 для ТЕКСТОВОЙ кнопки («Скачать», «Сделать караоке»): родное растягивание под пальцем, как у «назад».
+    /// false — не получилось (старая iOS), нужен запасной вариант.
+    /// </summary>
+    public static bool TryGlassTextButton(UIButton btn, UIColor tint = null)
+    {
+        try
+        {
+            if (btn == null || !UIDevice.CurrentDevice.CheckSystemVersion(26, 0)) return false;
+            var cls = Class.GetHandle("UIButtonConfiguration");
+            if (cls == IntPtr.Zero || !Responds(cls, "glassButtonConfiguration")) return false;
+            var cfg = MsgSend0(cls, Selector.GetHandle("glassButtonConfiguration"));
+            if (cfg == IntPtr.Zero) return false;
+            var title = btn.CurrentTitle ?? "";
+            MsgSendPtr(cfg, Selector.GetHandle("setTitle:"), new Foundation.NSString(title).Handle);
+            MsgSendPtr(cfg, Selector.GetHandle("setBaseForegroundColor:"), UIColor.White.Handle);
+            if (tint != null) MsgSendPtr(cfg, Selector.GetHandle("setBaseBackgroundColor:"), tint.Handle);
+            MsgSendPtr(btn.Handle, Selector.GetHandle("setConfiguration:"), cfg);
+            btn.BackgroundColor = UIColor.Clear;
+            btn.AddTarget((a, b) => LightHaptic(), UIControlEvent.TouchDown);
+            UnclipLater(btn);
+            return true;
+        }
+        catch { return false; }
+    }
+
     /// <summary>Ставит стекло под всё содержимое вида. corner &lt; 0 — круглое.</summary>
     public static void Attach(UIView pv, double corner, float tint = 0.04f, bool interactive = false, UIColor tintColor = null)
     {
