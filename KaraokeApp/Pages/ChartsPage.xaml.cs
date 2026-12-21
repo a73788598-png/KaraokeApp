@@ -14,7 +14,7 @@ public partial class ChartsPage : ContentPage
     {
         InitializeComponent(); live = new WeakReference<ChartsPage>(this);
 #if IOS
-        Loaded += (s, e) => TopBlur.Attach(TitleRow, ChipsRow);
+        Loaded += (s, e) => TopFade.Attach(ChipsRow, List);
 #endif
     }
 

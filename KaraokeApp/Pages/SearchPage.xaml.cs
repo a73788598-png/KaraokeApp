@@ -32,7 +32,7 @@ public partial class SearchPage : ContentPage
     public SearchPage()
     {
 #if IOS
-        InitializeComponent(); Loaded += (s, e) => TopBlur.Attach(TitleBox, SearchBox);
+        InitializeComponent(); Loaded += (s, e) => TopFade.Attach(SearchBox, IdlePanel, Results);
 #else
         InitializeComponent();
 #endif

@@ -12,7 +12,7 @@ public partial class HomePage : ContentPage
     {
         InitializeComponent();
 #if IOS
-        Loaded += (s, e) => TopBlur.Attach(HeaderBox, HeaderBox);
+        Loaded += (s, e) => TopFade.Attach(HeaderBox, HomeScroll);
 #endif
     }
 

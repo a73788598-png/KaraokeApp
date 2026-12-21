@@ -9,7 +9,7 @@ public partial class LibraryPage : ContentPage
     {
         InitializeComponent();
 #if IOS
-        Loaded += (s, e) => TopBlur.Attach(HeaderBox, HeaderBox);
+        Loaded += (s, e) => TopFade.Attach(HeaderBox, LibScroll);
 #endif
     }
 
