@@ -62,14 +62,14 @@
             </CollectionView>
         </Grid>
 
-        <VerticalStackLayout Spacing="10">
+        <VerticalStackLayout x:Name="TitleBox" Spacing="10">
             <Grid ColumnDefinitions="*,Auto">
                 <Label Text="Поиск" Style="{StaticResource H1}" VerticalOptions="Center" />
                 <c:AvatarButton Grid.Column="1" Size="42" />
             </Grid>
         </VerticalStackLayout>
 
-        <Border Grid.Row="1" StyleId="glass" BackgroundColor="{OnPlatform Android={StaticResource SurfaceColor}, iOS=#14140E22}" Stroke="{OnPlatform Android={StaticResource CardStrokeColor}, iOS=#26FFFFFF}"
+        <Border x:Name="SearchBox" Grid.Row="1" StyleId="glass" BackgroundColor="{OnPlatform Android={StaticResource SurfaceColor}, iOS=#14140E22}" Stroke="{OnPlatform Android={StaticResource CardStrokeColor}, iOS=#26FFFFFF}"
                 StrokeThickness="1" Padding="14,0,4,0" HeightRequest="52">
             <Border.StrokeShape><RoundRectangle CornerRadius="26" /></Border.StrokeShape>
             <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">

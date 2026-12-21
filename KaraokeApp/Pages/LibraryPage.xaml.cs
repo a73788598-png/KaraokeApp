@@ -8,6 +8,9 @@ public partial class LibraryPage : ContentPage
     public LibraryPage()
     {
         InitializeComponent();
+#if IOS
+        Loaded += (s, e) => TopBlur.Attach(HeaderBox, HeaderBox);
+#endif
     }
 
 

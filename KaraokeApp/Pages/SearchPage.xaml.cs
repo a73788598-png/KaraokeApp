@@ -29,7 +29,14 @@ public partial class SearchPage : ContentPage
         MainThread.BeginInvokeOnMainThread(() => { QueryEntry.Text = q; _ = SearchDebounced(q, 0); });
     }
 
-    public SearchPage() { InitializeComponent(); Instance = this; FocusQuery = () => MainThread.BeginInvokeOnMainThread(() => QueryEntry.Focus()); }
+    public SearchPage()
+    {
+#if IOS
+        InitializeComponent(); Loaded += (s, e) => TopBlur.Attach(TitleBox, SearchBox);
+#else
+        InitializeComponent();
+#endif
+        Instance = this; FocusQuery = () => MainThread.BeginInvokeOnMainThread(() => QueryEntry.Focus()); }
 
     protected override void OnAppearing()
     {

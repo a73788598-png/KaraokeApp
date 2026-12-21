@@ -10,7 +10,13 @@ public partial class ChartsPage : ContentPage
     CancellationTokenSource cts;
 
     static WeakReference<ChartsPage> live;
-    public ChartsPage() { InitializeComponent(); live = new WeakReference<ChartsPage>(this); }
+    public ChartsPage()
+    {
+        InitializeComponent(); live = new WeakReference<ChartsPage>(this);
+#if IOS
+        Loaded += (s, e) => TopBlur.Attach(TitleRow, ChipsRow);
+#endif
+    }
 
     /// <summary>Выбрать чарт из меню долгого нажатия: работает и когда страница уже открыта (OnAppearing тогда не вызывается).</summary>
     public static async void Pick(string f)

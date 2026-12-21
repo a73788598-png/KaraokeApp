@@ -51,12 +51,12 @@
       </CollectionView>
     </RefreshView>
 
-    <Grid ColumnDefinitions="*,Auto">
+    <Grid x:Name="TitleRow" ColumnDefinitions="*,Auto">
       <Label Text="Чарты" Style="{StaticResource H1}" VerticalOptions="Center" />
       <c:AvatarButton Grid.Column="1" Size="42" />
     </Grid>
 
-    <ScrollView Grid.Row="1" Orientation="Horizontal" HorizontalScrollBarVisibility="Never" Margin="-20,0,-20,0">
+    <ScrollView x:Name="ChipsRow" Grid.Row="1" Orientation="Horizontal" HorizontalScrollBarVisibility="Never" Margin="-20,0,-20,0">
       <HorizontalStackLayout Spacing="8" Padding="20,0">
         <Button x:Name="AllButton" Text="Все" Clicked="OnAll" FontSize="14" HeightRequest="38" CornerRadius="19" Padding="18,0" />
         <Button x:Name="YandexButton" Text="Яндекс" Clicked="OnYandex" FontSize="14" HeightRequest="38" CornerRadius="19" Padding="18,0" />

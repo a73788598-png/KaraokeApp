@@ -11,6 +11,9 @@ public partial class HomePage : ContentPage
     public HomePage()
     {
         InitializeComponent();
+#if IOS
+        Loaded += (s, e) => TopBlur.Attach(HeaderBox, HeaderBox);
+#endif
     }
 
     protected override async void OnAppearing()
