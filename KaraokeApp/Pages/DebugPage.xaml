@@ -9,7 +9,7 @@
     <ScrollView Grid.Row="0" Grid.RowSpan="3" x:Name="Scroll" Margin="0,0,0,0">
       <Label x:Name="Body" Margin="0,128,0,0" FontFamily="Courier" FontSize="11" TextColor="#D8D2F0" LineBreakMode="WordWrap" />
     </ScrollView>
-    <Border Grid.RowSpan="2" StyleId="{OnPlatform iOS=glass, Android=plain}" BackgroundColor="Transparent" Stroke="Transparent" StrokeShape="RoundRectangle 22" Padding="10,8">
+    <Border Grid.RowSpan="2" StyleId="{OnPlatform iOS=glass, Android=plain}" BackgroundColor="Transparent" Stroke="Transparent" StrokeShape="RoundRectangle 22" Margin="{OnPlatform iOS='0,-300,0,0', Android='0'}" Padding="{OnPlatform iOS='10,308,10,8', Android='10,8'}">
       <VerticalStackLayout Spacing="10">
         <Grid ColumnDefinitions="44,*">
           <ImageButton Source="i_chevron.png" StyleId="{OnPlatform iOS=glassdark, Android=plain}" WidthRequest="44" HeightRequest="44" Padding="10" BackgroundColor="Transparent" Clicked="OnBack" SemanticProperties.Description="Назад" />

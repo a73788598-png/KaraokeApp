@@ -14,7 +14,7 @@ public partial class ChartsPage : ContentPage
     {
         InitializeComponent(); live = new WeakReference<ChartsPage>(this);
 #if IOS
-        Loaded += (s, e) => TopFade.Attach(ChipsRow, List);
+        Loaded += (s, e) => { TopFade.Attach(ChipsRow, List); if (ChipsRow.Parent is Grid g) Controls.TopPlate.Add(g, TitleRow, ChipsRow); }
 #endif
     }
 

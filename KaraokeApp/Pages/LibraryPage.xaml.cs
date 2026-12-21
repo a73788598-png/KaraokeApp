@@ -9,7 +9,7 @@ public partial class LibraryPage : ContentPage
     {
         InitializeComponent();
 #if IOS
-        Loaded += (s, e) => TopFade.Attach(HeaderBox, LibScroll);
+        Loaded += (s, e) => { TopFade.Attach(HeaderBox, LibScroll); if (HeaderBox.Parent is Grid g) Controls.TopPlate.Add(g, HeaderBox, HeaderBox); }
 #endif
     }
 
