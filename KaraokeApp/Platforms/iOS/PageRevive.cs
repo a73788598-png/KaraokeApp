@@ -59,7 +59,29 @@ static class PageRevive
                 await Shell.Current.GoToAsync("//" + route);
                 await Task.Delay(500);
                 var after = Shell.Current?.CurrentPage;
-                KaraokeApp.Services.Dbg.Log("страница", $"ЛЕЧЕНИЕ: итог — вид {(after?.Handler?.PlatformView != null ? "есть" : "НЕТ")}");
+                bool ok = after?.Handler?.PlatformView != null;
+                KaraokeApp.Services.Dbg.Log("страница", $"ЛЕЧЕНИЕ: итог — вид {(ok ? "есть" : "НЕТ")}");
+                if (!ok && Shell.Current is AppShell sh)
+                {
+                    // перезаход не помог: пересоздаём саму страницу вкладки (новый экземпляр вместо отсоединённого)
+                    KaraokeApp.Services.Dbg.Log("страница", $"ЛЕЧЕНИЕ: пересоздаю страницу {route}");
+                    ShellContent sc = route switch { "home" => sh.TabHome, "charts" => sh.TabCharts, "search" => sh.TabSearch, _ => sh.TabLibrary };
+                    DataTemplate tpl = route switch
+                    {
+                        "home" => new DataTemplate(() => new HomePage()),
+                        "charts" => new DataTemplate(() => new ChartsPage()),
+                        "search" => new DataTemplate(() => new SearchPage()),
+                        _ => new DataTemplate(() => new LibraryPage())
+                    };
+                    sc.Content = null;
+                    sc.ContentTemplate = tpl;
+                    await Shell.Current.GoToAsync("//" + other);
+                    await Task.Delay(350);
+                    await Shell.Current.GoToAsync("//" + route);
+                    await Task.Delay(600);
+                    var again = Shell.Current?.CurrentPage;
+                    KaraokeApp.Services.Dbg.Log("страница", $"ЛЕЧЕНИЕ: после пересоздания вид {(again?.Handler?.PlatformView != null ? "есть" : "НЕТ")}");
+                }
             }
             catch (Exception ex) { KaraokeApp.Services.Dbg.Log("страница", "ЛЕЧЕНИЕ: ошибка " + ex.Message); }
             finally { recovering = false; }
