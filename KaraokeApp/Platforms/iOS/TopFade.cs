@@ -16,12 +16,21 @@ static class TopFade
     sealed class State { public CAGradientLayer Mask = new(); public IDisposable Obs; public double A, B; }
     static readonly ConditionalWeakTable<UIScrollView, State> states = new();
 
+    static readonly List<Action> all = new();
+
+    /// <summary>Пересчитать затухание везде (мини-плеер появился/исчез).</summary>
+    public static void ReapplyAll()
+    {
+        foreach (var a in all.ToArray()) { try { a(); } catch { } }
+    }
+
     public static void Attach(VisualElement lastHeader, params VisualElement[] scrolls)
     {
         foreach (var s in scrolls)
         {
             var el = s;
             void Go() { try { Apply(lastHeader, el); } catch (Exception ex) { Services.Dbg.Log("шапка", "прозрачность: " + ex.Message); } }
+            all.Add(Go);
             el.HandlerChanged += (a, b) => Go();
             el.SizeChanged += (a, b) => Go();
             lastHeader.SizeChanged += (a, b) => Go();
@@ -50,7 +59,7 @@ static class TopFade
         if (!states.TryGetValue(sv, out var st))
         {
             st = new State();
-            st.Mask.Colors = new[] { UIColor.Clear.CGColor, UIColor.Clear.CGColor, UIColor.Black.CGColor, UIColor.Black.CGColor, UIColor.Clear.CGColor, UIColor.Clear.CGColor };
+            st.Mask.Colors = new[] { UIColor.Clear.CGColor, UIColor.Clear.CGColor, UIColor.Black.CGColor, UIColor.Black.CGColor, UIColor.Black.ColorWithAlpha((nfloat)0.07).CGColor, UIColor.Black.ColorWithAlpha((nfloat)0.07).CGColor };
             st.Mask.StartPoint = new CGPoint((nfloat)0.5, (nfloat)0);
             st.Mask.EndPoint = new CGPoint((nfloat)0.5, (nfloat)1);
             sv.Layer.Mask = st.Mask;
@@ -58,15 +67,17 @@ static class TopFade
             st.Obs = sv.AddObserver("contentOffset", NSKeyValueObservingOptions.New, _ => Sync(s2, st2));
             states.Add(sv, st);
         }
-        // НИЗ: контент плавно гаснет над мини-плеером и нижней панелью (непрозрачно до нижнего края мини-плеера («bottom-105»), прозрачно к «bottom-40»)
+        // НИЗ: плавное затухание. Есть мини-плеер — начинается у его НИЖНЕГО края (низ экрана −105), нет — у верха нижней панели (−96).
+        // Чем ниже, тем слабее; у самого низа почти не видно (альфа 0.07), но не ноль.
         double c = 1, d = 1;
         var win = sv.Window;
         if (win != null)
         {
             double winH = win.Bounds.Height;
             double svTop = sv.Superview.ConvertRectToView(sv.Frame, null).Y;
-            c = Math.Clamp((winH - 105 - svTop) / h, 0, 1);
-            d = Math.Clamp((winH - 40 - svTop) / h, 0, 1);
+            double start = GlobalMini.Shown ? 105 : 96;
+            c = Math.Clamp((winH - start - svTop) / h, 0, 1);
+            d = Math.Clamp((winH - svTop) / h, 0, 1);
             if (c < b) c = b;
             if (d < c) d = c;
         }

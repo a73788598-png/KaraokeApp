@@ -56,7 +56,16 @@ static class GlobalMini
         catch { }
     }
 
+    public static bool Shown => wrap != null && !wrap.Hidden && wrap.Alpha > 0.01;
+
     public static void Update()
+    {
+        bool was = Shown;
+        try { UpdateCore(); } catch { }
+        if (was != Shown) TopFade.ReapplyAll();
+    }
+
+    static void UpdateCore()
     {
         try
         {
