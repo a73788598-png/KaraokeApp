@@ -8,7 +8,7 @@ using UIKit;
 namespace KaraokeApp;
 
 /// <summary>
-/// Контент уходит под закреплённую шапку и ПЛАВНО СТАНОВИТСЯ ПРОЗРАЧНЫМ (без размытия, без подложки, без жёсткого среза).
+/// Контент уходит под закреплённую шапку (и над мини-плеером/нижней панелью) и ПЛАВНО СТАНОВИТСЯ ПРОЗРАЧНЫМ (без размытия, без подложки, без жёсткого среза).
 /// Градиентная маска на самом UIScrollView; маска «привязана» к экрану (двигается обратно скроллу). Реализация своя.
 /// </summary>
 static class TopFade
@@ -50,7 +50,7 @@ static class TopFade
         if (!states.TryGetValue(sv, out var st))
         {
             st = new State();
-            st.Mask.Colors = new[] { UIColor.Clear.CGColor, UIColor.Clear.CGColor, UIColor.Black.CGColor, UIColor.Black.CGColor };
+            st.Mask.Colors = new[] { UIColor.Clear.CGColor, UIColor.Clear.CGColor, UIColor.Black.CGColor, UIColor.Black.CGColor, UIColor.Clear.CGColor, UIColor.Clear.CGColor };
             st.Mask.StartPoint = new CGPoint((nfloat)0.5, (nfloat)0);
             st.Mask.EndPoint = new CGPoint((nfloat)0.5, (nfloat)1);
             sv.Layer.Mask = st.Mask;
@@ -58,8 +58,20 @@ static class TopFade
             st.Obs = sv.AddObserver("contentOffset", NSKeyValueObservingOptions.New, _ => Sync(s2, st2));
             states.Add(sv, st);
         }
+        // НИЗ: контент плавно гаснет над мини-плеером и нижней панелью (непрозрачно до «bottom-210», прозрачно с «bottom-95»)
+        double c = 1, d = 1;
+        var win = sv.Window;
+        if (win != null)
+        {
+            double winH = win.Bounds.Height;
+            double svTop = sv.Superview.ConvertRectToView(sv.Frame, null).Y;
+            c = Math.Clamp((winH - 210 - svTop) / h, 0, 1);
+            d = Math.Clamp((winH - 95 - svTop) / h, 0, 1);
+            if (c < b) c = b;
+            if (d < c) d = c;
+        }
         st.A = a; st.B = b;
-        st.Mask.Locations = new[] { NSNumber.FromDouble(0), NSNumber.FromDouble(a), NSNumber.FromDouble(b), NSNumber.FromDouble(1) };
+        st.Mask.Locations = new[] { NSNumber.FromDouble(0), NSNumber.FromDouble(a), NSNumber.FromDouble(b), NSNumber.FromDouble(c), NSNumber.FromDouble(d), NSNumber.FromDouble(1) };
         Sync(sv, st);
     }
 
