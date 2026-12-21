@@ -227,7 +227,7 @@ public partial class SettingsPage : ContentPage
     void RefreshPack()
     {
         var (have, total) = Services.KaratelVoice.PackStatus();
-        PackStatus.Text = $"Скачано {have} из {total}";
+        PackStatus.Text = Services.KaratelVoice.PackSizeText(have, total, Services.KaratelVoice.PackBytes());
         PackButton.Text = have >= total ? "Обновить офлайн-пак и голос Карателя" : "Скачать офлайн-пак и голос Карателя";
     }
 
@@ -237,18 +237,18 @@ public partial class SettingsPage : ContentPage
         {
             Haptic.Press();
             PackButton.IsEnabled = false;
-            PackStatus.Text = "Скачано 0 из …";
+            PackStatus.Text = "Скачано 0 МБ из ~48 МБ";
             Services.BgJob.Start("pack", "Скачиваем голос Карателя", "Офлайн-пак");
             string res;
             try
             {
                 res = await Services.KaratelVoice.DownloadPackAsync((d, t, bytes) =>
                 {
-                    try { Services.BgJob.Update(t > 0 ? d / (double)t : 0, null, $"{d} из {t} · {bytes / 1048576.0:0.#} МБ"); } catch { }
+                    try { Services.BgJob.Update(t > 0 ? d / (double)t : 0, null, Services.KaratelVoice.PackSizeText(d, t, bytes)); } catch { }
                     // колбэк приходит из параллельных потоков — UI трогаем только из UI-потока
                     MainThread.BeginInvokeOnMainThread(() =>
                     {
-                        try { PackStatus.Text = $"Скачано {d} из {t}"; } catch { }
+                        try { PackStatus.Text = Services.KaratelVoice.PackSizeText(d, t, bytes); } catch { }
                     });
                 });
             }

@@ -101,6 +101,15 @@ public static class KaratelVoice
     static bool prefetching;
     public static bool PackBusy => prefetching;
 
+    /// <summary>Подпись прогресса пака в мегабайтах: «Скачано 12,4 МБ из ~48 МБ».</summary>
+    public static string PackSizeText(int have, int total, long bytes)
+    {
+        double mb = bytes / 1048576.0;
+        double est = have >= total && total > 0 ? mb : (have >= 8 ? mb / have * total : 48.0);
+        if (est < mb) est = mb;
+        return have >= total && total > 0 ? $"Скачано {mb:0.#} МБ — всё готово" : $"Скачано {mb:0.#} МБ из ~{est:0} МБ";
+    }
+
     public const long MaxPackBytes = 72L * 1024 * 1024;
 
     static string TtsDir() { var d = Path.Combine(FileSystem.CacheDirectory, "tts"); return d; }
