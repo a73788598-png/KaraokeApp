@@ -152,6 +152,7 @@ public static class KaratelVoice
             int total = all.Count, done = all.Count(t => File.Exists(CachePath(v, t))), fail = 0, streak = 0;
             long bytes = PackBytes();
             string stopMsg = null;
+            DateTime resumeAt = DateTime.MinValue; int pauses = 0, lastDone = -1;
             void Report() { int d = done; long b2 = bytes; try { MainThread.BeginInvokeOnMainThread(() => progress?.Invoke(d, total, b2)); } catch { } }
             Report();
             var todo = new Queue<string>(all.Where(t => !File.Exists(CachePath(v, t))));
@@ -162,6 +163,9 @@ public static class KaratelVoice
                 while (stopMsg == null)
                 {
                     string text;
+                    // общая пауза при лимите Gemini: ждём и продолжаем сами
+                    for (DateTime ra; (ra = resumeAt) > DateTime.UtcNow && stopMsg == null; ) await Task.Delay(1000);
+                    if (stopMsg != null) return;
                     lock (todo) { if (todo.Count == 0) return; text = todo.Dequeue(); }
                     if (Voice != v) { stopMsg = "Голос сменили — запустите скачивание ещё раз."; return; }
                     string f = CachePath(v, text);
@@ -179,8 +183,20 @@ public static class KaratelVoice
                     }
                     else
                     {
-                        bool stop;
-                        lock (todo) { fail++; streak++; stop = streak >= 6; }
+                        bool stop = false;
+                        lock (todo)
+                        {
+                            fail++; streak++;
+                            todo.Enqueue(text);   // вернуть фразу в очередь, не терять
+                            if (streak >= 6)
+                            {
+                                streak = 0;
+                                if (done > lastDone) { pauses = 0; lastDone = done; }
+                                pauses++;
+                                if (pauses > 8) stop = true;                          // ~8 пауз подряд без прогресса
+                                else resumeAt = DateTime.UtcNow.AddSeconds(45);       // пауза и продолжаем
+                            }
+                        }
                         if (stop) { Dbg.Log("голос", $"офлайн-пак: остановка после серии отказов, скачано {done} из {total}"); stopMsg = $"Остановился на {done} из {total}: сервер озвучки отказывает (лимит или перегрузка Gemini). Нажмите кнопку позже — продолжит с того же места."; }
                     }
                     Report();
