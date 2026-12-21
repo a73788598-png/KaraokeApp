@@ -60,7 +60,7 @@ static class PageRevive
                 {
                     // перезаход не помог: пересоздаём саму страницу вкладки (новый экземпляр вместо отсоединённого)
                     KaraokeApp.Services.Dbg.Log("страница", $"ЛЕЧЕНИЕ: пересоздаю страницу {route}");
-                    ShellContent sc = route switch { "home" => sh.TabHome, "charts" => sh.TabCharts, "search" => sh.TabSearch, _ => sh.TabLibrary };
+                    ShellContent sc = sh.FindByName<ShellContent>(route switch { "home" => "TabHome", "charts" => "TabCharts", "search" => "TabSearch", _ => "TabLibrary" });
                     DataTemplate tpl = route switch
                     {
                         "home" => new DataTemplate(() => new HomePage()),
