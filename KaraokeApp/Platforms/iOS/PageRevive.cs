@@ -35,13 +35,14 @@ static class PageRevive
     }
 
     static bool recovering;
+    static int healFails;
     static DateTime lastRecover = DateTime.MinValue;
 
     /// <summary>Быстрые тапы по вкладкам: Shell отсоединил вид страницы (Handler=null) и не пересоздал — вкладка пустая.
     /// Лечение: если через 0,5 с вида всё ещё нет — уходим на соседнюю вкладку и возвращаемся (Shell создаёт вид заново).</summary>
     static void RecoverNoHandler(Page page)
     {
-        if (recovering || (DateTime.Now - lastRecover).TotalSeconds < 4) return;
+        if (recovering || (DateTime.Now - lastRecover).TotalSeconds < (healFails > 0 ? 90 : 4) || healFails >= 2) return;
         string route = page switch { HomePage => "home", ChartsPage => "charts", SearchPage => "search", LibraryPage => "library", _ => null };
         if (route == null) return;
         recovering = true;
@@ -54,13 +55,7 @@ static class PageRevive
                 lastRecover = DateTime.Now;
                 KaraokeApp.Services.Dbg.Log("страница", $"ЛЕЧЕНИЕ: {route} без вида — перезаход через соседнюю вкладку");
                 string other = route == "home" ? "charts" : "home";
-                await Shell.Current.GoToAsync("//" + other);
-                await Task.Delay(350);
-                await Shell.Current.GoToAsync("//" + route);
-                await Task.Delay(500);
-                var after = Shell.Current?.CurrentPage;
-                bool ok = after?.Handler?.PlatformView != null;
-                KaraokeApp.Services.Dbg.Log("страница", $"ЛЕЧЕНИЕ: итог — вид {(ok ? "есть" : "НЕТ")}");
+                bool ok = false;
                 if (!ok && Shell.Current is AppShell sh)
                 {
                     // перезаход не помог: пересоздаём саму страницу вкладки (новый экземпляр вместо отсоединённого)
@@ -80,7 +75,9 @@ static class PageRevive
                     await Shell.Current.GoToAsync("//" + route);
                     await Task.Delay(600);
                     var again = Shell.Current?.CurrentPage;
-                    KaraokeApp.Services.Dbg.Log("страница", $"ЛЕЧЕНИЕ: после пересоздания вид {(again?.Handler?.PlatformView != null ? "есть" : "НЕТ")}");
+                    bool ok2 = again?.Handler?.PlatformView != null;
+                    if (!ok2) healFails++; else healFails = 0;
+                    KaraokeApp.Services.Dbg.Log("страница", $"ЛЕЧЕНИЕ: после пересоздания вид {(ok2 ? "есть" : "НЕТ")}");
                 }
             }
             catch (Exception ex) { KaraokeApp.Services.Dbg.Log("страница", "ЛЕЧЕНИЕ: ошибка " + ex.Message); }
