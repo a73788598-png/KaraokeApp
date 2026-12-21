@@ -58,15 +58,15 @@ static class TopFade
             st.Obs = sv.AddObserver("contentOffset", NSKeyValueObservingOptions.New, _ => Sync(s2, st2));
             states.Add(sv, st);
         }
-        // НИЗ: контент плавно гаснет над мини-плеером и нижней панелью (непрозрачно до «bottom-210», прозрачно с «bottom-95»)
+        // НИЗ: контент плавно гаснет над мини-плеером и нижней панелью (непрозрачно до нижнего края мини-плеера («bottom-105»), прозрачно к «bottom-40»)
         double c = 1, d = 1;
         var win = sv.Window;
         if (win != null)
         {
             double winH = win.Bounds.Height;
             double svTop = sv.Superview.ConvertRectToView(sv.Frame, null).Y;
-            c = Math.Clamp((winH - 210 - svTop) / h, 0, 1);
-            d = Math.Clamp((winH - 95 - svTop) / h, 0, 1);
+            c = Math.Clamp((winH - 105 - svTop) / h, 0, 1);
+            d = Math.Clamp((winH - 40 - svTop) / h, 0, 1);
             if (c < b) c = b;
             if (d < c) d = c;
         }
