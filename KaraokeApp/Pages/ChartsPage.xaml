@@ -6,24 +6,11 @@
              x:Class="KaraokeApp.Pages.ChartsPage"
              Title="Чарты">
   <Grid RowDefinitions="Auto,Auto,*,Auto" Padding="20,24,20,0" RowSpacing="12" SafeAreaEdges="{OnPlatform iOS='Container,Container,Container,None', Android=Container}">
-    <Grid ColumnDefinitions="*,Auto">
-      <Label Text="Чарты" Style="{StaticResource H1}" VerticalOptions="Center" />
-      <c:AvatarButton Grid.Column="1" Size="42" />
-    </Grid>
-
-    <ScrollView Grid.Row="1" Orientation="Horizontal" HorizontalScrollBarVisibility="Never" Margin="-20,0,-20,0">
-      <HorizontalStackLayout Spacing="8" Padding="20,0">
-        <Button x:Name="AllButton" Text="Все" Clicked="OnAll" FontSize="14" HeightRequest="38" CornerRadius="19" Padding="18,0" />
-        <Button x:Name="YandexButton" Text="Яндекс" Clicked="OnYandex" FontSize="14" HeightRequest="38" CornerRadius="19" Padding="18,0" />
-        <Button x:Name="SpotifyButton" Text="Spotify" Clicked="OnSpotify" FontSize="14" HeightRequest="38" CornerRadius="19" Padding="18,0" />
-        <Button x:Name="AppleButton" Text="Apple" Clicked="OnApple" FontSize="14" HeightRequest="38" CornerRadius="19" Padding="18,0" />
-      </HorizontalStackLayout>
-    </ScrollView>
-
-    <RefreshView Grid.Row="2" Grid.RowSpan="2" x:Name="ChartRefresh" Refreshing="OnChartRefresh" RefreshColor="{StaticResource AccentColor}">
+    <RefreshView Grid.Row="0" Grid.RowSpan="4" Margin="0,-124,0,0" x:Name="ChartRefresh" Refreshing="OnChartRefresh" RefreshColor="{StaticResource AccentColor}">
       <CollectionView x:Name="List" SelectionMode="None" Margin="-20,0,-20,0">
         <CollectionView.Header>
           <VerticalStackLayout Spacing="6" Padding="20,4,20,6">
+            <BoxView HeightRequest="228" Color="Transparent" Margin="0,0,0,-6" />
             <Grid ColumnDefinitions="*,Auto">
               <Label x:Name="ChartTitle" Style="{StaticResource Caps}" VerticalOptions="Center" />
               <Label Grid.Column="1" x:Name="ChartUpdated" FontSize="11" TextColor="{StaticResource DimColor}" VerticalOptions="Center" />
@@ -63,6 +50,21 @@
         </CollectionView.Footer>
       </CollectionView>
     </RefreshView>
+
+    <Grid ColumnDefinitions="*,Auto">
+      <Label Text="Чарты" Style="{StaticResource H1}" VerticalOptions="Center" />
+      <c:AvatarButton Grid.Column="1" Size="42" />
+    </Grid>
+
+    <ScrollView Grid.Row="1" Orientation="Horizontal" HorizontalScrollBarVisibility="Never" Margin="-20,0,-20,0">
+      <HorizontalStackLayout Spacing="8" Padding="20,0">
+        <Button x:Name="AllButton" Text="Все" Clicked="OnAll" FontSize="14" HeightRequest="38" CornerRadius="19" Padding="18,0" />
+        <Button x:Name="YandexButton" Text="Яндекс" Clicked="OnYandex" FontSize="14" HeightRequest="38" CornerRadius="19" Padding="18,0" />
+        <Button x:Name="SpotifyButton" Text="Spotify" Clicked="OnSpotify" FontSize="14" HeightRequest="38" CornerRadius="19" Padding="18,0" />
+        <Button x:Name="AppleButton" Text="Apple" Clicked="OnApple" FontSize="14" HeightRequest="38" CornerRadius="19" Padding="18,0" />
+      </HorizontalStackLayout>
+    </ScrollView>
+
 
     <c:MiniPlayerSpace Grid.Row="3" Margin="{OnPlatform iOS='0,0,0,97', Android='0'}" />
   </Grid>

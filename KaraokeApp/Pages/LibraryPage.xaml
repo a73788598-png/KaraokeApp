@@ -6,9 +6,9 @@
              x:Class="KaraokeApp.Pages.LibraryPage"
              Title="Медиатека">
     <Grid RowDefinitions="Auto,*,Auto" Padding="20,24,20,0" RowSpacing="20" SafeAreaEdges="{OnPlatform iOS='Container,Container,Container,None', Android=Container}">
-        <ScrollView Grid.Row="0" Grid.RowSpan="3" Margin="-20,0,-20,0">
+        <ScrollView Grid.Row="0" Grid.RowSpan="3" Margin="-20,-124,-20,0">
             <VerticalStackLayout Spacing="14" Padding="{OnPlatform iOS='20,0,20,200', Android='20,0,20,140'}">
-                <BoxView x:Name="TopSpacer" HeightRequest="90" Color="Transparent" Margin="0,0,0,-14" />
+                <BoxView x:Name="TopSpacer" HeightRequest="234" Color="Transparent" Margin="0,0,0,-14" />
                 <Border Padding="16" BackgroundColor="{StaticResource SurfaceColor}" Stroke="{StaticResource CardStrokeColor}" StrokeThickness="1">
                     <Border.StrokeShape><RoundRectangle CornerRadius="20" /></Border.StrokeShape>
                     <Border.GestureRecognizers><TapGestureRecognizer Tapped="OnFavorites" /></Border.GestureRecognizers>

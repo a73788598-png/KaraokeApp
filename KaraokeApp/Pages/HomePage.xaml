@@ -7,9 +7,9 @@
              x:Class="KaraokeApp.Pages.HomePage"
              Title="Главная">
   <Grid RowDefinitions="Auto,*,Auto" SafeAreaEdges="{OnPlatform iOS='Container,Container,Container,None', Android=Container}">
-    <ScrollView Grid.Row="0" Grid.RowSpan="3">
+    <ScrollView Grid.Row="0" Grid.RowSpan="3" Margin="0,-100,0,0">
       <VerticalStackLayout Padding="{OnPlatform iOS='20,4,20,200', Android='20,4,20,140'}" Spacing="18">
-        <BoxView x:Name="TopSpacer" HeightRequest="76" Color="Transparent" Margin="0,0,0,-18" />
+        <BoxView x:Name="TopSpacer" HeightRequest="176" Color="Transparent" Margin="0,0,0,-18" />
 
 
 

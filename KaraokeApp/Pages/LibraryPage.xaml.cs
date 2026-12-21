@@ -13,7 +13,7 @@ public partial class LibraryPage : ContentPage
 
     void OnHeaderSized(object sender, EventArgs e)
     {
-        try { if (HeaderBox.Height > 0) TopSpacer.HeightRequest = HeaderBox.Height + 20; } catch { }
+        try { if (HeaderBox.Height > 0) TopSpacer.HeightRequest = HeaderBox.Height + 144; } catch { }
     }
 
     protected override void OnAppearing()

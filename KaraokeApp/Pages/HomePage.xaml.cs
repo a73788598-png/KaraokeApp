@@ -183,5 +183,5 @@ public partial class HomePage : ContentPage
     }
 
     void OnHeaderSized(object sender, EventArgs e)
-    { try { if (HeaderBox.Height > 0) TopSpacer.HeightRequest = HeaderBox.Height + 4; } catch { } }
+    { try { if (HeaderBox.Height > 0) TopSpacer.HeightRequest = HeaderBox.Height + 104; } catch { } }
 }
