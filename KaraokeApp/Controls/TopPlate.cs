@@ -9,9 +9,10 @@ static class TopPlate
 #if IOS
         try
         {
+            foreach (var ch in parent.Children) if (ch is Border bb && bb.AutomationId == "TopPlate") return;
             var plate = new Border
             {
-                StyleId = "glass", InputTransparent = true, VerticalOptions = LayoutOptions.Start,
+                StyleId = "glass", AutomationId = "TopPlate", InputTransparent = true, VerticalOptions = LayoutOptions.Start,
                 BackgroundColor = Colors.Transparent, Stroke = Colors.Transparent,
                 StrokeShape = new RoundRectangle { CornerRadius = new CornerRadius(24) }
             };

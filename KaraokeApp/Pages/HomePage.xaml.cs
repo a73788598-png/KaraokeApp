@@ -12,7 +12,7 @@ public partial class HomePage : ContentPage
     {
         InitializeComponent();
 #if IOS
-        Loaded += (s, e) => { TopFade.Attach(HeaderBox, HomeScroll); if (HeaderBox.Parent is Grid g) Controls.TopPlate.Add(g, HeaderBox, HeaderBox); }
+        Loaded += (s, e) => { TopFade.Attach(HeaderBox, HomeScroll); if (HeaderBox.Parent is Grid g) Controls.TopPlate.Add(g, HeaderBox, HeaderBox); };
 #endif
     }
 

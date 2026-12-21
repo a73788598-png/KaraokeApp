@@ -32,7 +32,7 @@ public partial class SearchPage : ContentPage
     public SearchPage()
     {
 #if IOS
-        InitializeComponent(); Loaded += (s, e) => { TopFade.Attach(SearchBox, IdlePanel, Results); if (SearchBox.Parent is Grid g) Controls.TopPlate.Add(g, SearchBox, SearchBox); }
+        InitializeComponent(); Loaded += (s, e) => { TopFade.Attach(SearchBox, IdlePanel, Results); if (SearchBox.Parent is Grid g) Controls.TopPlate.Add(g, SearchBox, SearchBox); };
 #else
         InitializeComponent();
 #endif
