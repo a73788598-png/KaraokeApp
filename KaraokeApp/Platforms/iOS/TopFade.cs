@@ -67,7 +67,7 @@ static class TopFade
             st.Obs = sv.AddObserver("contentOffset", NSKeyValueObservingOptions.New, _ => Sync(s2, st2));
             states.Add(sv, st);
         }
-        // НИЗ: плавное затухание. Есть мини-плеер — начинается у его НИЖНЕГО края (низ экрана −105), нет — у НИЖНЕГО края нижней панели (−35).
+        // НИЗ: плавное затухание. Как в Telegram: начинается ВЫШЕ верха нижней панели (~43 пт над ней): без плеера −140, с плеером −145 (середина плашки).
         // Чем ниже, тем слабее; у самого низа почти не видно (альфа 0.07), но не ноль.
         double c = 1, d = 1;
         var win = sv.Window;
@@ -75,7 +75,7 @@ static class TopFade
         {
             double winH = win.Bounds.Height;
             double svTop = sv.Superview.ConvertRectToView(sv.Frame, null).Y;
-            double start = GlobalMini.Shown ? 105 : 35;
+            double start = GlobalMini.Shown ? 145 : 140;
             c = Math.Clamp((winH - start - svTop) / h, 0, 1);
             d = Math.Clamp((winH - svTop) / h, 0, 1);
             if (c < b) c = b;
