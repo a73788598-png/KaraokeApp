@@ -52,8 +52,12 @@ public partial class HomePage : ContentPage
             crashShown = true;
             var crash = CrashLog.Take();
             if (crash != null)
-                await DisplayAlert("Прошлый запуск завершился с ошибкой",
-                    crash.Length > 1500 ? crash.Substring(0, 1500) : crash, "OK");
+            {
+                // окно не показываем: всё видно в Debug settings
+                var text = Dbg.Redact(crash.Length > 1500 ? crash.Substring(0, 1500) : crash);
+                Preferences.Set("last_crash", text);
+                Dbg.Log("крах", "прошлый запуск: " + text.Replace('\n', ' '));
+            }
         }
         catch (Exception ex) { KaraokeApp.Services.Dbg.Log("ui", "OnAppearing: " + ex.Message); }
     }

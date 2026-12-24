@@ -891,7 +891,7 @@ public partial class PlayerPage : ContentPage
         _ = Task.Run(Library.Save);
         Haptic.Press();
         await ApplyBackAsync(t, LyricLine.ParseLrc(t.SyncedLyrics), words);
-        if (lastSegInfo != null) await DisplayAlert("Подпевки (проверка)", lastSegInfo, "OK");
+        if (lastSegInfo != null) KaraokeApp.Services.Dbg.Log("подпевки", lastSegInfo.Replace('\n', ' ')); // только в Debug settings
     }
 
     string lastSegInfo;

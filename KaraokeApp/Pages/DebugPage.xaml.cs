@@ -27,6 +27,8 @@ public partial class DebugPage : ContentPage
         head += "Фон: " + (BgJob.Diag ?? "—") + "\n";
 #endif
         head += "Голос: " + KaratelVoice.LastSource + "; режим " + KaratelVoice.Mode + "; голос " + KaratelVoice.Voice + "; слово «Кара»: " + (KaratelVoice.Wake ? WakeWord.State : "выкл") + "\n";
+        head += "Последний сбой: " + Preferences.Get("last_crash", "—") + "\n";
+        head += "Проблема фоновой работы: " + Preferences.Get("last_bg_problem", "—") + "\n";
         head += "Последнее состояние фоновой задачи: " + Preferences.Get("bg_last", "—") + "\n=====================\n";
         Body.Text = Dbg.Redact(head) + Dbg.Text();
         Dispatcher.Dispatch(async () => { await Task.Delay(120); try { await Scroll.ScrollToAsync(0, Math.Max(0, Body.Height), false); } catch { } });

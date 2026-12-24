@@ -65,7 +65,11 @@ public partial class ProcessingPage : ContentPage
         cts = new CancellationTokenSource();
         BgJob.Start("make", "Отделяем подпевки", title, () => { try { cts?.Cancel(); } catch { } });
         var bgProblem = BgJob.TakeProblem();
-        if (bgProblem != null) _ = DisplayAlert("Фоновая работа не включилась", bgProblem, "OK");
+        if (bgProblem != null) // окно не показываем: всё видно в Debug settings
+        {
+            Preferences.Set("last_bg_problem", KaraokeApp.Services.Dbg.Redact(DateTime.Now.ToString("dd.MM HH:mm ") + bgProblem));
+            KaraokeApp.Services.Dbg.Log("фон", bgProblem);
+        }
         _ = LoadCover(job, cts.Token);
         try
         {
